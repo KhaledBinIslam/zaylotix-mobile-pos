@@ -1386,6 +1386,7 @@ export const translations = {
     'returns.conditionGood': { bn: 'ভালো আছে (স্টকে যাবে)', en: 'Good (back to stock)' },
     'returns.conditionDamaged': { bn: 'নষ্ট/বিক্রিযোগ্য না', en: 'Damaged / not resellable' },
     'returns.conditionLost': { bn: 'হারিয়ে গেছে (পার্সেল আসেনি)', en: 'Lost (parcel never came back)' },
+    'returns.tickFirst': { bn: 'কনফার্ম করতে আগে ফেরতের পণ্যটি টিক দিন (বা পরিমাণ লিখুন)।', en: 'Tick the item being returned (or enter a quantity) to enable Confirm.' },
     'returns.reasonLabel': { bn: 'ফেরতের কারণ', en: 'Return reason' },
     'returns.reasonPlaceholder': { bn: 'যেমন: সাইজ মিলেনি, মন পরিবর্তন', en: 'e.g. wrong size, changed mind' },
     'returns.actionRefund': { bn: '💵 রিফান্ড', en: '💵 Refund' },

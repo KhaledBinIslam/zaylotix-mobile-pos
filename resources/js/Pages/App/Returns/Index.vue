@@ -91,8 +91,11 @@ function selectSale(sale) {
     payments.value = [];
     resultSummary.value = null;
     const state = {};
+    // a bill with exactly one returnable line: tick it for the cashier (the Confirm button stays off until a line is ticked)
+    const returnable = sale.items.filter((i) => Number(i.returnable_qty) > 0);
     for (const item of sale.items) {
-        state[item.id] = { qty: 0, condition: 'resalable', checked: false };
+        const auto = returnable.length === 1 && returnable[0].id === item.id;
+        state[item.id] = { qty: auto ? Math.min(1, Number(item.returnable_qty)) : 0, condition: 'resalable', checked: auto };
     }
     lineState.value = state;
 }
@@ -577,6 +580,8 @@ function sendMemoWA() {
                 </div>
 
                 <div v-if="errorMsg" style="color:var(--rose);margin-top:10px">{{ errorMsg }}</div>
+
+                <div v-if="!selectedLines.length && !blocked" style="color:var(--dim);margin-top:10px">{{ t('returns.tickFirst') }}</div>
 
                 <button class="btn" style="margin-top:16px" :disabled="submitting || !selectedLines.length || blocked" @click="submit">
                     {{ submitting ? '...' : t('returns.submit') }}
