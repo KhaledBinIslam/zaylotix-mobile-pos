@@ -190,6 +190,9 @@ watch([customerPhone, customerName], ([phone, name]) => {
 watch(payMode, (mode) => { if (mode === 'credit') showCustomerInfo.value = true; });
 const submitting = ref(false);
 const errorMsg = ref('');
+// a failed bill must be impossible to miss: besides the card pinned in the cart footer, say it in a toast that stays
+// long enough to read (the message often tells the cashier to check Sales History before billing again)
+watch(errorMsg, (m) => { if (m) toast('❌ ' + m, 7000); });
 const checkoutConfirmOpen = ref(false);
 // One idempotency key per checkout attempt, reused across manual retries of
 // the SAME cart (an ambiguous-failure resubmit must not look like a brand
@@ -2314,7 +2317,6 @@ useKeyboardShortcuts({
                     </label>
                 </div>
 
-                <div v-if="errorMsg" class="card" style="background:var(--roseSoft);color:var(--rose);margin-bottom:14px;font-size:13px">{{ errorMsg }}</div>
             </div>
 
                 <!-- subtotal/total + checkout — pinned to the bottom on mobile as
@@ -2323,6 +2325,10 @@ useKeyboardShortcuts({
                      tablet/desktop (.checkout-cols overrides position:static),
                      always visible either way without extra scrolling -->
                 <div class="sticky-footer">
+                    <!-- Stability audit (2026-11-28): this message used to sit at the END of the scrolling fields, and the
+                         sheet re-opens scrolled to the top after a failed bill — so a cashier saw the cart and an active
+                         "bill" button and no reason why nothing happened. In the pinned footer it is always in view. -->
+                    <div v-if="errorMsg" role="alert" class="card" style="background:var(--roseSoft);color:var(--rose);margin-bottom:10px;font-size:13px">{{ errorMsg }}</div>
                     <div class="card" style="margin-bottom:10px">
                         <div style="display:flex;justify-content:space-between;padding:3px 0;color:var(--mut);font-size:13.5px"><span>{{ t('pos.subtotal') }}</span><b>{{ money(grossSubtotal) }}</b></div>
                         <div style="display:flex;justify-content:space-between;padding:3px 0;color:var(--mut);font-size:13.5px"><span>{{ t('pos.overallDiscount') }}</span><b>− {{ money(totalDiscount) }}</b></div>

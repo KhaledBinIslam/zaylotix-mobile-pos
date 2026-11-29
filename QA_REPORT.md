@@ -3,7 +3,7 @@
 Living document. **Only tests that were actually executed are marked as passed.** Anything not run is listed as *NOT EXECUTED*.
 No production data was modified by any test. Production was touched read-only (counts, sizes, configuration names) and, for deploys, with a database backup first. No secrets, passwords or customer details are recorded here.
 
-Last updated: 2026-11-28 · **Production commit: `bba9d586`** (deployed on the owner's explicit "go" on 2026-11-28, after a database backup; see §10.6). Everything in §9 and §10 marked fixed is live.
+Last updated: 2026-11-29 · **Production commit: `bba9d586`** (deployed on the owner's explicit "go" on 2026-11-28, after a database backup; see §10.6). Everything in §9 and §10 marked fixed is live. **The stability / white-screen / API-failure round of §11 exists only on the development machine — not committed, not pushed, not deployed — and waits for the owner's explicit approval.** The merged plan for everything still to do is `docs/MASTER_QA_PLAN.md`.
 
 ---
 
@@ -13,12 +13,13 @@ Last updated: 2026-11-28 · **Production commit: `bba9d586`** (deployed on the o
 |---|---|
 | 1. Codebase and architecture audit | **Done** (this document, §1–§3) |
 | 2. Test planning / roadmap | **Done** (§6) |
-| 3. Critical functional testing | **Executed 2026-11-27 — results, bug register and open approvals in §9.** 14 defects/decisions registered; **D13 and D10 fixed on the owner's approval (2026-11-27)**, the rest wait for approval/decisions |
+| 3. Critical functional testing | **Executed 2026-11-27 — results, bug register and open approvals in §9.** 15 defects/decisions registered (D1–D15); **D2, D7, D8, D9, D10, D12, D13, D14, D15 fixed on the owner's approval and live in production (2026-11-27/28, §10)**; **still open: D1, D3, D4, D5, D6, D11** (waiting for approval) |
+| 3b. Stability, white screens, API failure, recovery | **Executed 2026-11-28/29 — §11.** 6 defects found and fixed (W1–W6: white screen on any render error, requests that never time out, unreadable gateway-error modal, hidden POS error, English validation text on Bengali screens, sideways scroll on the Stock page), 1 blocked (W8). **Local only — not committed, not deployed.** |
 | 4. Database and data integrity | Partly executed (stock identity, supplier valuation, variants/serials, reconciliation, concurrency up to 6 parallel — §9); transfers/online-order races, lots/expiry, restore test still open |
-| 5. Playwright E2E | Executed as ad-hoc JavaScript suites outside the repo (§4); **not yet a repo-owned TypeScript project** |
-| 6. Regression | Executed per change (§4); no matrix/CI yet |
+| 5. Playwright E2E | A real-browser toolkit is now in the repository (`tests/QA/browser`, plain JavaScript, local only — §11): every-page sweep in four data modes, five widths, two languages; request-failure matrix; invalid ids; session/forms. Full business-journey E2E as a repo-owned **TypeScript** project and in CI: **not yet** |
+| 6. Regression | Executed per change (§4, §10.3, §11.4); full suite 2,111 PHP + 406 JS; **no matrix/CI yet** |
 | 7. Performance and scale | **NOT EXECUTED** (only a storage model, §5) |
-| 8. Security and reliability | Tenant isolation: generated route probe + body-id attacks executed, **0 leaks** (§9, F). Auth/session/CSRF/rate-limit/XSS/SQLi/upload, dependency audits, restore test: **NOT EXECUTED** |
+| 8. Security and reliability | Tenant isolation: generated route probe + body-id attacks executed, **0 leaks** (§9, F). **Dependency audit executed 2026-11-29: `npm audit` clean, `composer audit` 39 advisories (§11.5) — update waits for approval.** Auth/CSRF/rate-limit/XSS/SQLi/upload probes and the restore test: **NOT EXECUTED** |
 | 9. CI/CD and production readiness | **NOT STARTED** — there is no CI in the repository |
 
 **Provisional recommendation: *Ready for limited production*, which is what it already is** (4 paying shops, ~11 bills/day at the busiest shop). **Not ready** to be sold as "scales to 100k+ variants / many concurrent users" until Phases 7–9 are executed. One operational defect (R1 below) should be fixed first, regardless of testing.
@@ -216,20 +217,21 @@ Priority: P0 = before anything else · P1 · P2. Risk = business impact if the s
 
 ---
 
-## 7. Decisions / approvals needed (updated 2026-11-27 — Phase 3 is done; see §9 for the new D-items)
+## 7. Decisions / approvals needed (updated 2026-11-29 — Phase 3 and the stability round are done; the merged to-do list is `docs/MASTER_QA_PLAN.md` §5)
 
-0. **New, from Phase 3:** approve (or reject) each fix proposed in §9.3, and answer the three owner decisions D2, D7, D12 (and D8 if a warning is wanted). No business-critical code has been changed.
+0. **From Phase 3:** the owner decided D2, D7, D8, D12 and D14 on 2026-11-28 and they are live (§10). Still waiting for approval, one at a time: **D1, D3, D4, D5, D6, D11** (§9.3). Any change to business-critical logic is proposed first (root cause, fix, regression risk) and not made without approval.
+0b. **From the stability round (§11):** (a) deploy the stability fixes — **needs the owner's explicit "go"**; (b) update the 39 vulnerable PHP dependencies — **needs approval** (§11.5); (c) keep, raise or lower the 60-second request deadline (one constant); (d) performance targets before Phase 7 (item 5 below).
 1. **Cron (R1)** — add one Hostinger cron entry that calls `php artisan schedule:run` every minute for the production app. Everything in R1 resumes (including nightly backups and subscription expiry). *Owner action; nothing in the code needs to change.*
 2. **Environment for MariaDB-backed tests** — a local/CI MariaDB 11.8 matching production (the local server is 10.4).
 3. **Costing method** — confirm how supplier stock value must be computed for non-lot shops (current cost vs lot cost) so T-INV-02 asserts the right thing.
 4. **Retention policy** — how long to keep backups, alert notifications and activity logs (R6).
 5. **Performance targets** — agreed p95 / error-rate numbers *before* Phase 7 is run.
-6. **Deploy of `d7705fba`** (ZV-sticker resolver recursion fix) — **not deployed; awaiting the owner's explicit go.** (`15742b8f` was deployed on request and is part of production `1a6a0fb9`.)
+6. ~~Deploy of `d7705fba` (ZV-sticker resolver recursion fix)~~ — **done:** it is an ancestor of `bba9d586` and went live in the 2026-11-28 deploy (`1a6a0fb9` → `bba9d586`, §10.6).
 7. Any code change to business-critical logic will be proposed first (root cause, modules, fix, regression risk) and **will not be made without approval**.
 
 ## 8. NOT EXECUTED (explicitly)
 
-Load, stress, spike and soak tests · any run above 6 simultaneous requests (Phase 3 raced up to 6; the earlier branch test used 10) · scale datasets (10k–1M variants) · restore test · XSS/SQLi/upload/rate-limit probes · dependency audits · browsers other than Chrome · real-device WebView · import/export file-content tests · CI pipeline (none exists) · coverage measurement (no driver installed) · MariaDB 11.8 (all local MariaDB runs are 10.4) · see §9.5 for the Phase 3 items that were planned but not run.
+Load, stress, spike and soak tests · any run above 6 simultaneous requests (Phase 3 raced up to 6; the earlier branch test used 10) · scale datasets (10k–1M variants) · restore test · XSS/SQLi/upload/rate-limit probes · browsers other than Chrome · real-device WebView · import/export file-content tests · CI pipeline (none exists) · coverage measurement (no driver installed) · MariaDB 11.8 (all local MariaDB runs are 10.4) · several failing requests at once, very large reports/dropdowns under load, overlapping modals at every width, a tab returning from a long background idle (§11.7) · see §9.5 for the Phase 3 items that were planned but not run. (*Dependency audits* were executed on 2026-11-29 and are no longer on this list — §11.5.)
 
 ---
 
@@ -270,7 +272,7 @@ Severity = business impact. "Approval" = I will not touch this until you say so.
 
 | ID | Sev | What happens (reproduced) | Root cause | Proposed fix | Regression risk | Re-test after fix |
 |---|---|---|---|---|---|---|
-| **D13** ✅ **FIXED 2026-11-27** | **Medium** | A bill with a return is later **voided**: the profit report keeps subtracting the refund. Example: sale 200, return 1 piece (100), void → sales 0 but *returns 100* → gross profit **−40** on a day with no real sale. Cash is correct; only the report is wrong. | `Reports::rangeStats()` sums `returns` by date without checking that the bill still counts (bills do — `voided_at IS NULL`). Voiding after a return is allowed since Phase 39. | **Done (approved):** new `SalesReturn::onLiveBills()` scope — a return counts only while its bill is not voided/not-counted (legacy returns without a bill are kept; cross-branch returns are judged by the bill they point at). Applied to every report that sums `returns`: `rangeStats`, `combinedRangeStats`, `cashierCashBreakdown`, `productStats`, `categoryReport`, `salespersonProfitReport`, `branchSaleLines`, `variantProfitReport`, `profitByChannel`, `productProfitByChannel` and the Accounts "total returns" figure. Cash, stock and the void logic are untouched. | Low-medium (report arithmetic only). | **Verified:** the former defect test now passes in the default run; a new test builds a returned-then-voided bill next to a live bill of the same products and checks 10 reports show only the live bill; a control proves a return on a live bill still reduces every figure; full suite green. Production not yet re-checked (not deployed). |
+| **D13** ✅ **FIXED 2026-11-27** | **Medium** | A bill with a return is later **voided**: the profit report keeps subtracting the refund. Example: sale 200, return 1 piece (100), void → sales 0 but *returns 100* → gross profit **−40** on a day with no real sale. Cash is correct; only the report is wrong. | `Reports::rangeStats()` sums `returns` by date without checking that the bill still counts (bills do — `voided_at IS NULL`). Voiding after a return is allowed since Phase 39. | **Done (approved):** new `SalesReturn::onLiveBills()` scope — a return counts only while its bill is not voided/not-counted (legacy returns without a bill are kept; cross-branch returns are judged by the bill they point at). Applied to every report that sums `returns`: `rangeStats`, `combinedRangeStats`, `cashierCashBreakdown`, `productStats`, `categoryReport`, `salespersonProfitReport`, `branchSaleLines`, `variantProfitReport`, `profitByChannel`, `productProfitByChannel` and the Accounts "total returns" figure. Cash, stock and the void logic are untouched. | Low-medium (report arithmetic only). | **Verified:** the former defect test now passes in the default run; a new test builds a returned-then-voided bill next to a live bill of the same products and checks 10 reports show only the live bill; a control proves a return on a live bill still reduces every figure; full suite green. Deployed 2026-11-28; production re-checked read-only afterwards (§10.4, §10.6). |
 | **D10** ✅ **FIXED 2026-11-27** | **Medium** (availability, no data loss) | Two or more people entering a **purchase**, an **expense**, or collecting **dues from different customers** within the same few milliseconds: one request fails with the "সার্ভারে সাময়িক সমস্যা হয়েছে… (রেফারেন্স …)" screen (HTTP 500, MariaDB deadlock 1213). Measured: purchases ×6 → 4 failed; expenses ×6 → 2–5 failed; dues ×4 → 3 failed; dues ×2 → 1 failed (10/10 rounds). **The books stayed exact in every round** (stock, cash, due all matched the accepted requests). | A child row (`purchases`, `expenses`, `payments` …) is inserted first (MariaDB takes a *shared* lock on the parent `shops` row for the foreign key), then `UPDATE shops SET cash_balance` needs an *exclusive* lock — two such requests wait on each other. Paths that lock the shop row first (POS checkout, returns, void, loans, salary, partners, rentals) are immune — S1–S5 and S9 are clean. | **Done (approved):** one rule, one helper — `App\Support\ShopLock` (`acquire()` / `acquireIfPaid($method)`) takes the shop row as the **first** statement of the transaction, before any customer/supplier/product lock, exactly as POS already does (order: shop → customer/supplier → product). Added to: `ExpenseController`, `PurchaseController` (store + receive), `PaymentController` (collect, collect-full, void), `AdSpendController`, `PurchaseOrderController` (receive), `SupplierReturnController` (cash/bank settlement), and the five paid stock-in paths (`ProductController`, `ProductVariantController` ×2, `ProductSourceController` ×2, `OpeningStockController`). The lock is only taken when money really moves (cash/bank + a payee), so credit and unpaid stock-ins are not serialised. Untouched by design: `SupplierPaymentController` (its first statement already is the shop update; harness S11 was clean). | Medium — lock order must stay shop → customer/supplier → product everywhere. | **Verified on MariaDB 10.4 with real parallel processes:** before → purchases ×6: 4 failed, expenses ×6: 2–5 failed, dues ×4: 3 failed, paid stock-in ×4: 1–3 failed, **POS checkout vs supplier return of the same article: all 3 checkouts failed (S14)**, mixed screens at once: 3–5 of 7 failed (S13; even POS checkouts crashed). After → all 14 scenarios × 5 rounds = **70 rounds, 0 violations, 0 server errors**; every accepted request is reflected exactly in stock and cash. Full suite green. |
 | **D14** ✅ **FIXED 2026-11-28 — see §10** | **Medium** (found while fixing D13) | The **multi-branch combined report** (Reports page for an owner with branches, and the company dashboard's per-branch table) counts **voided bills** as sales and profit. Reproduced: one live bill 200 + one voided bill 500 → combined sales **700** (single-shop report says 200), 2 bills instead of 1. Applies to any business with a branch (Baby Park, Liberty) whenever that owner opens the combined view; not yet measured on production. | `Reports::combinedRangeStats()` (and `companyBranchBreakdown()` through it) builds its sales query with `withoutGlobalScopes()` to reach sibling shops, which also removes `Sale`'s own "active" scope (`voided_at IS NULL AND counted_in_reports`). The branch product/variant reports were fixed for this on 2026-11-26; this one was missed. | Add the two conditions back to the combined sale query (`whereNull('voided_at')->where('counted_in_reports', true)`), as `branchSaleLines()` already does. | Low-medium (report arithmetic; the numbers the owner sees will drop by the voided bills). | defect test D14 (reproduces today); company-dashboard and branch-report tests; compare combined vs the sum of each shop's own report on production (read-only) |
 | **D15** ✅ **FIXED 2026-11-28 — see §10** | Low-medium (found while building D2) | Voiding an **exchange bill** took its "trade credit" tender off the **bank balance** as if it were bank money (bank 500 → 400 in the test). | `SaleReversal` reverses every tender line that is not cash/COD into `bank_balance`; `trade_credit` — the credit of the goods the customer handed back — is not money. | Skip `trade_credit` in the reversal, like `cod`. | Low. | `P3RefundChannelTest` |
@@ -299,15 +301,15 @@ F-01: oversell flag, wrong-shop pin and huge quantities were not re-run in Phase
 
 ### 9.6 Verdict and next step
 
-**Not a production-readiness claim.** These are automated and scripted results on SQLite and a local MariaDB 10.4; they show the money, stock and isolation logic is sound under the scenarios listed, and they found 14 concrete items. The provisional recommendation in §0 stands (*ready for limited production*, which is what it is). The two items flagged first — **D13** (wrong profit figure after a void) and **D10** (crash screen under simultaneous entries, which turned out to include POS checkouts crashing against supplier returns and other screens) — are now fixed locally, tested, and **not yet deployed**. The new **D14** (combined multi-branch report counts voided bills) is the next one I would ask approval for, and the cron (R1) is still the most important operational item.
+**Not a production-readiness claim.** These are automated and scripted results on SQLite and a local MariaDB 10.4; they show the money, stock and isolation logic is sound under the scenarios listed, and they found 15 concrete items (D1–D15). The provisional recommendation in §0 stands (*ready for limited production*, which is what it is). The two items flagged first — **D13** (wrong profit figure after a void) and **D10** (crash screen under simultaneous entries, which turned out to include POS checkouts crashing against supplier returns and other screens) — were fixed on the owner's approval, together with **D14** (combined multi-branch report counted voided bills) and the owner's decisions D2/D7/D8/D9/D12/D15, and **all went live on 2026-11-28** (§10). The cron (R1) is still the most important operational item.
 
 Suggested order for the rest if you approve: D4+D5 → D3 → D6 → D1 → D11 (D2, D7, D8, D9, D12, D14, D15 were decided and fixed on 2026-11-28, §10). **Next QA phase:** finish Phase 4 (the §9.5 items, on MariaDB 11.8), then B-01 restore test and S-02 security probes, then the repo-owned Playwright project and CI.
 
 ---
 
-## 10. Owner decisions of 2026-11-28 — D2, D7, D8, D12, D14 (fixed locally, **not deployed**)
+## 10. Owner decisions of 2026-11-28 — D2, D7, D8, D12, D14 (fixed, tested and **deployed to production on 2026-11-28** — §10.6)
 
-Rules followed: nothing was deployed, no production data was written, no migration was run on production (the production audit session was set to `READ ONLY`). Every fix was written test-first: the failing test was shown to fail on the old code, then the fix, then the test passed. Nothing was skipped or hidden.
+Rules followed: nothing reached production before the owner's explicit "go" (then: backup first, one migration, §10.6); the production audit (§10.4) ran in a `READ ONLY` session. Every fix was written test-first: the failing test was shown to fail on the old code, then the fix, then the test passed. Nothing was skipped or hidden.
 
 ### 10.1 What was fixed, and why it was wrong
 
@@ -323,7 +325,7 @@ Rules followed: nothing was deployed, no production data was written, no migrati
 
 `app/Support/StockValuation.php` (new) · `app/Support/ShopLock.php` (from D10) · `app/Support/SerialStock.php` · `app/Support/SaleReversal.php` · `app/Support/Reports.php` · `app/Support/OnlineProfitReport.php` · `app/Models/Sale.php` · `app/Models/SalesReturn.php` · `app/Http/Controllers/App/{AccountsController, ReturnController, CompanyDashboardController, StockMovementController, DeadStockController, SupplierController, HomeController, PartnerController, ProductController}.php` · `app/Http/Controllers/Admin/AnalyticsController.php` · `database/migrations/2026_11_28_000001_add_refund_legs_to_returns_table.php` (new) · tests: `tests/Feature/Phase3/{P3VoidedBillsEverywhereTest, P3ImeiSaleBlockTest, P3CustomerAdvanceTest, P3RefundChannelTest}.php` (new) and updated `P3SupplierValuationTest, P3ReconciliationTest, P3SalesMoneyTest, P3VariantBarcodeSerialTest`, `SupplierStockValueTest` · `tests/QA/concurrency/run.php` (scenarios S15, S16, S17, R1).
 
-**Database migration needed: yes — one, additive and harmless:** three nullable decimal columns on `returns` (`refund_cash`, `refund_bank`, `refund_due`). No back-fill, no existing row touched. It must run **with** the deploy (`php artisan migrate --force`, as the normal deploy command already does): the new code writes those columns, so deploying the code without the migration would make returns fail. It has been run on the local QA database only.
+**Database migration needed: yes — one, additive and harmless:** three nullable decimal columns on `returns` (`refund_cash`, `refund_bank`, `refund_due`). No back-fill, no existing row touched. It must run **with** the deploy (`php artisan migrate --force`, as the normal deploy command already does): the new code writes those columns, so deploying the code without the migration would make returns fail. It ran on the local QA database first and on production in the 2026-11-28 deploy (§10.6).
 
 ### 10.3 Tests
 
@@ -350,7 +352,7 @@ Rules followed: nothing was deployed, no production data was written, no migrati
 4. **Company dashboard under a shared pool.** Each pooled branch row shows the one pooled stock figure, so the company total adds it once per branch. Seen in the code, not measured, not changed.
 5. **Split refunds round per return event** (cash/bank legs to the paisa), so several returns of one split-paid bill can differ from the original tender mix by ≤ ৳0.01 each; totals are exact.
 6. **Still open (not approved this round):** D1 (1 paisa rounding), D3 (Purchases screen intake ledger), D4/D5 (void and damage do not touch supplier lots — they affect SEAMAN; D7's pro-rata scaling keeps the card safe meanwhile), D6 (supplier report "sold" attribution), D11 (partly addressed: the legs now exist for new returns).
-7. **Deploy order:** run the migration in the same step as the code (see §10.2). After deploy, SEAMAN's net worth steps up by ৳7,000 and the combined Baby Park report steps down by the voided/undelivered amounts above — expected, explain it to the owners.
+7. **Deploy order (done, §10.6):** the migration ran in the same step as the code. SEAMAN's net worth stepped up by ৳7,000 and the combined Baby Park report stepped down by the voided/undelivered amounts above — expected, to be explained to the owners.
 
 ### 10.6 Git
 
@@ -359,3 +361,75 @@ Committed and pushed to GitHub (`main`): `f23862f7` (D8/D9) and `bba9d586` (D14,
 **Deployed to production on 2026-11-28 on the owner's explicit "go"** — in this order, in one SSH session: (1) database backup (`zaylotix:backup`, 6.2 MB, taken before anything changed), (2) `git pull` (`1a6a0fb9` → `bba9d586`; PHP-only, no frontend build), (3) `php artisan migrate --force` (only `2026_11_28_000001_add_refund_legs_to_returns_table`, 29 ms), (4) `optimize:clear`.
 
 **Verified on production afterwards, read-only:** `zaylotix:self-check --sweep` over every paid shop — **0 FAIL, 0 SLOW**, the supplier report adds up to the stock card (SEAMAN 467,270 = 467,270, exactly the figure the audit predicted); no new error in the application log; the combined Baby Park report now shows ৳354,967 all-time sales (it showed ৳404,867) and its profit ৳81,361.64 reconciles to the raw rows (live-bill profit 84,667.00 − returns on live bills 1,405.36 − one old bill-less return 1,900.00); `returns.refund_cash` exists. Rollback point: the backup file named above (database) and commit `1a6a0fb9` (code; the migration is additive and harmless to leave in place).
+
+---
+
+## 11. Master QA round — stability, white screens, API failure, recovery (2026-11-28/29) — **local only: not committed, not deployed**
+
+Rules followed: every test ran on the development machine (PHPUnit on in-memory SQLite, an isolated local MariaDB database `zaylotix_qa`, a local web server and a real Chrome); the browser scripts refuse any address that is not `localhost`. **Nothing was written to production, no migration, no deployment.** No money or stock logic was changed in this round — transaction behaviour was only *tested* (§11.3). Every defect was reproduced in a real browser before it was fixed and re-tested after. The merged plan (what is done, what is left, in which order, what needs a decision) is **`docs/MASTER_QA_PLAN.md`**; evidence is in `docs/WHITE_SCREEN_BUGS.md` (each finding), `docs/RECOVERY_TEST_MATRIX.md` (every scenario) and `docs/ERROR_RESILIENCE_REPORT.md` (summary and numbers); three screenshots are in `docs/qa-evidence/`. Tests that had already passed in earlier phases were not repeated.
+
+### 11.1 Defects found and fixed
+
+| ID | What a person saw | Root cause | Fix | After |
+|---|---|---|---|---|
+| **W1** | **A white screen with nothing to tap** whenever a page failed while drawing: **51 of 82 pages** when the data a page expects was missing, **53 of 82** when it arrived as `null` (what a half-finished deploy, a changed response shape or a partly failed load produces) | No Vue error boundary; 81 of the 110 pages draw their own layout, so one error took the menu with it | `AppErrorBoundary.vue` above Inertia's root: a recovery card (reload / home / back) when nothing usable is left, a dismissible banner when only one widget failed; the error is logged to the server | **0** white screens, 0 uncaught errors, 0 browser crashes in all modes |
+| **W2** | Save button stuck on `...` forever when the server never answered; POS checkout with no deadline | No timeout on axios or `fetch()` | One 60-second deadline (`REQUEST_TIMEOUT_MS`) and a timeout-specific message ("the action may have gone through — check the list before saving again"). POS lands in its existing "check Sales History before billing again" path; every bill carries a `client_uuid`, so a late retry cannot double-bill | Message at 66 s, button usable, typed data kept, exactly one record on retry |
+| **W3** | A gateway/proxy error (502/503), throttling (429) or a broken reply opened Inertia's raw iframe modal | Only 419 was handled on `invalid` | A plain-language toast per status; the page and typed data stay. Only 503 says "try again shortly"; 502, 504 and unreadable answers say "may have gone through — check before repeating", so nobody is told to retry a possibly-saved entry | 9 of 9 failure kinds show a message, 0 modals |
+| **W4** | POS: after a failed bill the reason sat below the fold — the cashier saw an active button and no message | The error card was rendered under the bill button | Pinned in the cart footer + a 7-second toast | 9 of 9 failure kinds visible (was 4 of 9) |
+| **W5** | "The amount field is required." on a Bengali screen | No `lang/bn` folder | `lang/bn/validation.php` + `SetLocaleFromUser` (the person's own language: user → shop → Bengali; the admin panel and token API stay English; **only the translator** is switched, so dates and digits are untouched) | `ValidationLanguageTest` (4) |
+| **W6** | The Stock page was wider than the screen on a laptop: +412 px at 1024, +70 px at 1366 | Flex items default to `min-width:auto`; the long no-wrap category strip stretched the page | `min-width:0` on `#phone`, `#view` and their wrapper at ≥ 1024 px | 0 of 5 widths overflow, Bengali and English |
+| **W7** | Empty / "not found" states | — | **No fix needed.** Brand-new shop (85 pages), every list emptied (68 pages), 25 id pages opened with an id that does not exist (24 branded 404 + 1 JSON endpoint): all clean | PASS |
+| **W8** | "Target crashed" twice while fuzzing | Most likely the test script itself (it opened JSON endpoints as pages); could not be proven | **BLOCKED** — three full sweeps afterwards produced no crash | recorded, not closed |
+
+### 11.2 Numbers (same scripts, before → after)
+
+| Test | Before | After |
+|---|---|---|
+| Pages blank, page data missing (82 pages) | 51 | **0** (51 recovered by the card, 1 by the banner) |
+| Pages blank, page data null (82 pages) | 53 | **0** |
+| Uncaught JS errors / browser crashes in the three fuzz modes | — | **0 / 0** |
+| Brand-new shop with no data (85 pages) · every list emptied (68 pages) | clean | clean (unchanged) |
+| Form failure kinds with a visible message, no modal, data kept, retry works (9) | 0 of 9 | **9 of 9** (the 419 case is handled by the existing session flow) |
+| POS checkout failure kinds explained on screen (9) | 4 of 9 | **9 of 9** |
+| Widths with sideways scroll, Stock page (5 widths, Bengali and English) | 2 of 5 | **0** |
+
+### 11.3 Proven sound without a fix (executed)
+
+- **12 money/stock endpoints with their last step forced to fail**, the way a timeout or deadlock would: nothing half-written — balances, stock, dues, payables and every ledger table identical afterwards; the answer is a plain 500 with an incident reference and no SQL or file path; repeating the request once the fault is gone records exactly one entry (`MidTransactionFailureTest`, 3 tests).
+- **Database unreachable:** the branded Bengali "server problem, try again shortly" page, HTTP 500, no leak, 0 JS errors; `/up` keeps answering; the same server serves normally once the database is back.
+- Logged-out access, a session that expires while a form is open, invalid input shown beside the field with the typed data kept: `session-and-forms.js` 10 of 10.
+- A raw stack trace, SQL or file path shown to a user: none, in any scenario.
+
+### 11.4 Regression after the last change (all local)
+
+- **Full PHP suite on the final tree: 2,111 passed, 0 failed (14,255 assertions)**, 741 s, exit code 0 (2,104 at the end of §10 + the 7 new resilience tests). One **earlier** run of the same PHP code, made while other programs on the machine had the CPU at 100 %, ended `2,110 passed, 1 failed` (1,127 s): `ZaylotixSelfCheckTest` › "a shop whose supplier lots exceed its stock…" took 5.9 s instead of ~0.6 s and the command's wall-clock limit tripped. Run alone it passed 3 of 3 (0.55–0.66 s) and it passed in the final run; machine load is the most likely cause, but I did not capture the command's own output at that moment, so it is **not proven**.
+- **JavaScript suite (Vitest): 407 passed, 0 failed** (406 + one new test for the 502/504 wording), on three consecutive runs. The first run right after the final rebuild showed 2 failures while other programs on the same machine had the CPU at 100 % (that run took 119 s instead of ~30 s); I cut that run's output with `tail`, so **the two test names were not captured and the cause is unproven** — three clean re-runs followed.
+- **Frontend bundle:** rebuilt from the final sources with `npm run build`; every built file is newer than every source file and contains the final wording. An earlier rebuild of the then-current sources produced a **byte-identical** bundle (157 files), i.e. the bundle in the working tree is what the sources produce (`public/build` is committed, the host never builds).
+- **Real browser on the final bundle:** the failure matrix was re-run (`failures.js`): form 9 of 9 and POS checkout 9 of 9 show a readable message, 0 modals, typed data kept; 502 now says "may have gone through — check before repeating", 503 says "try again shortly"; the recovery-card screenshot was retaken.
+- **Parallel transactions on MariaDB (real processes), subset by design** — this round changed no money/stock PHP, only the locale middleware: S1, S2, S6, S10, S13, S15, S17 and R1 clean.
+- **Real browser, final pass:** data-rich Baby Park shop 70 of 70 non-JSON pages clean; empty English shop 68 of 68; `session-and-forms.js` 10 of 10; `invalid-ids.js` 25 pages opened, 0 problems; widths 375 / 390 / 768 / 1024 / 1366 clean in Bengali and English.
+- **Toolkit and how to run it:** `tests/QA/browser/README.md` (`sweep.js`, `failures.js`, `invalid-ids.js`, `session-and-forms.js`, `setup-empty-shops.php`); the run-by-symptom table is in `docs/MASTER_QA_PLAN.md` §4.
+
+### 11.5 Dependency audit (new finding — nothing changed)
+
+`npm audit` (production dependencies): **0 vulnerabilities**. `composer audit`: **39 advisories**. One is rated critical (Laravel's `TokenGuard`) and **does not apply** — the application uses only the `session` and `sanctum` guards. Several are rated high and do touch features in use: PhpSpreadsheet/Excel (file import and export), Guzzle, Symfony components, commonmark. Not changed: a dependency update affects every shop, so it is a planned change (`composer update` inside the current major versions, full suite, parallel scenarios, backup-first deploy) and **waits for the owner's approval**.
+
+### 11.6 What deploying this round would involve (a decision for the owner — nothing has been done)
+
+- **No database migration. No `composer` or `npm` step on the server** (`public/build` is committed; the host never builds).
+- Changed: the frontend (error boundary, 60-second deadline, readable failure messages, POS error pinned, CSS fix) as a rebuilt `public/build`; PHP: one new middleware `SetLocaleFromUser` registered in `bootstrap/app.php`, and `lang/bn/validation.php`.
+- If approved: backup → `git pull` → `php artisan optimize:clear` → read-only check (`zaylotix:self-check --sweep`, open a few pages on the live site). Rollback: the previous commit `bba9d586`; there is no data change to undo.
+- What the shops will notice: plain-language messages where there was silence, a recovery card instead of a white screen, Bengali validation messages, the POS error above the bill button, a 60-second limit on requests.
+
+### 11.7 Not tested, and honest limits
+
+- The boundary turns a white screen into a message; it does not make a page work without its data. Realistic empty states were tested and are clean, but "no white screen" is evidence for the pages and data modes tested, **not a guarantee** against a future change.
+- The 60-second deadline is a policy choice (one constant). A legitimate request longer than that is cut on the client while the server may still finish it; the message tells the person to check before repeating.
+- **Not tested:** several failing requests at once · very large reports or dropdowns under load (Phase 7) · a real-device WebView/APK · Safari and Firefox · overlapping modals and dropdowns at every width · a tab returning from a long background idle · a missing table or half-applied migration (destructive; never on production).
+- **Blocked:** W8.
+- **Timing-gated test:** `ZaylotixSelfCheckTest` (the deploy-gate command's own test) enforces wall-clock limits — e.g. the Accounts page must answer within 800 ms — so it can fail on a machine that is busy with other work. Seen once this round (§11.4). It is a property of the existing gate, not changed; in CI it needs a runner that is not shared.
+- All of this ran on local data. It is **not** a statement that production is error-free and **not** a production-readiness claim.
+
+### 11.8 Git and deployment status
+
+**Not committed, not pushed, not deployed** (production is still `bba9d586`). Waiting in the working tree: 9 changed source files, the rebuilt `public/build`, 4 new source items (`app/Http/Middleware/SetLocaleFromUser.php`, `resources/js/Components/AppErrorBoundary.vue`, `lang/`, `tests/Feature/Resilience/`), `tests/QA/browser/`, the four documents in `docs/` and the three screenshots in `docs/qa-evidence/`. `docs/DEPLOY_AND_HOSTING_NOTES.md` is a hosting-notes file that stays untracked and is never to be committed.

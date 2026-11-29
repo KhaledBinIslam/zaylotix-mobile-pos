@@ -1,0 +1,8 @@
+{
+  "name": "zaylotix-browser-qa",
+  "private": true,
+  "description": "Real-browser QA scripts (LOCAL QA database only). See lib.js for how to start the server.",
+  "dependencies": {
+    "playwright": "^1.65.1"
+  }
+}

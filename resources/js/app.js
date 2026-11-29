@@ -13,7 +13,8 @@ import { isInApp } from './composables/useInApp';
 import { useToast } from './composables/useToast';
 import { useI18n } from './composables/useI18n';
 import { reportClientError } from './support/reportClientError';
-import { navErrorMessage } from './support/navErrorMessage';
+import { navErrorMessage, invalidResponseMessage } from './support/navErrorMessage';
+import AppErrorBoundary from './Components/AppErrorBoundary.vue';
 import { startSessionKeepAlive } from './support/sessionKeepAlive';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
@@ -74,7 +75,23 @@ router.on('exception', (event) => {
     event.preventDefault();
     const { toast } = useToast();
     const { t } = useI18n();
-    toast(t(navErrorMessage(navigator.onLine)));
+    const key = navErrorMessage(navigator.onLine, event.detail?.exception);
+    // a timeout needs longer on screen than a plain "network issue": it tells the person to check before saving again
+    toast(t(key), key === 'netErr.timeout' ? 7000 : 2600);
+});
+
+// An answer that is not an Inertia page at all — a gateway error page (502/503/504), a throttle, an empty or broken
+// body. Inertia's default shows the raw response in an iframe modal: an unreadable box. Say it in words instead, and
+// leave the page (and whatever the person typed) exactly where it is. 419 is owned by AppLayout (expired session), so
+// it is left alone here.
+router.on('invalid', (event) => {
+    const status = event.detail?.response?.status;
+    if (status === 419) return;
+    event.preventDefault();
+    const { toast } = useToast();
+    const { t } = useI18n();
+    toast(t(invalidResponseMessage(status)), 7000);
+    reportClientError(new Error('non-Inertia response ' + status), 'inertia:invalid ' + (event.detail?.response?.config?.url || location.pathname));
 });
 
 // Broader safety net than the Inertia-specific one above — any raw-fetch
@@ -138,7 +155,9 @@ createInertiaApp({
             import.meta.glob('./Pages/**/*.vue'),
         ),
     setup({ el, App, props, plugin }) {
-        const app = createApp({ render: () => h(App, props) })
+        // AppErrorBoundary sits above Inertia's App: whatever a page throws while rendering becomes a recoverable
+        // message instead of a white screen (see the component's own comment)
+        const app = createApp({ render: () => h(AppErrorBoundary, null, { default: () => h(App, props) }) })
             .use(plugin)
             .use(ZiggyVue)
             .mount(el);

@@ -220,6 +220,12 @@ body {
 /* desktop web view (sidebar layout, see AppLayout.vue) — a real wide page,
    not a phone mockup shrunk into the middle of the screen */
 @media (min-width: 1024px) {
+    /* A flex item's default min-width is its content's min-content. A long no-wrap strip inside the page (the Stock
+       page's category tabs, 20+ categories) therefore stretched #phone — and with it the WHOLE PAGE — far wider than
+       the screen (+412px at 1024px, +70px at 1366px: a sideways scrollbar and cut-off buttons). With min-width:0 the
+       page stays screen-wide and the strip scrolls on its own, which is what overflow-x:auto on it was always meant
+       to do (stability audit 2026-11-28). */
+    #phone, #view, div:has(> #phone) { min-width: 0; }
     #phone { max-width: 1180px; width: 100%; box-shadow: none; border: none; min-height: 0; }
     #view { padding: 24px 32px 48px; }
     .pgrid { grid-template-columns: repeat(4, 1fr); gap: 14px; }
