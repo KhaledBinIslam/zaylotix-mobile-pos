@@ -6,7 +6,6 @@ use App\Models\Sale;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\Attributes\Group;
 use Tests\Concerns\Phase3Fixture;
 use Tests\TestCase;
 
@@ -15,8 +14,7 @@ use Tests\TestCase;
  *
  * Method: round trips. Any sequence that ends with "everything undone" must put every balance back exactly where it
  * started; and every figure is compared with a value worked out by hand, never with the application's own report code.
- * Tests in group phase3_defect state the PRINCIPLED expectation and currently fail — they are executable bug reports
- * (run: php artisan test --group=phase3_defect) and are excluded from the default run.
+ * (The `phase3_defect` group of executable bug reports is empty since 2026-11-29: every reproduction now passes.)
  */
 class P3SalesMoneyTest extends TestCase
 {
@@ -114,10 +112,25 @@ class P3SalesMoneyTest extends TestCase
         $this->assertEquals(290.00, $refunded, "three one-piece returns refunded {$refunded} for a bill that was paid 290.00");
     }
 
-    #[Group('phase3_defect')]
-    public function test_DEFECT_rounding_three_single_piece_returns_must_not_over_refund(): void
+    /** D1 (fixed 2026-11-29) */
+    public function test_rounding_three_single_piece_returns_never_over_refund(): void
     {
         $this->assertSinglePieceReturnsNeverOverRefund();
+    }
+
+    /** D1 edge: however a line is split into returns (one by one, or 3 then 4), the refunds add up to exactly what was paid — never a paisa more */
+    public function test_any_split_of_returns_refunds_exactly_what_was_paid(): void
+    {
+        foreach ([[1, 1, 1, 1, 1, 1, 1], [3, 4], [2, 2, 3], [6, 1]] as $split) {
+            $p = $this->p3Product('Shoe'.implode('', $split), 60, 100, 50);
+            // 7 x 100 = 700, minus a 1.00 bill discount = 699.00 paid; per piece 99.857142…
+            $sale = $this->p3Sell([['product_id' => $p->id, 'qty' => 7]], [['method' => 'cash', 'amount' => 699]], ['discount' => 1]);
+            $item = $this->p3ItemId($sale);
+            foreach ($split as $qty) {
+                $this->p3Return($sale, [['sale_item_id' => $item, 'qty' => $qty, 'condition' => 'resalable']])->assertOk();
+            }
+            $this->assertEquals(699.00, round((float) DB::table('returns')->where('sale_id', $sale->id)->sum('refund'), 2), 'returns split as '.implode('+', $split));
+        }
     }
 
     public function test_partial_return_then_void_returns_every_balance_to_the_start(): void

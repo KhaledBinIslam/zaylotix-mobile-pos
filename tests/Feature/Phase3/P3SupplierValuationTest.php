@@ -9,7 +9,6 @@ use App\Models\Sale;
 use App\Models\Supplier;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use PHPUnit\Framework\Attributes\Group;
 use Tests\Concerns\Phase3Fixture;
 use Tests\TestCase;
 
@@ -252,8 +251,8 @@ class P3SupplierValuationTest extends TestCase
 
     // ---- defects: executable bug reports (excluded from the default run)
 
-    #[Group('phase3_defect')]
-    public function test_DEFECT_voiding_a_bill_puts_the_pieces_back_on_the_shelf_but_not_into_the_supplier_lot(): void
+    /** D4 (fixed 2026-11-29) */
+    public function test_voiding_a_bill_puts_the_pieces_back_on_the_shelf_and_into_the_supplier_lot(): void
     {
         $this->buy($this->a, 10, 50);
         $sale = $this->sell(4);
@@ -265,8 +264,8 @@ class P3SupplierValuationTest extends TestCase
         $this->assertEquals([$this->a->id => 10.0], $this->lots(), 'the supplier lot must be whole again too');
     }
 
-    #[Group('phase3_defect')]
-    public function test_DEFECT_a_damage_write_off_leaves_the_supplier_lot_untouched(): void
+    /** D5 (fixed 2026-11-29) */
+    public function test_a_damage_write_off_also_takes_the_pieces_out_of_the_supplier_lot(): void
     {
         $this->buy($this->a, 10, 50);
 
@@ -276,8 +275,8 @@ class P3SupplierValuationTest extends TestCase
         $this->assertEquals([$this->a->id => 7.0], $this->lots(), 'the damaged pieces left a supplier lot too');
     }
 
-    #[Group('phase3_defect')]
-    public function test_DEFECT_sold_goods_are_credited_to_the_article_supplier_not_to_the_supplier_of_the_lot_they_came_from(): void
+    /** D6 (fixed 2026-11-29) */
+    public function test_sold_goods_are_credited_to_the_supplier_of_the_lot_they_came_from(): void
     {
         // the article carries no supplier of its own, as in a shop that buys the same article from several suppliers
         $this->buy($this->b, 10, 80);
@@ -289,6 +288,65 @@ class P3SupplierValuationTest extends TestCase
         $this->assertEquals(3.0, $rep['rows']['Supplier B']['soldQty'], 'the 3 pieces sold came out of Supplier B\'s lot');
         $this->assertEquals(240.0, $rep['rows']['Supplier B']['soldCost'], '3 x 80');
         $this->assertArrayNotHasKey('unknown', $rep['rows'], 'nothing was bought or sold from an unknown supplier');
+    }
+
+    /** D4 edge: a part-returned bill that is then voided — return and void each give back their own share, the lot is whole again */
+    public function test_a_part_returned_bill_that_is_then_voided_leaves_the_lot_whole(): void
+    {
+        $this->buy($this->a, 10, 50);
+        $sale = $this->sell(4);
+        $item = (int) DB::table('sale_items')->where('sale_id', $sale->id)->value('id');
+
+        $this->p3Return($sale, [['sale_item_id' => $item, 'qty' => 1, 'condition' => 'resalable']])->assertOk();
+        $this->assertLotsAddUpToTheSize('a resalable return of 1 of 4');
+
+        $this->p3Void($sale)->assertSessionHas('success');
+        $this->assertEquals(10.0, $this->sizeStock());
+        $this->assertEquals([$this->a->id => 10.0], $this->lots(), 'the 1 returned and the 3 voided pieces are all back in the lot');
+    }
+
+    /** D4 edge: a damaged return was written off, so a later void must NOT put that piece back into the lot either */
+    public function test_a_damaged_return_followed_by_a_void_does_not_invent_a_lot_piece(): void
+    {
+        $this->buy($this->a, 10, 50);
+        $sale = $this->sell(4);
+        $item = (int) DB::table('sale_items')->where('sale_id', $sale->id)->value('id');
+
+        $this->p3Return($sale, [['sale_item_id' => $item, 'qty' => 1, 'condition' => 'damaged']])->assertOk();
+        $this->p3Void($sale)->assertSessionHas('success');
+
+        $this->assertEquals(9.0, $this->sizeStock(), 'one piece was written off as damaged');
+        $this->assertEquals([$this->a->id => 9.0], $this->lots());
+    }
+
+    /** D4/D5 on a plain (variant-less) product's own lot */
+    public function test_a_plain_products_lot_follows_void_and_damage(): void
+    {
+        $bag = $this->p3Product('Bag', 0, 90, 0);
+        $this->p3As()->post('/app/purchases', ['amount' => 400, 'method' => 'credit', 'status' => 'received', 'supplier_id' => $this->a->id, 'product_id' => $bag->id, 'qty' => 10, 'cost' => 40])->assertSessionHasNoErrors();
+        $lot = fn () => (float) DB::table('product_sources')->where('product_id', $bag->id)->whereNull('product_variant_id')->sum('stock');
+        $this->assertEquals(10.0, $lot());
+
+        $sale = $this->p3Sell([['product_id' => $bag->id, 'qty' => 4]], [['method' => 'cash', 'amount' => 360]]);
+        $this->assertEquals(6.0, $lot());
+        $this->p3Void($sale)->assertSessionHas('success');
+        $this->assertEquals(10.0, $lot(), 'void puts the pieces back into the plain product\'s lot');
+
+        $this->p3As()->post('/app/damages', ['product_id' => $bag->id, 'qty' => 3, 'reason' => 'QA'])->assertSessionHasNoErrors();
+        $this->assertEquals(7.0, (float) DB::table('products')->where('id', $bag->id)->value('stock'));
+        $this->assertEquals(7.0, $lot(), 'damage takes the pieces out of the lot too');
+    }
+
+    /** D5 edge: damage spills over to the next lot when the oldest lot is too small, and is recorded against the lot it came from */
+    public function test_damage_spills_over_to_the_next_lot_oldest_first(): void
+    {
+        $this->buy($this->a, 2, 50);
+        $this->buy($this->b, 8, 80);
+
+        $this->p3As()->post('/app/damages', ['product_id' => $this->boot->id, 'product_variant_id' => $this->m->id, 'qty' => 5, 'reason' => 'QA'])->assertSessionHasNoErrors();
+
+        $this->assertEquals([$this->a->id => 0.0, $this->b->id => 5.0], $this->lots(), 'the oldest lot is emptied first, the rest comes off the next');
+        $this->assertLotsAddUpToTheSize('a damage of 5 over two lots');
     }
 
     // ---- D7: edge cases of the one valuation

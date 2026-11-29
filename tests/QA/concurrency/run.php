@@ -550,6 +550,94 @@ $scenarios['S14_pos_vs_supplier_return_same_article'] = function () {
     return $bad;
 };
 
+/**
+ * S18 (D4/D5): a LOT-TRACKED size (source_lines) — one bill voided while two cashiers ring up the same size and two
+ * damage write-offs are entered, all at once. Every one of them now also touches the supplier lot row (D4 void restores
+ * it, D5 damage takes from it): the lot must equal the shelf, nothing may deadlock, nothing may go below zero.
+ */
+$scenarios['S18_lot_tracked_void_checkout_damage'] = function () {
+    $features = [];
+    foreach (['source_lines', 'damages'] as $key) {
+        $f = App\Models\Feature::firstOrCreate(['key' => $key], ['label_bn' => $key, 'label_en' => $key, 'category' => 'general']);
+        if (! DB::table('shop_features')->where('shop_id', MAIN)->where('feature_id', $f->id)->exists()) {
+            DB::table('shop_features')->insert(['shop_id' => MAIN, 'feature_id' => $f->id]);
+            $features[] = $f->id;
+        }
+    }
+    try {
+        [$pid, $vid] = newArticle('CONC-S18', 12);
+        Tenancy::clear();
+        Tenancy::set(MAIN);
+        $lot = App\Models\ProductSource::create(['shop_id' => MAIN, 'product_id' => $pid, 'product_variant_id' => $vid, 'supplier_id' => null, 'cost' => 40, 'price' => 100, 'stock' => 12]);
+        $saleId = makeSale($pid, $vid, 2);      // shelf 10, lot 10
+        $jobs = [['user' => OWNER_MAIN, 'method' => 'DELETE', 'uri' => "/app/sales/{$saleId}", 'body' => ['reason' => 'QA parallel void S18']]];
+        foreach (range(1, 2) as $i) {
+            $jobs[] = checkoutJob(OWNER_MAIN, $pid, $vid, 1, 100, (string) Str::uuid());
+            $jobs[] = ['user' => OWNER_MAIN, 'method' => 'POST', 'uri' => '/app/damages', 'body' => ['product_id' => $pid, 'product_variant_id' => $vid, 'qty' => 1, 'reason' => 'QA S18']];
+        }
+        $res = spawn($jobs);
+        $bad = [];
+        foreach (fiveHundreds($res) as $r) {
+            $bad[] = 'server error: '.$r['status'].' '.substr($r['body'], 0, 160);
+        }
+        $okOther = 0;
+        foreach ($res as $i => $r) {
+            if ($i > 0 && (int) $r['status'] < 400) {
+                $okOther++;
+            }
+        }
+        $voided = DB::table('sales')->where('id', $saleId)->whereNotNull('voided_at')->exists();
+        $expected = 12 - ($voided ? 0 : 2) - $okOther;
+        $shelf = (float) DB::table('product_variants')->where('id', $vid)->value('stock');
+        $lotStock = (float) DB::table('product_sources')->where('id', $lot->id)->value('stock');
+        $mirror = (float) DB::table('products')->where('id', $pid)->value('stock');
+        if ($shelf != (float) $expected || $lotStock != $shelf || $mirror != $shelf) {
+            $bad[] = "shelf {$shelf}, lot {$lotStock}, article {$mirror}, expected all {$expected} (voided=".(int) $voided.", {$okOther} of 4 sales/damages succeeded)";
+        }
+        $GLOBALS['notes'][] = 'S18 answers: '.json_encode(array_column($res, 'status'));
+
+        return $bad;
+    } finally {
+        if ($features) {
+            DB::table('shop_features')->where('shop_id', MAIN)->whereIn('feature_id', $features)->delete();
+        }
+    }
+};
+
+/**
+ * S19: stock-moving screens that move NO money — a recount, a free stock-in, a damage — racing POS checkouts of the same size.
+ * (Same lock-order question as S18: shop -> product -> variant.) Every request must answer without a server error and the
+ * shelf must equal the arithmetic of the requests that were accepted.
+ */
+$scenarios['S19_nonmoney_stock_screens_vs_checkout'] = function () {
+    [$pid, $vid] = newArticle('CONC-S19', 20);
+    $jobs = [];
+    foreach (range(1, 3) as $i) {
+        $jobs[] = checkoutJob(OWNER_MAIN, $pid, $vid, 1, 100, (string) Str::uuid());
+    }
+    $jobs[] = ['user' => OWNER_MAIN, 'method' => 'POST', 'uri' => "/app/product-variants/{$vid}/stock-in", 'body' => ['qty' => 2]];
+    $jobs[] = ['user' => OWNER_MAIN, 'method' => 'POST', 'uri' => "/app/product-variants/{$vid}/stock-in", 'body' => ['qty' => 2]];
+    $jobs[] = ['user' => OWNER_MAIN, 'method' => 'POST', 'uri' => '/app/damages', 'body' => ['product_id' => $pid, 'product_variant_id' => $vid, 'qty' => 1, 'reason' => 'QA S19']];
+    $jobs[] = ['user' => OWNER_MAIN, 'method' => 'POST', 'uri' => '/app/stock-transfers', 'body' => []]; // refused (validation) — must still never 500
+    $res = spawn($jobs);
+    $bad = [];
+    foreach (fiveHundreds($res) as $r) {
+        $bad[] = 'server error: '.$r['status'].' '.substr($r['body'], 0, 160);
+    }
+    $sold = countStatus(array_slice($res, 0, 3), fn ($s) => $s === 200);
+    $in = countStatus(array_slice($res, 3, 2), fn ($s) => $s < 400);
+    $dmg = countStatus(array_slice($res, 5, 1), fn ($s) => $s < 400);
+    $expected = 20 - $sold + 2 * $in - $dmg;
+    $shelf = (float) DB::table('product_variants')->where('id', $vid)->value('stock');
+    $mirror = (float) DB::table('products')->where('id', $pid)->value('stock');
+    if ($shelf != (float) $expected || $mirror != $shelf) {
+        $bad[] = "shelf {$shelf}, article {$mirror}, expected {$expected} ({$sold} sold, {$in} stock-ins of 2, {$dmg} damage)";
+    }
+    $GLOBALS['notes'][] = 'S19 answers: '.json_encode(array_column($res, 'status'));
+
+    return $bad;
+};
+
 /** S17: the three pieces of a bKash bill (and of a cash+bKash bill) returned by three tabs at once — each refund leaves by the right door (D2) */
 $scenarios['S17_parallel_bkash_returns'] = function () {
     $bank = fn () => round((float) DB::table('shops')->where('id', MAIN)->value('bank_balance'), 2);

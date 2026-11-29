@@ -1,6 +1,6 @@
 # Error resilience report — what the person sees when something goes wrong
 
-Date: 2026-11-28/29 · Scope: shop app (Laravel 12 + Inertia 2 + Vue 3) · Environment: **local QA only** (isolated MariaDB `zaylotix_qa`, real Chrome via Playwright, PHPUnit on SQLite). Nothing was run against production; nothing was deployed. Companion documents: `WHITE_SCREEN_BUGS.md` (each finding), `RECOVERY_TEST_MATRIX.md` (every scenario), `MASTER_QA_PLAN.md` (what is left).
+Date: 2026-11-28/29 · Scope: shop app (Laravel 12 + Inertia 2 + Vue 3) · Environment: **local QA only** (isolated MariaDB `zaylotix_qa`, real Chrome via Playwright, PHPUnit on SQLite). All testing ran locally, nothing was tested against production. The fixes were deployed on 2026-11-29 at the owner's "go" (`4d4bbee3`; see `QA_REPORT.md` §11.8). Companion documents: `WHITE_SCREEN_BUGS.md` (each finding), `RECOVERY_TEST_MATRIX.md` (every scenario), `MASTER_QA_PLAN.md` (what is left).
 
 ## 1. What the architecture already did well (inspected first, then confirmed by test)
 

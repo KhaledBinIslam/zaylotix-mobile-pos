@@ -252,11 +252,14 @@ class AccountsController extends Controller
             ->join('sales as s', 's.id', '=', 'si.sale_id')
             ->join('products as p', 'p.id', '=', 'si.product_id')
             ->leftJoin('products as m', 'm.id', '=', 'p.master_product_id')
+            // D6 (2026-11-29): a sold piece belongs to the supplier of the LOT it came out of (received is attributed the
+            // same way) — the article's own supplier is only the fallback for sales that carry no lot
+            ->leftJoin('product_sources as ps', 'ps.id', '=', 'si.product_source_id')
             ->whereIn('s.shop_id', $memberIds)
             ->whereNull('s.voided_at')->where('s.counted_in_reports', true)
             ->when($from, fn ($q) => $q->whereDate('s.date', '>=', $from->toDateString()))
             ->when($to, fn ($q) => $q->whereDate('s.date', '<=', $to->toDateString()))
-            ->selectRaw('COALESCE(m.supplier_id, p.supplier_id) as sid, s.shop_id as sale_shop, SUM(si.qty) as qty, SUM(si.qty * si.price - si.discount) as value, SUM(si.qty * si.cost) as cost')
+            ->selectRaw('COALESCE(ps.supplier_id, m.supplier_id, p.supplier_id) as sid, s.shop_id as sale_shop, SUM(si.qty) as qty, SUM(si.qty * si.price - si.discount) as value, SUM(si.qty * si.cost) as cost')
             ->groupBy('sid', 'sale_shop')->get();
 
         $sold = [];

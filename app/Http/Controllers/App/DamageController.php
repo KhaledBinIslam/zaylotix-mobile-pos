@@ -6,7 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\Damage;
 use App\Models\Product;
 use App\Models\ProductBatch;
+use App\Models\ProductSource;
 use App\Models\ProductVariant;
+use App\Support\ShopLock;
+use App\Support\Tenancy;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -24,6 +27,12 @@ class DamageController extends Controller
         ]);
 
         DB::transaction(function () use ($data) {
+            // Lock order shop -> product -> variant -> lot, like POS checkout and void (see ShopLock, D10). Found by parallel
+            // scenario S18 on MariaDB: a damage entry took the PRODUCT lock first and then needed the shop row (the damages /
+            // activity rows' foreign key) while a checkout or void already held the shop row and wanted that product — deadlock,
+            // HTTP 500 on one of them. Not a cash movement, but the lock order is what matters.
+            ShopLock::acquire();
+
             $product = Product::withCount('variants')->whereKey($data['product_id'])->lockForUpdate()->firstOrFail();
 
             // a variant product's `stock` is a live-maintained sum of its
@@ -70,9 +79,19 @@ class DamageController extends Controller
                 $variant->applyStockDelta(-$data['qty']);
                 $product->applyStockDelta(-$data['qty']);
 
+                // D5 (2026-11-29): a lot-tracked shop — the damaged pieces also leave a supplier lot (oldest first, the same
+                // rule a stock recount uses), otherwise the lots run ahead of the shelf and the supplier report overstates.
+                $lotId = null;
+                if (Tenancy::shop()?->hasFeature('source_lines')) {
+                    $lines = ProductSource::where('product_variant_id', $variant->id)->orderBy('id')->lockForUpdate()->get();
+                    $lotId = $lines->first(fn ($l) => (float) $l->stock >= (float) $data['qty'])?->id;
+                    ProductSource::applyFifoDelta($lines, -(float) $data['qty']);
+                }
+
                 $damage = Damage::create([
                     'product_id' => $product->id,
                     'product_variant_id' => $variant->id,
+                    'product_source_id' => $lotId,
                     'qty' => $data['qty'],
                     'reason' => $data['reason'] ?? null,
                     'loss' => $loss,
@@ -118,9 +137,18 @@ class DamageController extends Controller
             $product->applyStockDelta(-$data['qty']);
             $batch?->decrement('qty', $data['qty']);
 
+            // D5 — same for a plain (variant-less) product's own lots
+            $lotId = null;
+            if (Tenancy::shop()?->hasFeature('source_lines')) {
+                $lines = ProductSource::where('product_id', $product->id)->whereNull('product_variant_id')->orderBy('id')->lockForUpdate()->get();
+                $lotId = $lines->first(fn ($l) => (float) $l->stock >= (float) $data['qty'])?->id;
+                ProductSource::applyFifoDelta($lines, -(float) $data['qty']);
+            }
+
             $damage = Damage::create([
                 'product_id' => $product->id,
                 'product_batch_id' => $batch?->id,
+                'product_source_id' => $lotId,
                 'qty' => $data['qty'],
                 'reason' => $data['reason'] ?? null,
                 'loss' => $loss,

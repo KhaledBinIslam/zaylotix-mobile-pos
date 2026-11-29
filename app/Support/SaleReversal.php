@@ -6,6 +6,7 @@ use App\Models\ActivityLog;
 use App\Models\Customer;
 use App\Models\Payment;
 use App\Models\Product;
+use App\Models\ProductSource;
 use App\Models\ProductVariant;
 use App\Models\Promotion;
 use App\Models\Quotation;
@@ -62,7 +63,23 @@ class SaleReversal
                     // — keeps products.stock === sum(variants.stock) intact
                     $variant = ProductVariant::whereKey($item->product_variant_id)->lockForUpdate()->first();
                     $variant?->applyStockDelta($remainingQty);
-                } else {
+                }
+
+                // D4 (2026-11-29): a lot-tracked shop (source_lines) — the pieces go back into the exact supplier lot checkout
+                // took them from, exactly as ReturnController already does for a returned piece. Without this the lots add up
+                // to less than the shelf after every void, and scanning that lot's sticker says "out of stock".
+                // A pack-unit line (unit_factor != 1) is not lot-aware at checkout either, so it is left alone here too.
+                if ($item->product_source_id && (float) $item->unit_factor === 1.0) {
+                    $lot = ProductSource::whereKey($item->product_source_id)->lockForUpdate()->first();
+                    $sameItem = $lot && ($item->product_variant_id
+                        ? (int) $lot->product_variant_id === (int) $item->product_variant_id
+                        : (int) $lot->product_id === (int) $item->product_id && $lot->product_variant_id === null);
+                    if ($sameItem) {
+                        $lot->applyStockDelta($remainingQty);
+                    }
+                }
+
+                if (! $item->product_variant_id) {
                     // puts each unit back into the exact batch checkout took
                     // it from (see PosController::checkout + BatchStock::deduct)
                     // — a no-op when the sale predates batch tracking, wasn't

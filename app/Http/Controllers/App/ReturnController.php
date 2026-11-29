@@ -520,7 +520,7 @@ class ReturnController extends Controller
                     ]);
                 }
 
-                [$refund, $cost] = $this->lineRefundAndCost($item, $sale, $returnQty);
+                [$refund, $cost] = $this->lineRefundAndCost($item, $sale, $returnQty, $alreadyReturned);
                 $totalRefund += $refund;
                 $totalCost += $cost;
 
@@ -847,7 +847,7 @@ class ReturnController extends Controller
     }
 
     /** Proportional refund: the per-unit price the customer actually paid for this line, after BOTH its own line discount and its share of the whole bill's overall discount — never today's price, never more than was actually paid. */
-    private function lineRefundAndCost(SaleItem $item, Sale $sale, float $returnQty): array
+    private function lineRefundAndCost(SaleItem $item, Sale $sale, float $returnQty, float $alreadyReturned = 0.0): array
     {
         $lineTotal = (float) $item->price * (float) $item->qty - (float) $item->discount;
         $subtotal = (float) $sale->subtotal;
@@ -856,6 +856,14 @@ class ReturnController extends Controller
         $perUnitNetPaid = (float) $item->qty > 0 ? $netPaidForLine / (float) $item->qty : 0.0;
 
         $refund = round($perUnitNetPaid * $returnQty, 2);
+
+        // D1 (2026-11-29): the return that takes the LAST pieces of the line refunds exactly what is left of what the
+        // customer paid for it, so the per-piece roundings of the earlier returns can never add up to more than was paid
+        // (3 pieces of a 290.00 line refunded 96.67 x 3 = 290.01). Earlier returns keep their proportional amounts.
+        if ($alreadyReturned > 0.0001 && $alreadyReturned + $returnQty >= (float) $item->qty - 0.0001) {
+            $refundedSoFar = (float) SalesReturn::withoutGlobalScopes()->where('sale_item_id', $item->id)->sum('refund');
+            $refund = max(0.0, round(round($netPaidForLine, 2) - $refundedSoFar, 2));
+        }
         $cost = round((float) $item->cost * $returnQty, 2);
 
         return [$refund, $cost];

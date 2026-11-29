@@ -138,6 +138,9 @@ class StockTransferController extends Controller
         $requiresConfirmation = (bool) $rootShop?->hasFeature('transfer_confirmation');
 
         DB::transaction(function () use ($data, $sourceShop, $destShop, $requiresConfirmation) {
+            // lock order shop -> product -> variant, like POS checkout (ShopLock, parallel scenario S19)
+            \App\Support\ShopLock::acquire();
+
             $sourceProduct = Product::whereKey($data['product_id'])->lockForUpdate()->first();
             abort_if(! $sourceProduct, 404, 'পণ্যটি পাওয়া যায়নি।');
 

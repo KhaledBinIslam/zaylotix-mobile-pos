@@ -4,7 +4,6 @@ namespace Tests\Feature\Phase3;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use PHPUnit\Framework\Attributes\Group;
 use Tests\Concerns\Phase3Fixture;
 use Tests\TestCase;
 
@@ -200,8 +199,8 @@ class P3PurchaseSupplierTest extends TestCase
         $this->assertEquals(5.0, (float) DB::table('stock_intakes')->where('product_id', $p->id)->value('qty'));
     }
 
-    #[Group('phase3_defect')]
-    public function test_DEFECT_goods_received_through_the_purchases_screen_are_missing_from_the_intake_ledger(): void
+    /** D3 (fixed 2026-11-29) */
+    public function test_goods_received_through_the_purchases_screen_are_recorded_in_the_intake_ledger(): void
     {
         $p = $this->p3Product('Sneaker', 50, 120, 0);
         $m = $this->p3Variant($p, 'M', 4, ['cost' => 50]);

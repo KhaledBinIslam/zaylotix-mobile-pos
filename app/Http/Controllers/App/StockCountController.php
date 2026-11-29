@@ -37,6 +37,10 @@ class StockCountController extends Controller
         $counts = collect($data['counts'])->sortBy('product_id')->values()->all();
 
         $changes = DB::transaction(function () use ($counts, $sourcesOn) {
+            // lock order shop -> product -> variant -> lot, like POS checkout (ShopLock; parallel scenario S19 showed the
+            // product-first order deadlocks against a checkout of the same size)
+            \App\Support\ShopLock::acquire();
+
             $changes = [];
 
             foreach ($counts as $row) {

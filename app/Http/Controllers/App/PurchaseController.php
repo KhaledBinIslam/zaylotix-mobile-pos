@@ -50,7 +50,7 @@ class PurchaseController extends Controller
         DB::transaction(function () use ($data, $imeis, $isPending) {
             // D10: a received cash/bank purchase moves money in applyEffects() — take the shop row FIRST (see ShopLock)
             if (! $isPending) {
-                \App\Support\ShopLock::acquireIfPaid($data['method'] ?? null);
+                \App\Support\ShopLock::acquire();
             }
 
             // Confirmed bug (see docs/FIX_PLAN.md Phase 4.1): the purchase
@@ -136,7 +136,7 @@ class PurchaseController extends Controller
 
         DB::transaction(function () use ($purchase) {
             // D10: receiving a cash/bank purchase moves money — shop row first (see ShopLock)
-            \App\Support\ShopLock::acquireIfPaid($purchase->method);
+            \App\Support\ShopLock::acquire();
 
             // locked and re-checked here, not just by the route firing once —
             // a double-tapped "mark received" button (or a client retry after
@@ -266,6 +266,10 @@ class PurchaseController extends Controller
                     \App\Support\CatalogSync::syncOneProduct($shop, $lockedProduct->fresh());
                 }
 
+                // D3 (2026-11-29): goods received through the Purchases screen belong in the intake ledger like every other
+                // stock-in ("how much came in" per supplier) — priced at what was actually paid, never the blended average
+                \App\Support\IntakeLedger::record($lockedProduct, $lockedVariant, (float) $data['qty'], isset($data['cost']) ? (float) $data['cost'] : null, 'purchase_receive', ! empty($data['supplier_id']) ? (int) $data['supplier_id'] : null, $line?->id);
+
                 return;
             }
 
@@ -274,8 +278,9 @@ class PurchaseController extends Controller
             }
 
             StockIn::apply($lockedProduct, (float) $data['qty'], $data['cost'] ?? null);
+            $plainLine = null;
             if (Tenancy::shop()?->hasFeature('source_lines') && ! $lockedProduct->sold_by_weight) {
-                \App\Models\ProductSource::upsertLine(
+                $plainLine = \App\Models\ProductSource::upsertLine(
                     Tenancy::id(), $lockedProduct->id, null,
                     ! empty($data['supplier_id']) ? (int) $data['supplier_id'] : null, null,
                     (float) $data['qty'],
@@ -283,6 +288,8 @@ class PurchaseController extends Controller
                     null, (float) ($lockedProduct->price ?? 0)
                 );
             }
+            // D3 — same intake-ledger row for a plain (variant-less) product
+            \App\Support\IntakeLedger::record($lockedProduct, null, (float) $data['qty'], isset($data['cost']) ? (float) $data['cost'] : null, 'purchase_receive', ! empty($data['supplier_id']) ? (int) $data['supplier_id'] : null, $plainLine?->id);
 
             $shop = Tenancy::shop();
             if ($shop?->hasFeature('batch_tracking') && ! $lockedProduct->sold_by_weight) {

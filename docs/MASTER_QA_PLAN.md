@@ -12,9 +12,9 @@ Status key: **DONE** (executed, evidence exists) · PARTIAL · **OPEN** (not exe
 |---|---|---|
 | Codebase and architecture audit, risk ranking, scale/storage model, load-balancer question | **DONE** | `QA_REPORT.md` §1–§5 |
 | Sales, billing, payments, dues, refunds, exchange | **DONE** | Phase 3 A (`P3SalesMoneyTest`, 14), exchange matrix 33/33 (§4), `P3RefundChannelTest` (11), `P3CustomerAdvanceTest` (7) |
-| Purchases, supplier returns/payments, balances | **DONE** | `P3PurchaseSupplierTest` (12); open: D3 |
+| Purchases, supplier returns/payments, balances | **DONE** | `P3PurchaseSupplierTest` (12); D3 fixed 2026-11-29 |
 | Stock movement and reconciliation | **DONE** | `P3StockIdentityTest` (3 seeded random days, transfers); `P3ReconciliationTest` (cash + dues − advance, payables, profit) |
-| Supplier-wise valuation (one costing logic) | **DONE** (lots) | `StockValuation`, `P3SupplierValuationTest`; open: D4/D5/D6, batch (expiry) costing = DECISION |
+| Supplier-wise valuation (one costing logic) | **DONE** (lots) | `StockValuation`, `P3SupplierValuationTest`; D4/D5/D6 fixed 2026-11-29; batch (expiry) costing = DECISION |
 | Variants, barcodes, serials / IMEI | **DONE** | `P3VariantBarcodeSerialTest`, `P3ImeiSaleBlockTest` (12) |
 | Tenant and branch isolation (IDOR) | **DONE** | `P3TenantIsolationTest`: 139 route probes, 15 body-id attacks, 0 leaks |
 | Concurrency / duplicate requests / deadlocks (real MariaDB processes) | **DONE ≤ 6 parallel** | `tests/QA/concurrency` — 19 scenarios, 76 clean rounds |
@@ -38,7 +38,7 @@ Status key: **DONE** (executed, evidence exists) · PARTIAL · **OPEN** (not exe
 | 2 | **39 dependency advisories** (high: PhpSpreadsheet/Excel import, Guzzle, Symfony; the critical Laravel TokenGuard one does not apply) | Medium–High | planned `composer update` within the current majors, full suite, parallel scenarios, deploy (vendor on Hostinger needs the no-`proc_open` procedure) | **yes** |
 | 3 | **No restore test (B-01)** — a backup nobody has restored is unproven | High | restore the newest dump into an empty local database, run self-check | no (local, read-only on prod) |
 | 4 | **No CI** — nothing stops a regression reaching `main` | High | GitHub Actions: PHPUnit (SQLite + MariaDB service), Vitest, build, composer/npm audit, browser sweep | no |
-| 5 | Open defects D1 (1 paisa), D3 (Purchases→intake ledger), D4/D5 (void/damage vs supplier lots — SEAMAN), D6 | Low–Medium | fix on approval, one at a time with the defect tests already written | **yes** |
+| 5 | ~~Open defects D1, D3, D4, D5, D6~~ | — | **Fixed 2026-11-29** (`QA_REPORT.md` §12) with a wider shop-first lock rule; committed, deploy waits for the owner's "go" | deploy = **yes** |
 | 6 | Performance never measured above the current load (largest shop ~11 bills/day) | Medium | P-01…P-03 on a scale dataset, targets agreed first | targets = owner |
 | 7 | Security probes beyond IDOR (S-02) | Medium | authenticated scan + upload/XSS/SQLi probes on local | no |
 | 8 | Stability not yet covered: several failures at once, huge reports/dropdowns under load, real-device WebView, Safari/Firefox, overlapping modals | Low–Medium | extend `failures.js`; Phase 7 for the load part | no |
@@ -76,8 +76,8 @@ Status key: **DONE** (executed, evidence exists) · PARTIAL · **OPEN** (not exe
 ## 5. Approvals / decisions waiting for the owner
 
 1. Dependency update (risk 2) — go / no-go and when.
-2. Fix the open defects D1, D3, D4, D5, D6 — which, in which order.
+2. ~~Fix the open defects D1, D3, D4, D5, D6~~ — **done 2026-11-29** (§12); only their deploy ("go") is waiting.
 3. Performance targets (p95, error rate) before Phase 7 runs.
 4. Costing for batch (expiry) products and for non-lot shops.
 5. The 60-second request deadline (one constant) — keep, raise or lower.
-6. Deploying this round's stability fixes (frontend rebuild + three PHP files + one lang folder; **no migration**) — only on an explicit "go".
+6. ~~Deploying this round's stability fixes~~ — **done 2026-11-29** on the owner's "go" (commit `4d4bbee3`, backup first, no migration; self-check --sweep 0 FAIL / 0 SLOW afterwards).

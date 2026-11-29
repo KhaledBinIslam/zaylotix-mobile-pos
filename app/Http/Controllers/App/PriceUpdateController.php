@@ -102,6 +102,9 @@ class PriceUpdateController extends Controller
         $rebuiltBarcodes = 0;
 
         DB::transaction(function () use ($shop, $data, &$productCount, &$variantCount, &$rebuiltBarcodes) {
+            // lock order shop -> product -> variant, like POS checkout (ShopLock)
+            \App\Support\ShopLock::acquire();
+
             foreach ($data['products'] ?? [] as $row) {
                 $product = Product::whereKey($row['id'])->lockForUpdate()->first();
                 // a branch's own linked copy never owns its price — same
