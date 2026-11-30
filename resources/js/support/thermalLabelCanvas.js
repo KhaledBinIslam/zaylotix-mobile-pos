@@ -53,7 +53,7 @@ export function priceLinesOf(label, settings) {
 
     const round = (n) => Math.round(Number(n) || 0).toString();
     // price_style 'tk' (a shop's own request): the word "TK" instead of the taka sign, and a bigger single price
-    const sym = settings.price_style === 'tk' ? 'TK ' : '৳';
+    const sym = settings.price_style === 'tk' ? 'TK - ' : '৳';
     const big = settings.price_style === 'tk' ? 14 : 10;
     if (settings.price_mode === 'both' && label.discount_price) {
         return [

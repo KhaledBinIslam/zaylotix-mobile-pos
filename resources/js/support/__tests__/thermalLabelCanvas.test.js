@@ -57,7 +57,7 @@ describe('priceLinesOf', () => {
 
 describe('price_style tk (Liberty Bali request)', () => {
     it('writes TK instead of the taka sign, bigger; default style is untouched', () => {
-        expect(priceLinesOf({ price: 1299 }, { price_mode: 'single', price_style: 'tk' })).toEqual([{ text: 'TK 1299', cssPx: 14, strike: false }]);
+        expect(priceLinesOf({ price: 1299 }, { price_mode: 'single', price_style: 'tk' })).toEqual([{ text: 'TK - 1299', cssPx: 14, strike: false }]);
         expect(priceLinesOf({ price: 1299 }, { price_mode: 'single' })).toEqual([{ text: '৳1299', cssPx: 10, strike: false }]);
     });
 });

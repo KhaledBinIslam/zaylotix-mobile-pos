@@ -197,7 +197,7 @@ onMounted(async () => {
 });
 
 // SEAMAN Phase 7 — undefined/'classic' for every pre-existing shop
-const sym = computed(() => (props.settings.price_style === 'tk' ? 'TK ' : '৳'));
+const sym = computed(() => (props.settings.price_style === 'tk' ? 'TK - ' : '৳'));
 const isDetailed = computed(() => props.settings.template === 'detailed');
 
 watch(() => [props.label.barcode, props.settings.show_barcode_number, props.settings.print_mode], render);
