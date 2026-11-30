@@ -280,6 +280,7 @@ class SettingController extends Controller
             'offset_y_mm' => ['sometimes', 'numeric', 'min:-5', 'max:5'],
             // SEAMAN Phase 7 — `sometimes` for the same old-bundle reason
             'template' => ['sometimes', 'in:classic,detailed'],
+            'price_style' => ['sometimes', 'in:symbol,tk'],
         ]);
 
         // the detailed template is a paid-shop feature: without it the

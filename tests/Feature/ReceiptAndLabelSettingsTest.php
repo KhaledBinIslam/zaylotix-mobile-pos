@@ -211,6 +211,17 @@ class ReceiptAndLabelSettingsTest extends TestCase
         $this->assertEquals(-0.5, $settings['offset_y_mm']);
     }
 
+    public function test_price_style_defaults_to_symbol_and_an_owner_can_switch_to_tk(): void
+    {
+        [$shop, $owner] = $this->createShopWithOwner();
+        $this->assertSame('symbol', $shop->labelSettings()['price_style']);
+
+        $this->actingAs($owner, 'web')->patch('/app/settings/label', array_merge(Shop::LABEL_SETTINGS_DEFAULTS, ['price_style' => 'tk']))->assertRedirect();
+        $this->assertSame('tk', $shop->fresh()->labelSettings()['price_style']);
+
+        $this->actingAs($owner, 'web')->patch('/app/settings/label', array_merge(Shop::LABEL_SETTINGS_DEFAULTS, ['price_style' => 'bogus']))->assertSessionHasErrors('price_style');
+    }
+
     public function test_a_pre_phase_41_payload_without_the_thermal_keys_still_saves(): void
     {
         // a still-open tab on the old bundle posts the old payload shape —

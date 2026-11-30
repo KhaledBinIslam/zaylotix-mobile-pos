@@ -67,6 +67,7 @@ class Shop extends Model
         'show_variant' => true,
         'price_mode' => 'both', // 'both' | 'single' | 'none' -- preserves the pre-existing default
         'show_barcode_number' => true,
+        'price_style' => 'symbol', // 'symbol' (৳1299) | 'tk' (bigger "TK 1299") — opt-in per shop, default unchanged
     ];
 
     /** Merges saved overrides onto MEMO_SETTINGS_DEFAULTS -- a null/partial memo_settings (every shop before this feature shipped) resolves to exactly today's printed memo, nothing more. */

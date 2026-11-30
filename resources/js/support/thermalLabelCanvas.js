@@ -52,14 +52,17 @@ export function priceLinesOf(label, settings) {
     if (settings.price_mode === 'none') return [];
 
     const round = (n) => Math.round(Number(n) || 0).toString();
+    // price_style 'tk' (a shop's own request): the word "TK" instead of the taka sign, and a bigger single price
+    const sym = settings.price_style === 'tk' ? 'TK ' : '৳';
+    const big = settings.price_style === 'tk' ? 14 : 10;
     if (settings.price_mode === 'both' && label.discount_price) {
         return [
-            { text: 'নিয়মিত ৳' + round(label.price), cssPx: 8, strike: true },
-            { text: 'ছাড় ৳' + round(label.discount_price), cssPx: 10, strike: false },
+            { text: 'নিয়মিত ' + sym + round(label.price), cssPx: 8, strike: true },
+            { text: 'ছাড় ' + sym + round(label.discount_price), cssPx: big, strike: false },
         ];
     }
 
-    return [{ text: '৳' + round(label.discount_price || label.price), cssPx: 10, strike: false }];
+    return [{ text: sym + round(label.discount_price || label.price), cssPx: big, strike: false }];
 }
 
 const FONT_STACK = 'system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Bengali", sans-serif';

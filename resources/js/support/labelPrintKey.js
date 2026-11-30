@@ -34,6 +34,7 @@ export function printedLabelKey(label, settings = {}, thermal = false) {
     }
 
     if (settings.price_mode !== 'none') {
+        if (settings.price_style === 'tk') parts.push('tk'); // only when on, so every other shop's key is unchanged
         parts.push(label.price ?? '');
         parts.push(label.discount_price ?? '');
     }

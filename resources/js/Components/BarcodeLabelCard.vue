@@ -197,6 +197,7 @@ onMounted(async () => {
 });
 
 // SEAMAN Phase 7 — undefined/'classic' for every pre-existing shop
+const sym = computed(() => (props.settings.price_style === 'tk' ? 'TK ' : '৳'));
 const isDetailed = computed(() => props.settings.template === 'detailed');
 
 watch(() => [props.label.barcode, props.settings.show_barcode_number, props.settings.print_mode], render);
@@ -238,10 +239,10 @@ watch(() => [props.shop?.resolved_label_header, props.shop?.name, props.settings
             <!-- detailed template never shows ৳0 — "Price: Nil" instead -->
             <b v-if="isDetailed && !(Number(label.price) > 0) && !(Number(label.discount_price) > 0)" class="label-price-disc">Price: Nil</b>
             <template v-else-if="settings.price_mode === 'both' && label.discount_price">
-                <span class="label-price-reg">নিয়মিত ৳{{ Math.round(label.price) }}</span>
-                <b class="label-price-disc">ছাড় ৳{{ Math.round(label.discount_price) }}</b>
+                <span class="label-price-reg">নিয়মিত {{ sym }}{{ Math.round(label.price) }}</span>
+                <b class="label-price-disc">ছাড় {{ sym }}{{ Math.round(label.discount_price) }}</b>
             </template>
-            <b v-else class="label-price-disc">৳{{ Math.round(label.discount_price || label.price) }}</b>
+            <b v-else class="label-price-disc" :class="{ tk: settings.price_style === 'tk' }">{{ sym }}{{ Math.round(label.discount_price || label.price) }}</b>
         </div>
     </div>
 </template>
@@ -263,6 +264,8 @@ watch(() => [props.shop?.resolved_label_header, props.shop?.name, props.settings
 .label-price { font-size: 12px; color: #000; margin-top: 1px; display: flex; flex-direction: column; align-items: center; gap: 0; line-height: 1.15; }
 .label-price-reg { font-size: 8px; color: #888; text-decoration: line-through; }
 .label-price-disc { font-size: 12px; }
+.label-price-disc.tk { font-size: 16px; }
+.label-card.thermal .label-price-disc.tk { font-size: 14px; }
 .label-card svg { display: block; margin: 1px auto; max-width: 100%; }
 
 /* Phase 41 — thermal-roll mode: everything pure black (grey fades on a

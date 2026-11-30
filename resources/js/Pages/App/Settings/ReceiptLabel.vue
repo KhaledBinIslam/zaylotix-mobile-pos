@@ -60,7 +60,7 @@ const ls = shop.value?.label_settings || {};
 const labelForm = useForm({
     size: ls.size, custom_width_mm: ls.custom_width_mm, custom_height_mm: ls.custom_height_mm,
     per_row: ls.per_row, show_shop_name: ls.show_shop_name, show_product_name: ls.show_product_name,
-    show_variant: ls.show_variant, price_mode: ls.price_mode, show_barcode_number: ls.show_barcode_number,
+    show_variant: ls.show_variant, price_mode: ls.price_mode, price_style: ls.price_style || 'symbol', show_barcode_number: ls.show_barcode_number,
     // Phase 41 (docs/LABEL_PRINT_PLAN.md) — thermal-roll print mode
     print_mode: ls.print_mode || 'classic', label_gap_mm: ls.label_gap_mm ?? 2,
     offset_x_mm: ls.offset_x_mm ?? 0, offset_y_mm: ls.offset_y_mm ?? 0,
@@ -312,6 +312,16 @@ const bleScan = useBluetoothPrinterScan();
                         <button type="button" :class="{ on: labelForm.price_mode === 'single' }" @click="labelForm.price_mode = 'single'">একটি দাম</button>
                         <button type="button" :class="{ on: labelForm.price_mode === 'none' }" @click="labelForm.price_mode = 'none'">দাম নেই</button>
                     </div>
+
+                        <label style="margin-top:8px">দামের চিহ্ন</label>
+
+                        <div class="seg">
+
+                            <button type="button" :class="{ on: labelForm.price_style === 'symbol' }" @click="labelForm.price_style = 'symbol'">৳ চিহ্ন</button>
+
+                            <button type="button" :class="{ on: labelForm.price_style === 'tk' }" @click="labelForm.price_style = 'tk'">TK লেখা (বড়)</button>
+
+                        </div>
                 </div>
                 <button class="btn sm" style="margin-top:10px" :disabled="labelForm.processing" @click="saveLabelSettings">লেবেল সেটিংস সংরক্ষণ করুন</button>
                 <Link :href="route('app.barcodeLabels.index')" class="btn sm ghost" style="margin-top:8px;display:block;text-align:center">লেবেল প্রিন্ট পেজে যান →</Link>
