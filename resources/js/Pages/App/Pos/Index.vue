@@ -1,6 +1,8 @@
 <script setup>
 import { Head, router, usePage } from '@inertiajs/vue3';
 import { ref, reactive, computed, watch, onMounted, onBeforeUnmount } from 'vue';
+import { cameraErrorKey } from '@/support/cameraError';
+import { reportClientError } from '@/support/reportClientError';
 import { scannerFormats, scannerOptions } from '@/support/scannerConfig';
 import { formatSize } from '@/support/sizeDisplay';
 import AppLayout from '@/Layouts/AppLayout.vue';
@@ -1515,7 +1517,8 @@ async function doOpenScanner() {
             () => {},
         );
     } catch (e) {
-        toast('❌ ' + t('pos.cameraNotFound'));
+        toast('❌ ' + t(cameraErrorKey(e)), 8000);
+        reportClientError(new Error('camera scanner failed: ' + ((e && (e.name || e.message)) || e)));
         await doCloseScanner();
     }
 }

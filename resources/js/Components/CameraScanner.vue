@@ -1,6 +1,7 @@
 <script setup>
 import { ref, onBeforeUnmount } from 'vue';
 import { useI18n } from '@/composables/useI18n';
+import { cameraErrorKey } from '@/support/cameraError';
 import { scanBoxSize } from '@/support/scanBoxSize';
 import { scannerFormats, scannerOptions } from '@/support/scannerConfig';
 
@@ -43,7 +44,7 @@ async function open() {
             () => {},
         );
     } catch (e) {
-        emit('error');
+        emit('error', cameraErrorKey(e));
         emit('close');
     }
 }
