@@ -104,6 +104,59 @@ class Reports
     }
 
     /**
+     * Daily khata: one row per calendar day (newest first) for one or several shops — bills, sales, returns, gross profit,
+     * expense, damage and net profit, each day computed with exactly the rule rangeStats() uses for a whole range, so the
+     * rows ALWAYS add up to rangeStats()/combinedRangeStats() over the same range (a test proves it). Voided bills and
+     * returns of voided bills count nowhere (D13/D14). Days with no activity are included so the table has no gaps.
+     *
+     * @param  array<int>  $shopIds
+     * @return array{rows: array<int,array<string,mixed>>, totals: array<string,mixed>}
+     */
+    public static function dailyKhata(array $shopIds, string $from, string $to): array
+    {
+        $scope = fn ($q) => $q->withoutGlobalScopes()->whereIn('shop_id', $shopIds)
+            ->whereDate('date', '>=', $from)->whereDate('date', '<=', $to);
+
+        $sales = $scope(Sale::query())->live()
+            ->selectRaw("DATE(date) as d, SUM(total) as total, SUM(profit) as profit, SUM(CASE WHEN sale_type != 'exchange' THEN 1 ELSE 0 END) as cnt")
+            ->groupBy('d')->get()->keyBy('d');
+        $returns = $scope(SalesReturn::query()->onLiveBills())
+            ->selectRaw('DATE(date) as d, SUM(refund) as refund, SUM(cost) as cost')->groupBy('d')->get()->keyBy('d');
+        $expenses = $scope(Expense::query())->selectRaw('DATE(date) as d, SUM(amount) as amt')->groupBy('d')->pluck('amt', 'd');
+        $damages = $scope(Damage::query())->selectRaw('DATE(date) as d, SUM(loss) as amt')->groupBy('d')->pluck('amt', 'd');
+
+        $rows = [];
+        $totals = ['count' => 0, 'gross_sales' => 0.0, 'returns' => 0.0, 'sales' => 0.0, 'gross_profit' => 0.0, 'expense' => 0.0, 'damage' => 0.0, 'net' => 0.0];
+        $end = \Carbon\Carbon::parse($from)->startOfDay();
+        for ($d = \Carbon\Carbon::parse($to)->startOfDay(); $d->gte($end); $d = $d->copy()->subDay()) {
+            $k = $d->toDateString();
+            $s = $sales->get($k);
+            $r = $returns->get($k);
+            $gross = (float) ($s->total ?? 0);
+            $issuedCost = $gross - (float) ($s->profit ?? 0);
+            $ret = (float) ($r->refund ?? 0);
+            $netSales = $gross - $ret;
+            $gp = $netSales - ($issuedCost - (float) ($r->cost ?? 0));
+            $exp = (float) ($expenses[$k] ?? 0);
+            $dmg = (float) ($damages[$k] ?? 0);
+            $row = [
+                'date' => $k, 'count' => (int) ($s->cnt ?? 0), 'gross_sales' => round($gross, 2), 'returns' => round($ret, 2),
+                'sales' => round($netSales, 2), 'gross_profit' => round($gp, 2), 'expense' => round($exp, 2),
+                'damage' => round($dmg, 2), 'net' => round($gp - $exp - $dmg, 2),
+            ];
+            $rows[] = $row;
+            foreach ($totals as $key => $_) {
+                $totals[$key] += $row[$key];
+            }
+        }
+        foreach ($totals as $key => $v) {
+            $totals[$key] = round($v, 2);
+        }
+
+        return ['rows' => $rows, 'totals' => $totals];
+    }
+
+    /**
      * Same shape as rangeStats(), but across every shop_id in a multi-branch
      * business at once -- explicitly bypasses the tenant scope (Sale/Expense/
      * Damage/SalesReturn are all normally scoped to just Tenancy::id(), one

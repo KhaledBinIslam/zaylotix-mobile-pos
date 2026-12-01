@@ -629,6 +629,7 @@ Route::middleware(['shop', 'subscription'])->prefix('app')->name('app.')->group(
 
     Route::middleware(['perm:reports', 'feature:reports'])->group(function () {
         Route::get('reports', [ReportController::class, 'index'])->name('reports');
+        Route::get('daily-khata', [\App\Http\Controllers\App\DailyKhataController::class, 'index'])->name('dailyKhata');
     });
 
     Route::middleware(['perm:export', 'feature:export'])->group(function () {

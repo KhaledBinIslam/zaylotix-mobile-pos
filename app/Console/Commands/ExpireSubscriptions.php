@@ -9,7 +9,7 @@ class ExpireSubscriptions extends Command
 {
     protected $signature = 'zaylotix:expire-subscriptions';
 
-    protected $description = 'Deactivate shops whose subscription has passed its expiry date.';
+    protected $description = 'No longer deactivates: reports shops past their subscription date (they stay active, owners get reminders).';
 
     /**
      * Only expires — never reactivates. Reactivation happens the moment an
@@ -19,17 +19,16 @@ class ExpireSubscriptions extends Command
      */
     public function handle(): int
     {
-        // a billing_follows_parent branch's own subscription_expiry is
-        // unused (see Shop::subscriptionShop()) — expiring it here would
-        // just flip a column nothing reads; the parent's own row already
-        // gets expired by this same query when its turn comes
-        $expired = Shop::where('status', 'active')
+        // Owner's decision (2026-11-30): a passed subscription date no longer locks a shop. Only the admin's manual
+        // status switch does. This command is kept (it is on the schedule) but only REPORTS; the daily reminder
+        // (zaylotix:payment-reminders) tells overdue owners.
+        $overdue = Shop::where('status', 'active')
             ->where('billing_follows_parent', false)
             ->whereNotNull('subscription_expiry')
             ->where('subscription_expiry', '<', now()->toDateString())
-            ->update(['status' => 'inactive']);
+            ->count();
 
-        $this->info("Expired {$expired} shop(s).");
+        $this->info("{$overdue} shop(s) are past their subscription date — left active, owners are reminded.");
 
         return self::SUCCESS;
     }

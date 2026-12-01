@@ -470,19 +470,22 @@ class Shop extends Model
         return $query->where('account_type', 'paid');
     }
 
+    /**
+     * Can this shop's people use the app? Only the admin's own on/off switch (status) decides. A subscription date that
+     * has passed does NOT lock anyone out (owner's decision 2026-11-30): the owner is reminded every day instead
+     * (zaylotix:payment-reminders) and the admin decides when to switch a shop off. See isSubscriptionExpired().
+     */
     public function isActive(): bool
     {
-        $shop = $this->subscriptionShop();
+        return $this->subscriptionShop()->status === 'active';
+    }
 
-        if ($shop->status !== 'active') {
-            return false;
-        }
+    /** The billing date has passed (informational: reminders, admin list) — never a lock. */
+    public function isSubscriptionExpired(): bool
+    {
+        $expiry = $this->subscriptionShop()->subscription_expiry;
 
-        if ($shop->subscription_expiry && $shop->subscription_expiry->isPast()) {
-            return false;
-        }
-
-        return true;
+        return $expiry !== null && $expiry->isPast();
     }
 
     public function daysLeft(): ?int

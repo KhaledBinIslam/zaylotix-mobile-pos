@@ -71,8 +71,9 @@ class BranchFollowsParentSubscriptionTest extends TestCase
         ]);
 
         // its own expiry is in the past and the flag is off -- must be
-        // independently expired, completely unaffected by the parent's
-        $this->assertFalse($branch->isActive());
+        // independently past its date (informational only — a passed date no longer locks, 2026-11-30)
+        $this->assertTrue($branch->isActive());
+        $this->assertTrue($branch->isSubscriptionExpired());
         $this->assertSame(-5, $branch->daysLeft());
     }
 
@@ -139,12 +140,12 @@ class BranchFollowsParentSubscriptionTest extends TestCase
         $this->assertTrue($branch->fresh()->isActive());
     }
 
-    public function test_expire_subscriptions_command_still_expires_a_plain_shop_normally(): void
+    public function test_expire_subscriptions_command_leaves_a_plain_overdue_shop_active(): void
     {
         [$shop] = $this->createShopWithOwner(['subscription_expiry' => now()->subDays(2)->toDateString()]);
 
         Artisan::call('zaylotix:expire-subscriptions');
 
-        $this->assertSame('inactive', $shop->fresh()->status);
+        $this->assertSame('active', $shop->fresh()->status);
     }
 }

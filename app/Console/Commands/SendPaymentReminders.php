@@ -28,7 +28,8 @@ class SendPaymentReminders extends Command
             ->where('status', 'active')
             ->where('billing_follows_parent', false)
             ->whereNotNull('subscription_expiry')
-            ->whereBetween('subscription_expiry', [now()->toDateString(), now()->addDays($reminderDays)->toDateString()])
+            // upcoming (within the window) AND already overdue — an overdue shop is not locked, it is reminded every day
+            ->where('subscription_expiry', '<=', now()->addDays($reminderDays)->toDateString())
             ->get();
 
         $sent = 0;

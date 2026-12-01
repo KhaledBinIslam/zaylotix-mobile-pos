@@ -327,7 +327,7 @@ class BranchStockTransferTest extends TestCase
         $this->assertEquals(4, (float) $branchVariant->fresh()->stock); // untouched
     }
 
-    public function test_branch_subscription_is_checked_independently_of_the_owners_home_shop(): void
+    public function test_branch_status_is_checked_independently_of_the_owners_home_shop(): void
     {
         [$main, $owner] = $this->createShopWithOwner(['subscription_expiry' => now()->addMonth()->toDateString()]);
         $branch = $this->createBranch($main);
@@ -339,8 +339,11 @@ class BranchStockTransferTest extends TestCase
         // switch into the lapsed branch
         $this->actingAs($owner, 'web')->post('/app/branches/'.$branch->id.'/switch')->assertRedirect();
 
-        // the branch's own lapsed subscription must now block, even though the home shop is fine
-        $response = $this->actingAs($owner, 'web')->get('/app/home');
-        $response->assertRedirect(route('login'));
+        // a lapsed DATE no longer blocks (owner decision 2026-11-30) ...
+        $this->actingAs($owner, 'web')->get('/app/home')->assertOk();
+
+        // ... only the admin switching the branch off does, even though the home shop is fine
+        $branch->update(['status' => 'inactive']);
+        $this->actingAs($owner, 'web')->get('/app/home')->assertRedirect(route('login'));
     }
 }

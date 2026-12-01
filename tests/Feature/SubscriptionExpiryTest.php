@@ -10,18 +10,19 @@ class SubscriptionExpiryTest extends TestCase
 {
     use RefreshDatabase, CreatesShops;
 
-    public function test_command_deactivates_shops_past_their_expiry_date(): void
+    public function test_command_no_longer_deactivates_shops_past_their_expiry_date(): void
     {
         [$expiredShop] = $this->createShopWithOwner(['subscription_expiry' => now()->subDay()->toDateString()]);
         [$activeShop] = $this->createShopWithOwner(['subscription_expiry' => now()->addDay()->toDateString()]);
 
         $this->artisan('zaylotix:expire-subscriptions')->assertExitCode(0);
 
-        $this->assertSame('inactive', $expiredShop->fresh()->status);
+        $this->assertSame('active', $expiredShop->fresh()->status, 'a passed date never locks a shop (owner decision 2026-11-30)');
+        $this->assertTrue($expiredShop->fresh()->isSubscriptionExpired());
         $this->assertSame('active', $activeShop->fresh()->status);
     }
 
-    public function test_expired_shop_user_cannot_log_in(): void
+    public function test_expired_shop_user_can_still_log_in_and_work(): void
     {
         [, $owner] = $this->createShopWithOwner([
             'subscription_expiry' => now()->subDay()->toDateString(),
@@ -34,8 +35,29 @@ class SubscriptionExpiryTest extends TestCase
         // login must still check isActive() directly, not just the status column
         $response = $this->post('/login', ['login' => '01900000010', 'password' => 'secret123']);
 
-        $response->assertSessionHasErrors('login');
+        $response->assertSessionHasNoErrors();
+        $this->assertAuthenticated('web');
+    }
+
+    public function test_a_shop_the_admin_switched_off_still_cannot_log_in(): void
+    {
+        [, $owner] = $this->createShopWithOwner(['status' => 'inactive', 'subscription_expiry' => now()->addMonth()->toDateString()], ['phone' => '01900000011']);
+        $owner->forceFill(['password' => bcrypt('secret123')])->save();
+
+        $this->post('/login', ['login' => '01900000011', 'password' => 'secret123'])->assertSessionHasErrors('login');
         $this->assertGuest('web');
+    }
+
+    public function test_an_overdue_owner_is_reminded_every_day_instead_of_locked(): void
+    {
+        [$shop, $owner] = $this->createShopWithOwner(['subscription_expiry' => now()->subDays(3)->toDateString()]);
+
+        $this->artisan('zaylotix:payment-reminders')->assertExitCode(0);
+
+        $n = $owner->notifications()->latest()->first();
+        $this->assertNotNull($n);
+        $this->assertSame(-3, $n->data['days_left']);
+        $this->assertSame('active', $shop->fresh()->status);
     }
 
     public function test_deactivated_shop_user_session_is_terminated_on_next_request(): void

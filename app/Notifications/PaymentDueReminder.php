@@ -20,9 +20,11 @@ class PaymentDueReminder extends Notification
     public function toDatabase(object $notifiable): array
     {
         $kind = $this->shop->plan === 'trial' ? 'ফ্রি ট্রায়াল' : 'সাবস্ক্রিপশন';
-        $message = $this->daysLeft <= 0
-            ? "আপনার {$kind} আজই শেষ হচ্ছে — এখনই বিল পরিশোধ করুন, না হলে দোকান বন্ধ হয়ে যাবে।"
-            : "আপনার {$kind} শেষ হতে আর {$this->daysLeft} দিন বাকি — মেয়াদ শেষ হওয়ার আগেই বিল পরিশোধ করুন।";
+        $message = $this->daysLeft < 0
+            ? "আপনার {$kind}-এর মেয়াদ ".abs($this->daysLeft)." দিন আগে শেষ হয়েছে — দয়া করে বিল পরিশোধ করুন। (আপনার দোকান আপাতত চালু আছে।)"
+            : ($this->daysLeft === 0
+            ? "আপনার {$kind} আজই শেষ হচ্ছে — এখনই বিল পরিশোধ করুন।"
+            : "আপনার {$kind} শেষ হতে আর {$this->daysLeft} দিন বাকি — মেয়াদ শেষ হওয়ার আগেই বিল পরিশোধ করুন।");
 
         return [
             'kind' => 'payment_due_reminder',
