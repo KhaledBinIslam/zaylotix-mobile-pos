@@ -144,6 +144,30 @@ class SetupDemoRestaurant extends Command
         ['আলী (ক্লিনার)', '01711000107', 'Cleaner', 9000],
     ];
 
+    /**
+     * Regular customers who eat on credit and settle later (office lunches, a catering order). Each:
+     * [name, phone, credit limit, bills [days ago, dishes [[name_en, qty]…], share paid at the counter 0–1, how], collections [days ago, amount, how]].
+     * The books follow from these rows: every bill is a real bill (it is in the sales, the P&L and the Daily Khata), the customer's due is
+     * what was left unpaid minus what was collected, and every collection carries its before / after balance.
+     */
+    private const CREDIT_CUSTOMERS = [
+        ['ডেল্টা আইটি লিমিটেড (অফিস লাঞ্চ)', '01711000201', 40000, [
+            [44, [['Chicken Biryani', 12], ['Cold Drink 500ml', 12]], 0, 'cash'], [37, [['Kacchi Biryani', 8], ['Borhani', 8]], 0, 'cash'],
+            [30, [['Chicken Biryani', 14], ['Salad', 14]], 0.3, 'bkash'], [16, [['Morog Polao', 10], ['Cold Drink 500ml', 10]], 0, 'cash'],
+            [9, [['Chicken Biryani', 15], ['Borhani', 15]], 0, 'cash'],
+        ], [[24, 8000, 'bkash'], [6, 5000, 'cash']]],
+        ['রহমান ট্রেডার্স', '01711000202', 15000, [
+            [33, [['Tehari', 6], ['Dal', 6], ['Cold Drink 500ml', 6]], 0, 'cash'], [19, [['Beef Bhuna', 5], ['Naan', 10]], 0, 'cash'],
+            [8, [['Chicken Rezala', 6], ['Plain Rice', 6], ['Lassi', 6]], 0.5, 'cash'],
+        ], [[12, 2500, 'cash']]],
+        ['আরিফ ভাই (নিয়মিত)', '01711000203', 5000, [
+            [27, [['Chicken Tikka', 2], ['Naan', 4]], 0, 'cash'], [14, [['Seekh Kabab', 3], ['Tandoori Roti', 6]], 0, 'cash'], [3, [['Chicken Biryani', 2], ['Firni', 2]], 0, 'cash'],
+        ], [[10, 600, 'cash']]],
+        ['ফারজানা ক্যাটারিং', '01711000204', 25000, [
+            [38, [['Chicken Biryani', 20], ['Borhani', 20]], 0, 'cash'], [21, [['Kacchi Biryani', 10], ['Salad', 10]], 0, 'cash'],
+        ], [[30, 5200, 'bkash'], [18, 4200, 'cash']]], // settled in full — a customer with no due
+    ];
+
     private const SUPPLIERS = ['সততা মুরগি ভান্ডার', 'আজিজ বিফ হাউস', 'ফ্রেশ সবজি আড়ত', 'ঢাকা মসলা ঘর'];
 
     public function handle(): int
@@ -203,6 +227,7 @@ class SetupDemoRestaurant extends Command
             }
             $this->seedHistory($shop, $products, $cats, $months);
         }
+        $this->seedAccountingExtras($shop);
         $this->seedLiveOrders($shop, $products);
 
         Tenancy::clear();
@@ -288,7 +313,11 @@ class SetupDemoRestaurant extends Command
         DB::table('purchases')->where('shop_id', $shop->id)->delete();
         DB::table('suppliers')->where('shop_id', $shop->id)->update(['payable' => 0]);
         DB::table('table_order_items')->where('shop_id', $shop->id)->delete();
+        DB::table('payments')->where('shop_id', $shop->id)->delete();
+        DB::table('supplier_payments')->where('shop_id', $shop->id)->delete();
+        DB::table('work_periods')->where('shop_id', $shop->id)->delete();
         DB::table('sales')->where('shop_id', $shop->id)->delete();
+        DB::table('customers')->where('shop_id', $shop->id)->whereIn('phone', array_column(self::CREDIT_CUSTOMERS, 1))->delete();
         DB::table('table_orders')->where('shop_id', $shop->id)->delete();
         DB::table('expenses')->where('shop_id', $shop->id)->delete();
         DB::table('salary_payments')->where('shop_id', $shop->id)->delete();
@@ -643,6 +672,220 @@ class SetupDemoRestaurant extends Command
         }
 
         return [$cash, $bank];
+    }
+
+    // ------------------------------------------------------------------ what a real restaurant's books also hold
+
+    /**
+     * Suppliers paid in instalments, a few regular customers who eat on credit and settle later, and a cash-drawer shift for every recent
+     * day. Additive and idempotent — each part is skipped once it exists — and it works on the books as they stand (the shop's cash and
+     * bank balances move by exactly what it records), so it also tops up a demo built before it existed without touching its history.
+     */
+    private function seedAccountingExtras(Shop $shop): void
+    {
+        mt_srand(20261203);
+        $this->seedSupplierPayments($shop);
+        $this->seedCreditCustomers($shop);
+        $this->seedShifts($shop);
+    }
+
+    /** two instalments per supplier we owe — one in cash, one by bKash — each with the balance the supplier was owed just before it */
+    private function seedSupplierPayments(Shop $shop): void
+    {
+        if (DB::table('supplier_payments')->where('shop_id', $shop->id)->exists()) {
+            return;
+        }
+        $owner = DB::table('users')->where('shop_id', $shop->id)->where('role', 'owner')->value('id');
+        $today = now()->startOfDay();
+        $cashOut = 0.0;
+        $bankOut = 0.0;
+
+        foreach (Supplier::where('shop_id', $shop->id)->where('payable', '>', 0)->orderBy('id')->get() as $s) {
+            // what was bought on credit, by day — the balance on any day is that so far minus what was paid before it
+            $credit = DB::table('purchases')->where('shop_id', $shop->id)->where('supplier_id', $s->id)->where('method', 'credit')->where('status', 'received')
+                ->selectRaw('date, SUM(amount) as amount')->groupBy('date')->pluck('amount', 'date')->map(fn ($v) => (float) $v)->all();
+            $paid = 0.0;
+            foreach ([[10, 0.35, 'cash'], [4, 0.25, 'bkash']] as [$ago, $share, $method]) {
+                $day = $today->copy()->subDays($ago);
+                $before = round(array_sum(array_filter($credit, fn ($amount, $date) => $date <= $day->toDateString(), ARRAY_FILTER_USE_BOTH)) - $paid, 2);
+                $amount = min($before, max(100, round($before * $share / 100) * 100));
+                if ($before < 100 || $amount <= 0) {
+                    continue;
+                }
+                DB::table('supplier_payments')->insert([
+                    'shop_id' => $shop->id, 'supplier_id' => $s->id, 'user_id' => $owner, 'amount' => $amount, 'payable_before' => $before, 'payable_after' => round($before - $amount, 2),
+                    'method' => $method, 'date' => $day->toDateString(), 'created_at' => $day->copy()->setTime(15, 20), 'updated_at' => $day->copy()->setTime(15, 20),
+                ]);
+                $paid += $amount;
+                $method === 'cash' ? $cashOut += $amount : $bankOut += $amount;
+            }
+            if ($paid > 0) {
+                DB::table('suppliers')->where('id', $s->id)->update(['payable' => DB::raw('payable - '.round($paid, 2))]);
+            }
+        }
+        DB::table('shops')->where('id', $shop->id)->update(['cash_balance' => DB::raw('cash_balance - '.round($cashOut, 2)), 'bank_balance' => DB::raw('bank_balance - '.round($bankOut, 2))]);
+    }
+
+    /** the regular customers of CREDIT_CUSTOMERS: real credit (or part-paid) bills and the collections that settle them */
+    private function seedCreditCustomers(Shop $shop): void
+    {
+        $dishes = Product::where('shop_id', $shop->id)->get()->keyBy('name_en');
+        $owner = DB::table('users')->where('shop_id', $shop->id)->where('role', 'owner')->value('id');
+        $today = now()->startOfDay();
+        $invoice = (int) DB::table('shops')->where('id', $shop->id)->value('invoice_counter');
+        $cashIn = 0.0;
+        $bankIn = 0.0;
+
+        foreach (self::CREDIT_CUSTOMERS as [$name, $phone, $limit, $bills, $collections]) {
+            if (DB::table('customers')->where('shop_id', $shop->id)->where('phone', $phone)->exists()) {
+                continue;
+            }
+            $customerId = DB::table('customers')->insertGetId([
+                'shop_id' => $shop->id, 'name' => $name, 'phone' => $phone, 'credit_limit' => $limit, 'due' => 0, 'total_spent' => 0, 'visits' => 0,
+                'created_at' => $today->copy()->subDays(60), 'updated_at' => $today->copy()->subDays(60),
+            ]);
+
+            // bills and collections in the order they happened, oldest first
+            $events = [];
+            foreach ($bills as $b) {
+                $events[] = ['ago' => $b[0], 'kind' => 'bill', 'lines' => $b[1], 'share' => $b[2], 'how' => $b[3]];
+            }
+            foreach ($collections as $c) {
+                $events[] = ['ago' => $c[0], 'kind' => 'collect', 'amount' => $c[1], 'how' => $c[2]];
+            }
+            usort($events, fn ($x, $y) => $y['ago'] <=> $x['ago']);
+
+            $due = 0.0;
+            $spent = 0.0;
+            $visits = 0;
+            foreach ($events as $ev) {
+                $day = $today->copy()->subDays($ev['ago']);
+                if ($ev['kind'] === 'bill') {
+                    $at = $day->copy()->setTime(13, mt_rand(0, 40), mt_rand(0, 59));
+                    $items = [];
+                    $total = 0.0;
+                    $cost = 0.0;
+                    foreach ($ev['lines'] as [$dish, $qty]) {
+                        $p = $dishes[$dish];
+                        $items[] = ['p' => $p, 'qty' => $qty];
+                        $total += (float) $p->price * $qty;
+                        $cost += (float) $p->cost * $qty;
+                    }
+                    $paidNow = round($total * $ev['share']);
+                    $invoice++; // the shop's counter holds the LAST number used
+                    $saleId = DB::table('sales')->insertGetId([
+                        'shop_id' => $shop->id, 'user_id' => $owner, 'customer_id' => $customerId, 'invoice_no' => 'INV-'.$invoice, 'date' => $at->toDateString(), 'time' => $at->toTimeString(),
+                        'subtotal' => $total, 'discount' => 0, 'is_complimentary' => 0, 'service_charge' => 0, 'vat' => 0, 'total' => $total, 'profit' => $total - $cost,
+                        'payment_mode' => $paidNow > 0 ? 'split' : 'credit', 'sale_type' => 'retail', 'counted_in_reports' => 1, 'created_at' => $at, 'updated_at' => $at,
+                    ]);
+                    DB::table('sale_items')->insert(array_map(fn ($i) => [
+                        'shop_id' => $shop->id, 'sale_id' => $saleId, 'product_id' => $i['p']->id, 'product_name' => $i['p']->name, 'unit_factor' => 1,
+                        'qty' => $i['qty'], 'price' => $i['p']->price, 'discount' => 0, 'cost' => $i['p']->cost, 'created_at' => $at, 'updated_at' => $at,
+                    ], $items));
+                    if ($paidNow > 0) {
+                        DB::table('sale_payments')->insert(['shop_id' => $shop->id, 'sale_id' => $saleId, 'method' => $ev['how'], 'amount' => $paidNow, 'created_at' => $at, 'updated_at' => $at]);
+                        $ev['how'] === 'cash' ? $cashIn += $paidNow : $bankIn += $paidNow;
+                    }
+                    $due += $total - $paidNow;
+                    $spent += $total;
+                    $visits++;
+                } else {
+                    $amount = min((float) $ev['amount'], $due);
+                    if ($amount <= 0) {
+                        continue;
+                    }
+                    $at = $day->copy()->setTime(17, mt_rand(0, 50));
+                    DB::table('payments')->insert([
+                        'shop_id' => $shop->id, 'customer_id' => $customerId, 'user_id' => $owner, 'amount' => $amount, 'due_before' => round($due, 2), 'due_after' => round($due - $amount, 2),
+                        'method' => $ev['how'], 'date' => $day->toDateString(), 'created_at' => $at, 'updated_at' => $at,
+                    ]);
+                    $due -= $amount;
+                    $ev['how'] === 'cash' ? $cashIn += $amount : $bankIn += $amount;
+                }
+            }
+            DB::table('customers')->where('id', $customerId)->update(['due' => round($due, 2), 'total_spent' => round($spent, 2), 'visits' => $visits]);
+        }
+
+        DB::table('shops')->where('id', $shop->id)->update([
+            'invoice_counter' => $invoice, 'cash_balance' => DB::raw('cash_balance + '.round($cashIn, 2)), 'bank_balance' => DB::raw('bank_balance + '.round($bankIn, 2)),
+        ]);
+    }
+
+    /**
+     * One cash-drawer shift for each of the last 21 days (today's is still open), built from the books as they stand: the app's cash
+     * record moved by that day's cash flows, so the drawer should hold the opening float plus that; most days the cashier counts exactly
+     * that, a few are a little short or over. A heavy payout day (salary) starts with a bigger float, as the owner tops the drawer up.
+     */
+    private function seedShifts(Shop $shop): void
+    {
+        if (DB::table('work_periods')->where('shop_id', $shop->id)->exists()) {
+            return;
+        }
+        $owner = DB::table('users')->where('shop_id', $shop->id)->where('role', 'owner')->value('id');
+        $today = now()->startOfDay();
+        $days = 21;
+        $moved = self::cashMovementByDay($shop->id, $today->copy()->subDays($days - 1)->toDateString(), $today->toDateString());
+        // the ledger balance at the start of the first day: what it is now, less everything that moved since
+        $running = (float) DB::table('shops')->where('id', $shop->id)->value('cash_balance') - array_sum($moved);
+
+        for ($i = $days - 1; $i >= 0; $i--) {
+            $day = $today->copy()->subDays($i);
+            $change = round($moved[$day->toDateString()] ?? 0.0, 2);
+            $opening = 20000 + max(0, ceil(-$change / 1000) * 1000);
+            $openedAt = $day->copy()->setTime(10, 30)->min(now()->subMinutes(5)); // today's shift cannot have opened in the future
+            $row = [
+                'shop_id' => $shop->id, 'opened_by' => $owner, 'opened_at' => $openedAt, 'opening_cash' => $opening, 'cash_balance_at_open' => round($running, 2),
+                'created_at' => $openedAt, 'updated_at' => $openedAt,
+            ];
+            if ($i > 0) {
+                $roll = mt_rand(1, 100);
+                $variance = $roll <= 80 ? 0 : ($roll <= 93 ? -mt_rand(1, 15) * 10 : mt_rand(1, 6) * 10);
+                $row += [
+                    'closed_at' => $day->copy()->setTime(23, 15), 'closing_cash' => $opening + $change + $variance, 'cash_balance_at_close' => round($running + $change, 2),
+                    'variance' => $variance, 'updated_at' => $day->copy()->setTime(23, 15),
+                ];
+            }
+            DB::table('work_periods')->insert($row);
+            $running += $change;
+        }
+    }
+
+    /**
+     * How much the shop's CASH moved on each day between two dates (a date => signed amount map): cash taken at the counter, cash
+     * collected from customers and from couriers, less cash expenses, cash purchases and cash paid to suppliers. This is the rule the
+     * demo's own books are written by, so over the shop's whole life it adds up to its cash balance (a test proves it).
+     *
+     * @return array<string,float>
+     */
+    public static function cashMovementByDay(int $shopId, string $from, string $to): array
+    {
+        $between = fn ($q, string $col) => $q->whereDate($col, '>=', $from)->whereDate($col, '<=', $to);
+        $sum = fn ($q, string $dateExpr, string $amountExpr) => $q->selectRaw("{$dateExpr} as d, SUM({$amountExpr}) as a")->groupBy(DB::raw($dateExpr))->pluck('a', 'd');
+
+        $in = [
+            $sum($between(DB::table('sale_payments as sp')->join('sales as s', 's.id', '=', 'sp.sale_id')->where('sp.shop_id', $shopId)->where('sp.method', 'cash')->whereNull('s.voided_at')->where('s.counted_in_reports', 1), 's.date'), 's.date', 'sp.amount'),
+            $sum($between(DB::table('payments')->where('shop_id', $shopId)->where('method', 'cash'), 'date'), 'date', 'amount'),
+            $sum($between(DB::table('courier_settlements')->where('shop_id', $shopId), 'settled_at'), 'DATE(settled_at)', 'received_amount'),
+        ];
+        $out = [
+            $sum($between(DB::table('expenses')->where('shop_id', $shopId)->where('method', 'cash'), 'date'), 'date', 'amount'),
+            $sum($between(DB::table('purchases')->where('shop_id', $shopId)->where('method', 'cash')->where('status', 'received'), 'date'), 'date', 'amount'),
+            $sum($between(DB::table('supplier_payments')->where('shop_id', $shopId)->where('method', 'cash'), 'date'), 'date', 'amount'),
+        ];
+
+        $net = [];
+        foreach ($in as $map) {
+            foreach ($map as $d => $a) {
+                $net[substr((string) $d, 0, 10)] = ($net[substr((string) $d, 0, 10)] ?? 0.0) + (float) $a;
+            }
+        }
+        foreach ($out as $map) {
+            foreach ($map as $d => $a) {
+                $net[substr((string) $d, 0, 10)] = ($net[substr((string) $d, 0, 10)] ?? 0.0) - (float) $a;
+            }
+        }
+
+        return $net;
     }
 
     /** one table with a customer (QR) order waiting in the kitchen and one cooking — so the demo opens with something alive */

@@ -30,7 +30,7 @@ const phone = arg('phone', '01800000501'); const password = arg('password', '123
         console.log(`  ${key.padEnd(15)} rows ${String(p.meta.total).padStart(6)}  columns ${p.def.columns.length}  filters ${p.def.filters.length}`);
     }
     if (shots) {
-        for (const key of ['sales', 'riders', 'ingredients', 'menu', 'kitchen-orders', 'profit-loss', 'balance-sheet', 'daily-sales', 'monthly-sales', 'expense-summary', 'food-cost']) {
+        for (const key of ['sales', 'riders', 'ingredients', 'menu', 'kitchen-orders', 'profit-loss', 'balance-sheet', 'daily-sales', 'monthly-sales', 'expense-summary', 'food-cost', 'receivables', 'payables', 'supplier-payments', 'cash-closing']) {
             await page.goto(`${BASE}/app/tables/${key}`, { waitUntil: 'networkidle' });
             await page.screenshot({ path: `${shots}/${key}_desktop.png` });
         }

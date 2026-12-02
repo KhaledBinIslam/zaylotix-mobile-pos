@@ -16,7 +16,8 @@ use Illuminate\Support\Collection;
  */
 class ReceivablesTable extends TableDefinition
 {
-    private const LAST_PAYMENT = '(select max(p.date) from payments p where p.customer_id = customers.id)';
+    // a collected payment that was later voided (and the negative compensating row the void writes) is not a payment the customer made
+    private const LAST_PAYMENT = '(select max(p.date) from payments p where p.customer_id = customers.id and p.amount > 0 and p.voided_at is null)';
 
     private const LAST_SALE = '(select max(s.date) from sales s where s.customer_id = customers.id and s.voided_at is null)';
 

@@ -47,6 +47,9 @@ class AccountingLedgerTablesTest extends TestCase
         $gone->delete(); // a soft-deleted customer is not a receivable
         DB::table('payments')->insert(['shop_id' => $this->shop->id, 'customer_id' => $karim->id, 'amount' => 200, 'method' => 'cash', 'date' => '2026-11-20', 'created_at' => now(), 'updated_at' => now()]);
         DB::table('payments')->insert(['shop_id' => $this->shop->id, 'customer_id' => $karim->id, 'amount' => 100, 'method' => 'cash', 'date' => '2026-11-28', 'created_at' => now(), 'updated_at' => now()]);
+        // a later payment that was voided: the original row is stamped voided and a negative compensating row is written — neither is a payment he made
+        $voided = DB::table('payments')->insertGetId(['shop_id' => $this->shop->id, 'customer_id' => $karim->id, 'amount' => 500, 'method' => 'cash', 'date' => '2026-11-30', 'voided_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('payments')->insert(['shop_id' => $this->shop->id, 'customer_id' => $karim->id, 'amount' => -500, 'method' => 'cash', 'date' => '2026-12-01', 'void_of_payment_id' => $voided, 'created_at' => now(), 'updated_at' => now()]);
 
         $t = $this->table('receivables');
         $this->assertSame(['Karim', 'Rahim'], array_column($t['rows'], 'name'));
@@ -182,6 +185,30 @@ class AccountingLedgerTablesTest extends TestCase
         Tenancy::clear();
         Tenancy::forgetShopCache();
         $this->actingAs($cashier, 'web')->get('/app/tables/cash-closing')->assertStatus(403);
+    }
+
+    public function test_the_cash_ledger_lists_the_manual_entries_the_cash_screen_recorded(): void
+    {
+        $this->p3Boot(['reports']);
+        $this->p3As()->post('/app/accounts/ledger', ['type' => 'deposit', 'amount' => 5000, 'note' => 'owner capital'])->assertSessionHasNoErrors();
+        $this->p3As()->post('/app/accounts/ledger', ['type' => 'withdraw', 'amount' => 1000, 'note' => 'owner draw'])->assertSessionHasNoErrors();
+        $this->p3As()->post('/app/accounts/ledger', ['type' => 'cash_to_bank', 'amount' => 2000, 'from_label' => 'Drawer', 'to_label' => 'City Bank'])->assertSessionHasNoErrors();
+
+        $t = $this->table('cash-ledger');
+        $this->assertCount(3, $t['rows']);
+        $this->assertEquals(8000, $t['summary']['amount']);
+        $this->assertSame(['green', 'red', 'blue'], collect($t['rows'])->sortBy('_id')->pluck('type.badge')->values()->all());
+        $transfer = collect($t['rows'])->firstWhere('amount', 2000.0);
+        $this->assertSame('Drawer', $transfer['from']);
+        $this->assertSame('City Bank', $transfer['to']);
+
+        $this->assertCount(1, $this->table('cash-ledger', ['filters' => ['type' => 'withdraw']])['rows']);
+        $this->assertSame(['owner capital'], array_column($this->table('cash-ledger', ['q' => 'capital'])['rows'], 'note'));
+        $this->assertSame([5000.0, 2000.0, 1000.0], array_column($this->table('cash-ledger', ['sort' => 'amount', 'dir' => 'desc'])['rows'], 'amount'));
+
+        // and the recorded balances moved exactly as those entries say (10,000 + 5,000 − 1,000 − 2,000 in the drawer, 2,000 in the bank)
+        $this->assertEquals(12000, (float) DB::table('shops')->where('id', $this->shop->id)->value('cash_balance'));
+        $this->assertEquals(2000, (float) DB::table('shops')->where('id', $this->shop->id)->value('bank_balance'));
     }
 
     public function test_the_new_tables_export_and_never_show_another_shops_rows(): void
