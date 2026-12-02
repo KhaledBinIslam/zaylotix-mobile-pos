@@ -45,6 +45,18 @@ class SetupDemoRestaurantTest extends TestCase
         $this->assertEquals(0, (float) $customers->firstWhere('phone', '01711000204')->due, 'the catering customer paid everything');
         $this->assertGreaterThan(0, (float) $customers->sum('due'));
 
+        // ingredient wastage: every row is quantity x the cost it was written off at, and it is part of the period's damage & wastage
+        $waste = DB::table('ingredient_wastes')->where('shop_id', $id)->get();
+        $this->assertGreaterThan(5, $waste->count(), 'a kitchen throws something away every few days');
+        $this->assertSame(0, DB::table('ingredient_wastes')->where('shop_id', $id)->whereRaw('abs(qty * unit_cost - loss) > 0.01')->count());
+        $this->assertGreaterThan(0, (float) $waste->sum('loss'));
+        Tenancy::clear();
+        Tenancy::set($id);
+        $stats = Reports::rangeStats(now()->subDays(60)->toDateString(), now()->toDateString());
+        Tenancy::clear();
+        $this->assertEqualsWithDelta((float) $waste->sum('loss'), $stats['wasteIngredients'], 0.05, 'the whole write-off history is inside the 60-day window');
+        $this->assertGreaterThanOrEqual($stats['wasteIngredients'], $stats['dmg']);
+
         // shifts: 20 closed days and today's still open; each closed shift's stored difference is counted − (float + what the app's cash moved)
         $shifts = DB::table('work_periods')->where('shop_id', $id)->orderBy('opened_at')->get();
         $this->assertCount(21, $shifts);
@@ -70,14 +82,15 @@ class SetupDemoRestaurantTest extends TestCase
         $this->assertEqualsWithDelta((float) $shifts->last()->cash_balance_at_open + ($all[now()->toDateString()] ?? 0.0), (float) DB::table('shops')->where('id', $id)->value('cash_balance'), 0.05);
 
         // a second run, and a full rebuild, change nothing (no duplicates, same books)
-        $before = [DB::table('supplier_payments')->where('shop_id', $id)->count(), DB::table('payments')->where('shop_id', $id)->count(), DB::table('work_periods')->where('shop_id', $id)->count(), DB::table('customers')->where('shop_id', $id)->count()];
+        $counts = fn () => [DB::table('supplier_payments')->where('shop_id', $id)->count(), DB::table('payments')->where('shop_id', $id)->count(), DB::table('work_periods')->where('shop_id', $id)->count(), DB::table('customers')->where('shop_id', $id)->count(), DB::table('ingredient_wastes')->where('shop_id', $id)->count()];
+        $before = $counts();
         $cash = (float) DB::table('shops')->where('id', $id)->value('cash_balance');
         Artisan::call('shop:setup-demo-restaurant', ['--months' => 1]);
-        $this->assertSame($before, [DB::table('supplier_payments')->where('shop_id', $id)->count(), DB::table('payments')->where('shop_id', $id)->count(), DB::table('work_periods')->where('shop_id', $id)->count(), DB::table('customers')->where('shop_id', $id)->count()]);
+        $this->assertSame($before, $counts());
         $this->assertEqualsWithDelta($cash, (float) DB::table('shops')->where('id', $id)->value('cash_balance'), 0.01);
 
         Artisan::call('shop:setup-demo-restaurant', ['--months' => 1, '--rebuild-history' => true]);
-        $this->assertSame($before, [DB::table('supplier_payments')->where('shop_id', $id)->count(), DB::table('payments')->where('shop_id', $id)->count(), DB::table('work_periods')->where('shop_id', $id)->count(), DB::table('customers')->where('shop_id', $id)->count()]);
+        $this->assertSame($before, $counts());
         $all = \App\Console\Commands\SetupDemoRestaurant::cashMovementByDay($id, '2000-01-01', '2100-01-01');
         $this->assertEqualsWithDelta(100000 + array_sum($all), (float) DB::table('shops')->where('id', $id)->value('cash_balance'), 0.05, 'still reconciles after a rebuild');
     }

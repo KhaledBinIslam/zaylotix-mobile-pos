@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\Damage;
 use App\Models\Employee;
 use App\Models\Expense;
+use App\Models\IngredientWaste;
 use App\Models\Payment;
 use App\Models\PreparationItem;
 use App\Models\Product;
@@ -69,7 +70,10 @@ class Reports
         $grossProfit = $salesAmt - $cogs;
 
         $exp = (float) $inRange(Expense::query())->sum('amount');
-        $dmg = (float) $inRange(Damage::query())->sum('loss');
+        // damage / wastage = damaged or expired PRODUCTS plus the INGREDIENTS a restaurant threw away (owner decision 2026-12-02:
+        // ingredient wastage reduces net profit, the way other restaurant systems treat it)
+        $wasteIngredients = (float) $inRange(IngredientWaste::query())->sum('loss');
+        $dmg = (float) $inRange(Damage::query())->sum('loss') + $wasteIngredients;
 
         // Sum each sale's own stored `vat` (set at checkout time from the
         // shop's VAT mode/rate *then*), never re-derive it from the range
@@ -81,7 +85,7 @@ class Reports
 
         $net = $grossProfit - $exp - $dmg;
 
-        return compact('grossSales', 'returnsTotal', 'salesAmt', 'cogs', 'grossProfit', 'exp', 'dmg', 'vat', 'net') + [
+        return compact('grossSales', 'returnsTotal', 'salesAmt', 'cogs', 'grossProfit', 'exp', 'dmg', 'wasteIngredients', 'vat', 'net') + [
             'count' => (clone $countedSalesQuery)->count(),
         ];
     }
@@ -124,6 +128,7 @@ class Reports
             ->selectRaw('DATE(date) as d, SUM(refund) as refund, SUM(cost) as cost')->groupBy('d')->get()->keyBy('d');
         $expenses = $scope(Expense::query())->selectRaw('DATE(date) as d, SUM(amount) as amt')->groupBy('d')->pluck('amt', 'd');
         $damages = $scope(Damage::query())->selectRaw('DATE(date) as d, SUM(loss) as amt')->groupBy('d')->pluck('amt', 'd');
+        $ingredientWaste = $scope(IngredientWaste::query())->selectRaw('DATE(date) as d, SUM(loss) as amt')->groupBy('d')->pluck('amt', 'd');
 
         $rows = [];
         $totals = ['count' => 0, 'gross_sales' => 0.0, 'returns' => 0.0, 'sales' => 0.0, 'gross_profit' => 0.0, 'expense' => 0.0, 'damage' => 0.0, 'net' => 0.0];
@@ -138,7 +143,7 @@ class Reports
             $netSales = $gross - $ret;
             $gp = $netSales - ($issuedCost - (float) ($r->cost ?? 0));
             $exp = (float) ($expenses[$k] ?? 0);
-            $dmg = (float) ($damages[$k] ?? 0);
+            $dmg = (float) ($damages[$k] ?? 0) + (float) ($ingredientWaste[$k] ?? 0);
             $row = [
                 'date' => $k, 'count' => (int) ($s->cnt ?? 0), 'gross_sales' => round($gross, 2), 'returns' => round($ret, 2),
                 'sales' => round($netSales, 2), 'gross_profit' => round($gp, 2), 'expense' => round($exp, 2),
@@ -185,7 +190,8 @@ class Reports
         $grossProfit = $salesAmt - $cogs;
 
         $exp = (float) $inRange(Expense::query())->sum('amount');
-        $dmg = (float) $inRange(Damage::query())->sum('loss');
+        $wasteIngredients = (float) $inRange(IngredientWaste::query())->sum('loss');
+        $dmg = (float) $inRange(Damage::query())->sum('loss') + $wasteIngredients;
         $vat = (float) (clone $countedSalesQuery)->sum('vat');
         $net = $grossProfit - $exp - $dmg;
 
@@ -201,7 +207,7 @@ class Reports
             'profit' => round((float) $r->profit_sum, 2),
         ])->sortByDesc('total')->values()->all();
 
-        return compact('grossSales', 'returnsTotal', 'salesAmt', 'cogs', 'grossProfit', 'exp', 'dmg', 'vat', 'net', 'byBranch') + [
+        return compact('grossSales', 'returnsTotal', 'salesAmt', 'cogs', 'grossProfit', 'exp', 'dmg', 'wasteIngredients', 'vat', 'net', 'byBranch') + [
             'count' => (clone $countedSalesQuery)->count(),
         ];
     }
@@ -1024,10 +1030,13 @@ class Reports
         ];
     }
 
-    /** Wastage over the range, grouped by product and reason — a view over the existing Damage entity, not a new one. */
+    /**
+     * Wastage over the range, grouped by product and reason — a view over the existing Damage entity — plus, for a restaurant, the
+     * ingredients it threw away (grouped by ingredient and reason, marked as such), so the loss the profit already carries is listed.
+     */
     public static function wastageReport(string $from, string $to, int $limit = 50)
     {
-        return Damage::whereDate('date', '>=', $from)->whereDate('date', '<=', $to)
+        $products = Damage::whereDate('date', '>=', $from)->whereDate('date', '<=', $to)
             ->with('product:id,name,emoji')
             ->get()
             ->groupBy(fn (Damage $d) => $d->product_id.':'.$d->reason)
@@ -1036,10 +1045,18 @@ class Reports
                 'reason' => $group->first()->reason,
                 'qty' => (float) $group->sum('qty'),
                 'loss' => round((float) $group->sum('loss'), 2),
-            ])
-            ->sortByDesc('loss')
-            ->take($limit)
-            ->values();
+            ]);
+
+        $ingredients = IngredientWaste::whereDate('date', '>=', $from)->whereDate('date', '<=', $to)->get()
+            ->groupBy(fn (IngredientWaste $w) => ($w->ingredient_id ?? $w->ingredient_name).':'.$w->reason)
+            ->map(fn ($group) => [
+                'product_name' => $group->first()->ingredient_name.' (উপাদান)',
+                'reason' => IngredientWaste::reasonLabel($group->first()->reason),
+                'qty' => (float) $group->sum('qty'),
+                'loss' => round((float) $group->sum('loss'), 2),
+            ]);
+
+        return $products->concat($ingredients)->sortByDesc('loss')->take($limit)->values();
     }
 
     /** Average customer rating + the lowest-rated feedback in the range, from the public /rate/{sale} page. */

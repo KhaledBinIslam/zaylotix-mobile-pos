@@ -5,7 +5,7 @@ import AppLayout from '@/Layouts/AppLayout.vue';
 import { useI18n } from '@/composables/useI18n';
 
 const props = defineProps({
-    shop: Object, cash: Number, bank: Number, stockValue: Number, receivable: Number, codReceivable: { type: Number, default: 0 },
+    shop: Object, cash: Number, bank: Number, stockValue: Number, ingredientStock: { type: Number, default: 0 }, receivable: Number, codReceivable: { type: Number, default: 0 },
     payable: Number, assets: Number, liabilities: Number, netWorth: Number,
     capital: Number, retained: Number, totalExpenses: Number, totalDamage: Number, totalReturns: Number,
     profitMonth: { type: Object, default: null }, hasOnline: { type: Boolean, default: false },
@@ -95,6 +95,12 @@ function saveVariantDefaults() {
             <div class="mid"><b>{{ t('acc.stockValue') }}</b><div style="font-size:11px;color:var(--mut);margin-top:2px">{{ t('acc.stockValueHint') }} · {{ t('acc.tapForDetails') }}</div></div>
             <div class="end"><b style="color:var(--green)">{{ money(stockValue) }}</b><span style="color:var(--mut);margin-left:6px">›</span></div>
         </Link>
+        <!-- a restaurant's raw materials (the ingredients on its shelves), at what they cost — part of what the business owns -->
+        <div v-if="ingredientStock > 0" class="row">
+            <div class="ava">🧂</div>
+            <div class="mid"><b>{{ t('acc.ingredientStock') }}</b><div style="font-size:11px;color:var(--mut);margin-top:2px">{{ t('acc.ingredientStockHint') }}</div></div>
+            <div class="end"><b style="color:var(--green)">{{ money(ingredientStock) }}</b></div>
+        </div>
         <div class="row"><div class="ava">🧾</div><div class="mid"><b>{{ t('acc.receivable') }}</b></div><div class="end"><b style="color:var(--green)">{{ money(receivable) }}</b></div></div>
         <div v-if="codReceivable > 0" class="row"><div class="ava">🛵</div><div class="mid"><b>{{ t('acc.codReceivable') }}</b><span>{{ t('acc.codReceivableSub') }}</span></div><div class="end"><b style="color:var(--green)">{{ money(codReceivable) }}</b></div></div>
 

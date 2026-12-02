@@ -14,8 +14,9 @@ use Tests\TestCase;
 /**
  * The Accounts page's one headline figure, pinned to its definition:
  *
- *   Business Value = cash + bank + stock value + receivable (+ COD not yet
- *                    settled) - payable
+ *   Business Value = cash + bank + stock value (+ a restaurant's ingredient
+ *                    stock — see IngredientWasteTest) + receivable (+ COD not
+ *                    yet settled) - payable
  *
  * with stock value counted ONCE — a variant-bearing article is valued
  * from its sizes only (products.stock is their sum, adding both would

@@ -10,13 +10,12 @@ use App\Models\Supplier;
 use App\Support\StockValuation;
 use App\Support\Tenancy;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 /**
  * The Balance Sheet of ONE branch, as of today: what the business owns against what it owes, and what is left for the owner.
  * The figures are the Accounts page's own (the same recorded cash and bank balances, the same stock valuation, the same customer
- * dues, courier COD and supplier payable) — a test holds the two equal — with ONE addition a restaurant needs: the raw-material
- * stock (ingredients), which the Accounts page does not count.
+ * dues, courier COD and supplier payable, and — since the owner's decision of 2026-12-02 — a restaurant's raw-material stock): a
+ * test holds the two equal.
  *
  * Honest about what it is: the app keeps running balances, not dated books, so this is a position for TODAY only (never "as of last
  * month"), and the owner's equity is the difference between owning and owing; the part of it that is not the capital put in is
@@ -90,7 +89,7 @@ class BalanceSheetTable extends StatementTable
         try {
             $shop = Shop::withoutGlobalScopes()->findOrFail($shopId);
             $stock = StockValuation::total($shopId);
-            $ingredients = (float) DB::table('ingredients')->where('shop_id', $shopId)->where('stock', '>', 0)->sum(DB::raw('stock * cost'));
+            $ingredients = StockValuation::ingredients($shopId);
             $receivable = (float) Customer::sum('due');
             $cod = (float) OnlineOrder::where('status', 'delivered')->whereNull('cod_settled_at')->sum('cod_amount');
             $payable = (float) Supplier::sum('payable') + (float) Purchase::whereNull('supplier_id')->where('method', 'credit')->sum('amount');
@@ -125,7 +124,7 @@ class BalanceSheetTable extends StatementTable
             $line($L('স্টক (খাবার/পণ্য) — কেনা দামে', 'Stock (dishes / products) at cost'), $f['stock'], 'হাতে থাকা পরিমাণ × কেনা দাম', 'Quantity on hand × cost'),
         ];
         if ($f['ingredients'] > 0) {
-            $rows[] = $line($L('কাঁচামাল / উপাদানের স্টক', 'Ingredients (raw materials) in stock'), $f['ingredients'], 'হাতে থাকা পরিমাণ × কেনা দাম (অ্যাকাউন্টস পেজে ধরা হয় না)', 'Quantity on hand × cost (the Accounts page does not count it)');
+            $rows[] = $line($L('কাঁচামাল / উপাদানের স্টক', 'Ingredients (raw materials) in stock'), $f['ingredients'], 'হাতে থাকা পরিমাণ × কেনা দাম', 'Quantity on hand × cost');
         }
         $rows[] = $line($L('কাস্টমারের কাছে পাওনা', 'Owed by customers'), $f['receivable'], 'সব কাস্টমারের বাকি', 'Sum of customers\' dues');
         $rows[] = $line($L('কুরিয়ার/রাইডারের কাছে পাওনা (COD)', 'Owed by couriers / riders (COD)'), $f['cod'], 'ডেলিভারি হয়েছে, ক্যাশ এখনও জমা দেয়নি', 'Delivered, cash not yet handed over');

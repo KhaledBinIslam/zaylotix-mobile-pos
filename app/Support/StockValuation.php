@@ -69,6 +69,22 @@ final class StockValuation
         return (float) self::articles($shopId)->sum('value');
     }
 
+    /**
+     * What a restaurant's raw materials (ingredients) on the shelf are worth: quantity on hand × the ingredient's cost. An ingredient
+     * that has run past zero (a recipe used more than was bought) is not a negative asset, so only stock above zero counts.
+     * Kept apart from total() — ingredients have no supplier lots or sizes, so the per-article valuation and the supplier report
+     * are about products only — and added wherever a whole-business total is stated (Accounts, Partners, the Balance Sheet).
+     */
+    public static function ingredients(?int $shopId = null): float
+    {
+        $shopId ??= Tenancy::id();
+        if (! $shopId) {
+            return 0.0;
+        }
+
+        return (float) DB::table('ingredients')->where('shop_id', $shopId)->where('stock', '>', 0)->sum(DB::raw('stock * cost'));
+    }
+
     /** stock x current cost, per size (variant cost, else article cost) and per plain article — the pre-D7 formula */
     private static function mirrorTotal(int $shopId): float
     {

@@ -28,7 +28,8 @@ class PartnerController extends Controller
         $receivable = (float) Customer::sum('due');
         $payable = (float) Supplier::sum('payable')
             + (float) Purchase::whereNull('supplier_id')->where('method', 'credit')->sum('amount');
-        $assets = (float) $shop->cash_balance + (float) $shop->bank_balance + $stockValue + $receivable;
+        // a restaurant's raw materials count too — the same ingredient line the Accounts page now carries
+        $assets = (float) $shop->cash_balance + (float) $shop->bank_balance + $stockValue + \App\Support\StockValuation::ingredients($shop->id) + $receivable;
         $netWorth = $assets - $payable;
         $retained = $netWorth - (float) $shop->capital;
 

@@ -111,7 +111,11 @@ class ProfitLossTable extends StatementTable
             $rows[] = ['_indent' => 1, 'line' => $L('এই সময়ে কোনো খরচ নেই', 'No expenses in this period'), 'amount' => 0.0, 'pct' => 0.0];
         }
         $rows[] = ['_kind' => 'sub', 'line' => $L('মোট খরচ', 'Total expenses'), 'amount' => round($r['exp'], 2), 'pct' => $p($r['exp'])];
-        $rows[] = ['line' => $L('নষ্ট / ক্ষতি (Damage & wastage)', 'Damage & wastage'), 'amount' => round($r['dmg'], 2), 'pct' => $p($r['dmg'])];
+        // losses: products damaged or expired, and (owner decision 2026-12-02) the ingredients a restaurant threw away — both reduce profit
+        $rows[] = ['_kind' => 'head', 'line' => $L('ক্ষতি ও নষ্ট', 'Losses')];
+        $rows[] = ['_indent' => 1, 'line' => $L('নষ্ট / মেয়াদোত্তীর্ণ পণ্য', 'Damaged / expired products'), 'amount' => round($r['dmg'] - $r['wasteIngredients'], 2), 'pct' => $p($r['dmg'] - $r['wasteIngredients'])];
+        $rows[] = ['_indent' => 1, 'line' => $L('নষ্ট হওয়া কাঁচামাল (উপাদান)', 'Ingredient wastage'), 'amount' => round($r['wasteIngredients'], 2), 'pct' => $p($r['wasteIngredients'])];
+        $rows[] = ['_kind' => 'sub', 'line' => $L('মোট নষ্ট / ক্ষতি (Damage & wastage)', 'Damage & wastage'), 'amount' => round($r['dmg'], 2), 'pct' => $p($r['dmg'])];
         $rows[] = ['_kind' => 'total', 'line' => $L('নিট মুনাফা (Net profit)', 'Net profit'), 'amount' => round($r['net'], 2), 'pct' => $p($r['net'])];
 
         return ['rows' => $rows];

@@ -9,8 +9,8 @@ use Illuminate\Support\Collection;
 
 /**
  * Ingredient stock: what is on hand and what it is worth, plus — for the chosen period — what was bought and what the
- * recipes say the sold dishes used. (The app does not log each deduction or any wastage per ingredient, so "consumed" is the
- * recipe-based figure and no wastage column is shown rather than an invented one.)
+ * recipes say the sold dishes used, and what was written off as wasted (spoiled, expired, spilled …). The app does not log each
+ * deduction, so "consumed" is the recipe-based figure; wastage is the recorded write-offs.
  */
 class IngredientsTable extends TableDefinition
 {
@@ -65,6 +65,8 @@ class IngredientsTable extends TableDefinition
             ['key' => 'unit', 'bn' => 'একক', 'en' => 'Unit', 'type' => 'text', 'sort' => 'ingredients.unit'],
             ['key' => 'purchased', 'bn' => 'কেনা (সময়কাল)', 'en' => 'Purchased', 'type' => 'number', 'sort' => 'purchased_qty'],
             ['key' => 'consumed', 'bn' => 'ব্যবহার (রেসিপি অনুযায়ী)', 'en' => 'Used (by recipe)', 'type' => 'number', 'sort' => 'consumed_qty'],
+            ['key' => 'wasted', 'bn' => 'নষ্ট (সময়কাল)', 'en' => 'Wasted', 'type' => 'number', 'sort' => 'wasted_qty'],
+            ['key' => 'waste_loss', 'bn' => 'নষ্টের ক্ষতি', 'en' => 'Wastage loss', 'type' => 'money', 'sort' => 'wasted_loss'],
             ['key' => 'stock', 'bn' => 'বর্তমান স্টক', 'en' => 'Current stock', 'type' => 'number', 'sort' => 'ingredients.stock'],
             ['key' => 'cost', 'bn' => 'ইউনিট খরচ', 'en' => 'Unit cost', 'type' => 'money', 'sort' => 'ingredients.cost'],
             ['key' => 'value', 'bn' => 'স্টক মূল্য', 'en' => 'Stock value', 'type' => 'money', 'sort' => '(ingredients.stock * ingredients.cost)'],
@@ -82,7 +84,9 @@ class IngredientsTable extends TableDefinition
         return Ingredient::withoutGlobalScopes()->whereIn('ingredients.shop_id', $shopIds)
             ->select('ingredients.*')
             ->selectRaw("(select coalesce(sum(p.qty), 0) from purchases p where p.ingredient_id = ingredients.id and p.status = 'received' and p.date >= ? and p.date <= ?) as purchased_qty", [$from, $to])
-            ->selectRaw('(select coalesce(sum(si.qty * r.qty_per_unit), 0) from sale_items si join sales s on s.id = si.sale_id join product_recipes r on r.product_id = si.product_id where r.ingredient_id = ingredients.id and s.voided_at is null and s.counted_in_reports = 1 and s.date >= ? and s.date <= ?) as consumed_qty', [$from, $to]);
+            ->selectRaw('(select coalesce(sum(si.qty * r.qty_per_unit), 0) from sale_items si join sales s on s.id = si.sale_id join product_recipes r on r.product_id = si.product_id where r.ingredient_id = ingredients.id and s.voided_at is null and s.counted_in_reports = 1 and s.date >= ? and s.date <= ?) as consumed_qty', [$from, $to])
+            ->selectRaw('(select coalesce(sum(w.qty), 0) from ingredient_wastes w where w.ingredient_id = ingredients.id and w.date >= ? and w.date <= ?) as wasted_qty', [$from, $to])
+            ->selectRaw('(select coalesce(sum(w2.loss), 0) from ingredient_wastes w2 where w2.ingredient_id = ingredients.id and w2.date >= ? and w2.date <= ?) as wasted_loss', [$from, $to]);
     }
 
     public function searchable(): array
@@ -128,6 +132,8 @@ class IngredientsTable extends TableDefinition
                 'unit' => $units[$i->unit] ?? $i->unit,
                 'purchased' => round((float) $i->purchased_qty, 3),
                 'consumed' => round((float) $i->consumed_qty, 3),
+                'wasted' => round((float) $i->wasted_qty, 3),
+                'waste_loss' => round((float) $i->wasted_loss, 2),
                 'stock' => round($stock, 3),
                 'cost' => (float) $i->cost,
                 'value' => round($stock * (float) $i->cost, 2),

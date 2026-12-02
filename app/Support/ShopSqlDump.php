@@ -81,6 +81,7 @@ class ShopSqlDump
         'reservations',         // -> restaurant_tables, already dumped above
         'work_periods',         // -> users, already dumped above
         'ingredients',
+        'ingredient_wastes',    // -> ingredients, users (already dumped above)
         'product_recipes',      // -> products, ingredients
         'preparations',         // -> products
         'preparation_items',    // -> preparations, ingredients

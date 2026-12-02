@@ -39,6 +39,23 @@ function destroy(i) {
     router.delete(route('app.ingredients.destroy', i.id));
 }
 
+// --- wastage: an ingredient thrown away (spoiled / expired / spilled) — stock goes down and the loss comes off net profit ---
+const wasteSheet = ref(false);
+const wasting = ref(null);
+const wasteForm = useForm({ qty: '', reason: 'spoiled', note: '' });
+const WASTE_REASONS = ['spoiled', 'expired', 'spilled', 'other'];
+function openWaste(i) {
+    wasting.value = i;
+    wasteForm.reset();
+    wasteForm.clearErrors();
+    wasteForm.reason = 'spoiled';
+    wasteSheet.value = true;
+}
+function saveWaste() {
+    wasteForm.post(route('app.ingredients.waste.store', wasting.value.id), { preserveScroll: true, onSuccess: () => { wasteSheet.value = false; } });
+}
+const wasteLoss = computed(() => (wasting.value && Number(wasteForm.qty) > 0 ? Math.round(Number(wasteForm.qty) * Number(wasting.value.cost || 0)) : 0));
+
 // --- per-product recipe editor ---
 const recipeProduct = ref(null);
 const recipeSheet = ref(false);
@@ -87,6 +104,7 @@ const ingredientUnit = (id) => props.ingredients.find((i) => i.id === id)?.unit 
                     </div>
                     <div style="display:flex;flex-direction:column;gap:6px">
                         <button class="btn sm ghost" style="width:auto;padding:6px 12px;font-size:12px" @click="openEdit(i)">{{ t('common.edit') }}</button>
+                        <button class="btn sm ghost" style="width:auto;padding:6px 12px;font-size:12px" @click="openWaste(i)">🗑 {{ t('ingredient.waste') }}</button>
                         <button class="btn sm ghost" style="width:auto;padding:6px 12px;font-size:12px;color:var(--rose);border-color:var(--rose)" @click="destroy(i)">{{ t('common.delete') }}</button>
                     </div>
                 </div>
@@ -133,6 +151,28 @@ const ingredientUnit = (id) => props.ingredients.find((i) => i.id === id)?.unit 
             <div v-if="form.errors.name" style="color:var(--rose);font-size:12px;margin-bottom:10px">{{ form.errors.name }}</div>
             <button class="btn" :disabled="form.processing" @click="save">{{ form.processing ? '...' : t('stock.save') }}</button>
             <button class="btn ghost" style="margin-top:10px" @click="sheet = false">{{ t('common.cancel') }}</button>
+        </Sheet>
+
+        <Sheet v-model="wasteSheet" :title="t('ingredient.wasteTitle') + (wasting ? ' — ' + wasting.name : '')">
+            <div v-if="wasting">
+                <div style="font-size:12.5px;color:var(--mut);margin-bottom:10px">{{ t('ingredient.wasteHint') }}</div>
+                <div class="field">
+                    <label>{{ t('ingredient.wasteQty') }} ({{ wasting.unit }}) · {{ t('ingredient.inStock') }}: {{ Number(wasting.stock) }}</label>
+                    <input v-model="wasteForm.qty" type="number" min="0" step="0.001" inputmode="decimal" @input="wasteForm.clearErrors('qty')">
+                    <div v-if="wasteForm.errors.qty" style="color:var(--rose);font-size:12px;margin-top:4px">{{ wasteForm.errors.qty }}</div>
+                </div>
+                <div class="field">
+                    <label>{{ t('ingredient.wasteReason') }}</label>
+                    <div class="seg" style="flex-wrap:wrap">
+                        <button v-for="r in WASTE_REASONS" :key="r" :class="{ on: wasteForm.reason === r }" @click="wasteForm.reason = r">{{ t('ingredient.reason.' + r) }}</button>
+                    </div>
+                </div>
+                <div class="field"><label>{{ t('ingredient.wasteNote') }}</label><input v-model="wasteForm.note" maxlength="200"></div>
+                <div v-if="wasteLoss > 0" style="font-weight:800;color:var(--rose);margin-bottom:10px">{{ t('ingredient.wasteLoss') }}: ৳{{ wasteLoss.toLocaleString('en-IN') }}</div>
+                <div v-if="wasteForm.errors.reason" style="color:var(--rose);font-size:12px;margin-bottom:8px">{{ wasteForm.errors.reason }}</div>
+                <button class="btn" :disabled="wasteForm.processing || !(Number(wasteForm.qty) > 0)" @click="saveWaste">{{ wasteForm.processing ? '...' : t('ingredient.wasteSave') }}</button>
+                <button class="btn ghost" style="margin-top:10px" @click="wasteSheet = false">{{ t('common.cancel') }}</button>
+            </div>
         </Sheet>
 
         <Sheet v-model="recipeSheet" :title="recipeProduct ? recipeProduct.name : ''">

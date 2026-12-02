@@ -316,6 +316,7 @@ class SetupDemoRestaurant extends Command
         DB::table('payments')->where('shop_id', $shop->id)->delete();
         DB::table('supplier_payments')->where('shop_id', $shop->id)->delete();
         DB::table('work_periods')->where('shop_id', $shop->id)->delete();
+        DB::table('ingredient_wastes')->where('shop_id', $shop->id)->delete();
         DB::table('sales')->where('shop_id', $shop->id)->delete();
         DB::table('customers')->where('shop_id', $shop->id)->whereIn('phone', array_column(self::CREDIT_CUSTOMERS, 1))->delete();
         DB::table('table_orders')->where('shop_id', $shop->id)->delete();
@@ -686,6 +687,7 @@ class SetupDemoRestaurant extends Command
         mt_srand(20261203);
         $this->seedSupplierPayments($shop);
         $this->seedCreditCustomers($shop);
+        $this->seedIngredientWaste($shop);
         $this->seedShifts($shop);
     }
 
@@ -809,6 +811,50 @@ class SetupDemoRestaurant extends Command
         DB::table('shops')->where('id', $shop->id)->update([
             'invoice_counter' => $invoice, 'cash_balance' => DB::raw('cash_balance + '.round($cashIn, 2)), 'bank_balance' => DB::raw('bank_balance + '.round($bankIn, 2)),
         ]);
+    }
+
+    /**
+     * What every kitchen throws away: a write-off every few days — spoiled chicken, expired milk and curd, soft tomatoes, a spilled
+     * bottle of oil. Each row carries the ingredient's cost per unit and the loss it caused, exactly as the Ingredients screen writes
+     * it, so the wastage table, the Profit & Loss line and the ingredient stock table all show real figures. History is written
+     * straight to the table (like the bills) — the ingredient shelf figures are the demo's own and are not touched.
+     */
+    private function seedIngredientWaste(Shop $shop): void
+    {
+        if (DB::table('ingredient_wastes')->where('shop_id', $shop->id)->exists()) {
+            return;
+        }
+        $owner = DB::table('users')->where('shop_id', $shop->id)->where('role', 'owner')->value('id');
+        $today = now()->startOfDay();
+        $byName = DB::table('ingredients')->where('shop_id', $shop->id)->get()->keyBy('name');
+        // [ingredient, smallest, largest quantity, reasons it is thrown away for, a note]
+        $kinds = [
+            ['মুরগি', 0.5, 1.5, ['spoiled', 'expired'], 'ফ্রিজে রাখা মুরগি নষ্ট'], ['টমেটো', 0.5, 2, ['spoiled'], 'নরম হয়ে গেছে'], ['শসা/সালাদ', 0.5, 1.5, ['spoiled'], 'সালাদের শসা নষ্ট'],
+            ['দুধ', 1, 3, ['expired'], 'মেয়াদ শেষ'], ['টক দই', 0.5, 2, ['expired'], 'মেয়াদ শেষ'], ['ইলিশ মাছ', 0.3, 0.8, ['spoiled'], 'ফ্রিজ বন্ধ ছিল'],
+            ['ডিম', 3, 12, ['other'], 'ভাঙা ডিম'], ['পেঁয়াজ', 1, 3, ['spoiled'], 'পচে গেছে'], ['সয়াবিন তেল', 0.5, 2, ['spilled'], 'তেল পড়ে গেছে'],
+        ];
+        $rows = [];
+        for ($ago = 59; $ago >= 0; $ago--) {
+            if (mt_rand(1, 100) > 30) {
+                continue;
+            }
+            [$name, $min, $max, $reasons, $note] = $kinds[mt_rand(0, count($kinds) - 1)];
+            $i = $byName[$name] ?? null;
+            if (! $i) {
+                continue;
+            }
+            $piece = in_array($i->unit, ['piece', 'packet'], true);
+            $qty = $piece ? (float) mt_rand((int) $min, (int) $max) : round($min + (mt_rand(0, 100) / 100) * ($max - $min), 1);
+            $day = $today->copy()->subDays($ago);
+            $at = $day->copy()->setTime(mt_rand(15, 22), mt_rand(0, 59));
+            $rows[] = [
+                'shop_id' => $shop->id, 'ingredient_id' => $i->id, 'user_id' => $owner, 'ingredient_name' => $i->name, 'unit' => $i->unit, 'reason' => $reasons[mt_rand(0, count($reasons) - 1)],
+                'qty' => $qty, 'unit_cost' => $i->cost, 'loss' => round($qty * (float) $i->cost, 2), 'note' => $note, 'date' => $day->toDateString(), 'created_at' => $at, 'updated_at' => $at,
+            ];
+        }
+        foreach (array_chunk($rows, 200) as $chunk) {
+            DB::table('ingredient_wastes')->insert($chunk);
+        }
     }
 
     /**

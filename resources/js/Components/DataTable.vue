@@ -175,7 +175,7 @@ const colspan = computed(() => visible.value.length + 1);
         <div class="dt-print-head"><b>{{ label(def.title) }}</b> <span v-if="state.from || state.to">{{ state.from }} → {{ state.to }}</span></div>
         <div v-if="noteText" class="dt-note">{{ noteText }}</div>
 
-        <div class="dt-wrap" :class="{ busy: loading }">
+        <div class="dt-wrap" :class="{ busy: loading, stmt: def.statement }">
             <div v-if="loading" class="dt-loading">{{ t('dt.loading') }}</div>
             <table class="dt-table">
                 <thead>
@@ -252,6 +252,8 @@ const colspan = computed(() => visible.value.length + 1);
 .dt-pop { position: absolute; z-index: 30; top: 100%; left: 0; background: #fff; border: 1px solid #ddd; border-radius: 10px; padding: 8px 10px; box-shadow: 0 8px 24px rgba(0,0,0,.15); display: flex; flex-direction: column; gap: 6px; min-width: 190px; max-height: 320px; overflow: auto; }
 .dt-wrap { position: relative; overflow: auto; max-height: 68vh; border: 1px solid #e5e5e5; border-radius: 12px; background: #fff; -webkit-overflow-scrolling: touch; }
 .dt-wrap.busy { opacity: .55; }
+/* a statement is read top to bottom and its last line is the one that matters (net profit, owner equity): never hide it in an inner scroll */
+.dt-wrap.stmt { max-height: none; overflow-y: visible; }
 .dt-loading { position: sticky; top: 0; left: 0; z-index: 25; background: #fff7ef; text-align: center; padding: 6px; color: #b45309; font-weight: 700; }
 .dt-table { width: 100%; border-collapse: separate; border-spacing: 0; min-width: 640px; }
 .dt-table th, .dt-table td { padding: 9px 10px; text-align: left; border-bottom: 1px solid #f0f0f0; white-space: nowrap; }

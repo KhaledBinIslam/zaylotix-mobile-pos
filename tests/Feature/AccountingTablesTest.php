@@ -171,7 +171,7 @@ class AccountingTablesTest extends TestCase
         $this->assertEquals(270, $s['summary']['cash'] + $s['summary']['bank']);
     }
 
-    public function test_the_balance_sheet_equals_the_accounts_page_and_adds_ingredient_stock_a_restaurant_needs(): void
+    public function test_the_balance_sheet_equals_the_accounts_page_including_a_restaurants_ingredient_stock(): void
     {
         $this->p3Boot(['reports', 'ingredient_tracking'], ['capital' => 5000]);
         $this->p3Product('Burger', 60, 100, 10);
@@ -195,9 +195,11 @@ class AccountingTablesTest extends TestCase
         $this->assertEquals($accounts['capital'], $this->line($rows, 'Capital put in')['amount']);
         $this->assertEquals(300, $this->line($rows, 'Ingredients (raw materials) in stock')['amount'], 'only stock on hand counts — an overdrawn ingredient is not a negative asset');
 
-        // the one difference from the Accounts page is exactly the ingredient stock
-        $this->assertEquals($accounts['assets'] + 300, $this->line($rows, 'Total assets')['amount']);
-        $this->assertEquals($accounts['netWorth'] + 300, $this->line($rows, 'Owner\'s equity (assets − liabilities)')['amount']);
+        // since the owner's decision of 2026-12-02 the Accounts page carries the same ingredient line, so the two are equal
+        $this->assertEquals(300, $accounts['ingredientStock']);
+        $this->assertEquals($accounts['assets'], $this->line($rows, 'Total assets')['amount']);
+        $this->assertEquals($accounts['netWorth'], $this->line($rows, 'Owner\'s equity (assets − liabilities)')['amount']);
+        $this->assertEquals($accounts['retained'], $this->line($rows, 'Retained profit and other (balancing figure)')['amount']);
         // and the sheet balances: equity = capital + the balancing figure
         $equity = $this->line($rows, 'Owner\'s equity (assets − liabilities)')['amount'];
         $this->assertEqualsWithDelta($equity, $this->line($rows, 'Capital put in')['amount'] + $this->line($rows, 'Retained profit and other (balancing figure)')['amount'], 0.01);

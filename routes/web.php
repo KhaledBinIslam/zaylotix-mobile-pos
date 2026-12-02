@@ -37,6 +37,7 @@ use App\Http\Controllers\App\MedicineCatalogController;
 use App\Http\Controllers\App\CdsController;
 use App\Http\Controllers\App\EstimatorController;
 use App\Http\Controllers\App\IngredientController;
+use App\Http\Controllers\App\IngredientWasteController;
 use App\Http\Controllers\App\KdsController;
 use App\Http\Controllers\App\PreparationController;
 use App\Http\Controllers\App\ReservationController;
@@ -513,6 +514,8 @@ Route::middleware(['shop', 'subscription'])->prefix('app')->name('app.')->group(
         Route::put('ingredients/{ingredient}', [IngredientController::class, 'update'])->name('ingredients.update');
         Route::delete('ingredients/{ingredient}', [IngredientController::class, 'destroy'])->name('ingredients.destroy');
         Route::put('products/{product}/recipe', [IngredientController::class, 'saveRecipe'])->name('products.recipe.save');
+        // a write-off changes stock AND profit, so it needs the stock permission (the ingredient screen itself has none)
+        Route::post('ingredients/{ingredient}/waste', [IngredientWasteController::class, 'store'])->middleware('perm:stock')->name('ingredients.waste.store');
 
         Route::get('preparations', [PreparationController::class, 'index'])->name('preparations.index');
         Route::post('preparations', [PreparationController::class, 'store'])->name('preparations.store');

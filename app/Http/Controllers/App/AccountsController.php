@@ -43,7 +43,10 @@ class AccountsController extends Controller
         // running total (Purchase.amount, not Supplier.payable).
         $payable = (float) Supplier::sum('payable')
             + (float) Purchase::whereNull('supplier_id')->where('method', 'credit')->sum('amount');
-        $assets = (float) $shop->cash_balance + (float) $shop->bank_balance + $stockValue + $receivable + $codReceivable;
+        // a restaurant's raw materials are stock too (owner decision 2026-12-02: do it the way other restaurant systems do — the
+        // balance sheet carries ingredient stock as an asset); zero for a shop with no ingredients
+        $ingredientStock = StockValuation::ingredients($shop->id);
+        $assets = (float) $shop->cash_balance + (float) $shop->bank_balance + $stockValue + $ingredientStock + $receivable + $codReceivable;
         $liabilities = $payable;
         $netWorth = $assets - $liabilities;
 
@@ -52,6 +55,7 @@ class AccountsController extends Controller
             'cash' => (float) $shop->cash_balance,
             'bank' => (float) $shop->bank_balance,
             'stockValue' => $stockValue,
+            'ingredientStock' => $ingredientStock,
             'receivable' => $receivable,
             'codReceivable' => $codReceivable,
             'payable' => $payable,
@@ -61,7 +65,7 @@ class AccountsController extends Controller
             'capital' => (float) $shop->capital,
             'retained' => $netWorth - (float) $shop->capital,
             'totalExpenses' => (float) Expense::sum('amount'),
-            'totalDamage' => (float) Damage::sum('loss'),
+            'totalDamage' => (float) Damage::sum('loss') + (float) \App\Models\IngredientWaste::sum('loss'), // products damaged + ingredients thrown away
             'totalReturns' => (float) SalesReturn::onLiveBills()->sum('refund'),
             // this month's profit, split offline / online, for the little summary card (the full page is accounts.profit)
             'profitMonth' => Reports::profitByChannel(now()->startOfMonth()->toDateString(), now()->toDateString()),
