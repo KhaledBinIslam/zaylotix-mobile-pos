@@ -42,6 +42,24 @@ abstract class TableDefinition
      */
     abstract public function columns(): array;
 
+    /** a short note under the title saying how the figures are made — shown on screen and in print */
+    public function note(): array
+    {
+        return ['bn' => '', 'en' => ''];
+    }
+
+    /** computed lines (see StatementTable) rather than a page of records */
+    public function isStatement(): bool
+    {
+        return false;
+    }
+
+    /** a table that only means something for ONE branch at a time (a balance sheet): "all branches" is not offered */
+    public function singleBranch(): bool
+    {
+        return false;
+    }
+
     /** only the shop owner may open it (pay figures) */
     public function ownerOnly(): bool
     {

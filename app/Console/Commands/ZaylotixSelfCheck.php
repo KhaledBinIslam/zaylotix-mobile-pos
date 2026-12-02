@@ -157,6 +157,9 @@ class ZaylotixSelfCheck extends Command
         $uris = collect(app('router')->getRoutes()->getRoutes())
             ->filter(fn ($r) => in_array('GET', $r->methods(), true) && str_starts_with($r->uri(), 'app/') && ! str_contains($r->uri(), '{') && ! preg_match($skip, $r->uri()))
             ->map(fn ($r) => '/'.$r->uri())->unique()->sort()->values();
+        // every data table is ONE parameterised route (/app/tables/{key}), so the filter above skips them all — open each by name too,
+        // so a table that breaks on real data (a statement, a grouped query, a MariaDB-only SQL error) is caught here
+        $uris = $uris->merge(collect(array_keys(\App\Support\Tables\TableRegistry::all()))->map(fn ($k) => '/app/tables/'.$k))->values();
 
         $kernel = app(\Illuminate\Contracts\Http\Kernel::class);
         $bad = 0;
@@ -208,11 +211,17 @@ class ZaylotixSelfCheck extends Command
 
         $this->line('  [POS open]');
         [, $req] = $this->asOwner($id);
-        $props = $this->props($this->timed('PosController::index', fn () => app(PosController::class)->index($req), 900, 60), $req);
-        $n = count($props['products'] ?? []);
-        $kb = round(strlen(json_encode($props)) / 1024);
-        $this->ok("POS catalogue loads (mode ".($props['catalogMode'] ?? '?').", {$n} products, {$kb} KB)", $n > 0 || ($props['catalogMode'] ?? '') === 'search');
-        $this->ok('no cost price reaches the cashier screen', ! collect($props['products'] ?? [])->contains(fn ($p) => array_key_exists('cost', $p)));
+        $pos = $this->timed('PosController::index', fn () => app(PosController::class)->index($req), 900, 60);
+        if ($pos instanceof \Symfony\Component\HttpFoundation\RedirectResponse) {
+            // a restaurant has no retail counter: the POS address sends it to its tables screen (its own order screen sells and bills)
+            $this->ok('a restaurant\'s POS address leads to its tables screen', $shop->isRestaurant() && str_contains($pos->getTargetUrl(), 'restaurant'), $pos->getTargetUrl());
+        } else {
+            $props = $this->props($pos, $req);
+            $n = count($props['products'] ?? []);
+            $kb = round(strlen(json_encode($props)) / 1024);
+            $this->ok("POS catalogue loads (mode ".($props['catalogMode'] ?? '?').", {$n} products, {$kb} KB)", $n > 0 || ($props['catalogMode'] ?? '') === 'search');
+            $this->ok('no cost price reaches the cashier screen', ! collect($props['products'] ?? [])->contains(fn ($p) => array_key_exists('cost', $p)));
+        }
 
         $this->line('  [scan: every kind of code resolves]');
         $variants = ProductVariant::withoutGlobalScopes()->where('shop_id', $id)->whereNull('deleted_at')->whereNotNull('barcode')->where('stock', '>', 0)->inRandomOrder()->limit(5)->get();

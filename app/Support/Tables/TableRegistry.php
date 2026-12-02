@@ -14,6 +14,8 @@ final class TableRegistry
             new SalesTable, new OnlineOrdersTable, new RidersTable, new RiderLedgerTable,
             new MenuTable, new IngredientsTable, new RecipesTable, new KitchenOrdersTable,
             new PurchasesTable, new ExpensesTable, new EmployeesTable,
+            new ProfitLossTable, new BalanceSheetTable, new DailySalesTable, new MonthlySalesTable, new ExpenseSummaryTable, new FoodCostTable,
+            new ReceivablesTable, new PayablesTable, new SupplierPaymentsTable, new CashClosingTable,
         ])->keyBy(fn (TableDefinition $d) => $d->key())->all();
     }
 

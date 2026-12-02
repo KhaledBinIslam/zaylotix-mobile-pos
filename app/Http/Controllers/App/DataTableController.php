@@ -5,6 +5,7 @@ namespace App\Http\Controllers\App;
 use App\Exports\ArrayExport;
 use App\Http\Controllers\Controller;
 use App\Models\Shop;
+use App\Support\Tables\StatementTable;
 use App\Support\Tables\TableDefinition;
 use App\Support\Tables\TableRegistry;
 use App\Support\Tenancy;
@@ -43,6 +44,12 @@ class DataTableController extends Controller
         abort_unless($this->allowed($def, $shop, $user), 403);
 
         [$shopIds, $branches] = $this->branches($request, $shop, $user);
+        if ($def->singleBranch() && count($shopIds) > 1) {
+            $shopIds = [$shop->id];
+        }
+        if ($def instanceof StatementTable) {
+            return $this->showStatement($request, $def, $shopIds, $branches);
+        }
         $q = $def->query($shopIds, $request);
 
         $search = trim((string) $request->query('q', ''));
@@ -97,13 +104,70 @@ class DataTableController extends Controller
             'def' => [
                 'key' => $def->key(), 'title' => $def->title(), 'description' => $def->description(),
                 'columns' => $columns->map(fn ($c) => collect($c)->except('sort')->put('sortable', ! empty($c['sort']))->all())->values(),
-                'filters' => $filters, 'showsDate' => $def->showsDateFilter(),
+                'filters' => $filters, 'showsDate' => $def->showsDateFilter(), 'statement' => false, 'singleBranch' => false, 'note' => $def->note(),
             ],
             'rows' => $rows,
             'meta' => ['page' => $page->currentPage(), 'per_page' => $page->perPage(), 'total' => $page->total(), 'last_page' => $page->lastPage(), 'from' => $page->firstItem(), 'to' => $page->lastItem()],
             'summary' => $summary,
             'state' => [
                 'q' => $search, 'from' => $from, 'to' => $to, 'sort' => $sortKey, 'dir' => $dir, 'per_page' => $perPage,
+                'filters' => collect($filters)->mapWithKeys(fn ($f) => [$f['key'] => (string) ($chosen[$f['key']] ?? ($f['default'] ?? ''))])->all(),
+                'branch' => count($shopIds) > 1 ? 'all' : (string) $shopIds[0],
+            ],
+            'branchOptions' => $branches,
+            'pageSizes' => self::PAGE_SIZES,
+        ]);
+    }
+
+    /**
+     * A statement (profit & loss, balance sheet, day-by-day summary): every computed line at once, so no search, sorting or paging —
+     * but the same date range, branch, filters, column choice, CSV / Excel and print as every other table.
+     */
+    private function showStatement(Request $request, StatementTable $def, array $shopIds, array $branches)
+    {
+        [$from, $to] = $def->range($request);
+        $chosen = (array) $request->query('filters', []);
+        $filters = $def->filters($shopIds);
+        $picked = [];
+        foreach ($filters as $f) {
+            $v = $chosen[$f['key']] ?? ($f['default'] ?? null);
+            if ($v !== null && $v !== '' && collect($f['options'])->contains('value', (string) $v)) {
+                $picked[$f['key']] = (string) $v;
+            }
+        }
+
+        $result = $def->statement($shopIds, ['from' => $from, 'to' => $to, 'filters' => $picked], $request);
+        $rows = collect($result['rows'])->values()->map(fn ($r, $i) => $r + ['_id' => 's'.$i])->all();
+        $summary = $result['summary'] ?? [];
+        $columns = collect($def->columns());
+
+        if (in_array($request->query('export'), ['csv', 'xlsx'], true)) {
+            $cols = $columns->reject(fn ($c) => in_array($c['type'], ['image', 'actions'], true))->values();
+            $cell = fn ($v) => is_array($v) ? ($v['v'] ?? ($v['bn'] ?? ($v['emoji'] ?? ''))) : $v;
+            $lines = [array_map(fn ($c) => $c['bn'], $cols->all())];
+            foreach ($rows as $row) {
+                $lines[] = $cols->map(fn ($c) => $cell($row[$c['key']] ?? ''))->all();
+            }
+            if ($summary) {
+                $lines[] = $cols->map(fn ($c) => $cell($summary[$c['key']] ?? ''))->all();
+            }
+
+            return $this->download($def, $lines, (string) $request->query('export'));
+        }
+
+        $n = count($rows);
+
+        return Inertia::render('App/Tables/Show', [
+            'def' => [
+                'key' => $def->key(), 'title' => $def->title(), 'description' => $def->description(),
+                'columns' => $columns->map(fn ($c) => collect($c)->except('sort')->put('sortable', false)->all())->values(),
+                'filters' => $filters, 'showsDate' => $def->showsDateFilter(), 'statement' => true, 'singleBranch' => $def->singleBranch(), 'note' => $def->note(),
+            ],
+            'rows' => $rows,
+            'meta' => ['page' => 1, 'per_page' => max($n, 1), 'total' => $n, 'last_page' => 1, 'from' => $n ? 1 : 0, 'to' => $n],
+            'summary' => $summary,
+            'state' => [
+                'q' => '', 'from' => $def->showsDateFilter() ? $from : null, 'to' => $def->showsDateFilter() ? $to : null, 'sort' => '', 'dir' => 'desc', 'per_page' => 25,
                 'filters' => collect($filters)->mapWithKeys(fn ($f) => [$f['key'] => (string) ($chosen[$f['key']] ?? ($f['default'] ?? ''))])->all(),
                 'branch' => count($shopIds) > 1 ? 'all' : (string) $shopIds[0],
             ],
@@ -146,7 +210,7 @@ class DataTableController extends Controller
         $cols = $columns->reject(fn ($c) => in_array($c['type'], ['image', 'actions'], true))->values();
         $cell = function ($v) {
             if (is_array($v)) {
-                return $v['v'] ?? ($v['emoji'] ?? '');
+                return $v['v'] ?? ($v['bn'] ?? ($v['emoji'] ?? ''));
             }
 
             return $v;
@@ -166,6 +230,12 @@ class DataTableController extends Controller
             $lines[] = $cols->map(fn ($c) => $cell($summary[$c['key']] ?? ''))->all();
         }
 
+        return $this->download($def, $lines, $format);
+    }
+
+    /** the file itself: Excel, or a UTF-8 CSV that opens with the Bengali text intact */
+    private function download(TableDefinition $def, array $lines, string $format)
+    {
         $name = $def->key().'-'.now()->format('Y-m-d');
         if ($format === 'xlsx') {
             return Excel::download(new ArrayExport($lines, mb_substr($def->title()['en'], 0, 28)), $name.'.xlsx');

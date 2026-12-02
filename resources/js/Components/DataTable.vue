@@ -113,6 +113,7 @@ const num = (n, dp = 2) => {
 };
 const isRight = (c) => c.align ? c.align === 'right' : ['money', 'number', 'percent'].includes(c.type);
 function cellText(c, v) {
+    if (v && typeof v === 'object' && (v.bn !== undefined || v.en !== undefined)) return label(v); // a label in both languages (statement lines)
     if (v === null || v === undefined || v === '') return '—';
     if (c.type === 'money') return '৳' + num(v);
     if (c.type === 'percent') return num(v, 1) + '%';
@@ -126,20 +127,21 @@ function toggleRow(r) {
     expanded.value = next;
 }
 const hasSummary = computed(() => Object.keys(props.summary || {}).length > 0);
+const noteText = computed(() => (props.def.note ? label(props.def.note) : ''));
 const colspan = computed(() => visible.value.length + 1);
 </script>
 
 <template>
     <div class="dt">
         <div class="dt-bar no-print">
-            <input class="dt-search" type="search" v-model="search" :placeholder="t('dt.search')" @input="onSearch">
+            <input v-if="!def.statement" class="dt-search" type="search" v-model="search" :placeholder="t('dt.search')" @input="onSearch">
             <template v-if="def.showsDate">
                 <label class="dt-f"><span>{{ t('dt.from') }}</span><input type="date" :value="state.from || ''" @change="go({ from: $event.target.value })"></label>
                 <label class="dt-f"><span>{{ t('dt.to') }}</span><input type="date" :value="state.to || ''" @change="go({ to: $event.target.value })"></label>
             </template>
             <label v-if="branches.length" class="dt-f"><span>{{ t('dt.branch') }}</span>
                 <select :value="state.branch" @change="go({ branch: $event.target.value })">
-                    <option value="all">{{ t('dt.allBranches') }}</option>
+                    <option v-if="!def.singleBranch" value="all">{{ t('dt.allBranches') }}</option>
                     <option v-for="b in branches" :key="b.id" :value="String(b.id)">{{ b.name }}</option>
                 </select>
             </label>
@@ -153,7 +155,7 @@ const colspan = computed(() => visible.value.length + 1);
         </div>
 
         <div class="dt-bar no-print">
-            <label class="dt-f"><span>{{ t('dt.rows') }}</span>
+            <label v-if="!def.statement" class="dt-f"><span>{{ t('dt.rows') }}</span>
                 <select :value="state.per_page" @change="go({ per_page: Number($event.target.value) })">
                     <option v-for="n in pageSizes" :key="n" :value="n">{{ n }}</option>
                 </select>
@@ -167,10 +169,11 @@ const colspan = computed(() => visible.value.length + 1);
             <a class="dt-btn" :href="exportUrl('csv')">⬇ CSV</a>
             <a class="dt-btn" :href="exportUrl('xlsx')">⬇ Excel</a>
             <button class="dt-btn" type="button" @click="printNow">🖨 {{ t('dt.print') }}</button>
-            <span class="dt-count">{{ meta.total }} {{ t('dt.records') }}</span>
+            <span v-if="!def.statement" class="dt-count">{{ meta.total }} {{ t('dt.records') }}</span>
         </div>
 
         <div class="dt-print-head"><b>{{ label(def.title) }}</b> <span v-if="state.from || state.to">{{ state.from }} → {{ state.to }}</span></div>
+        <div v-if="noteText" class="dt-note">{{ noteText }}</div>
 
         <div class="dt-wrap" :class="{ busy: loading }">
             <div v-if="loading" class="dt-loading">{{ t('dt.loading') }}</div>
@@ -188,9 +191,9 @@ const colspan = computed(() => visible.value.length + 1);
                         <td :colspan="colspan" class="dt-empty">{{ t('dt.empty') }}</td>
                     </tr>
                     <template v-for="r in rows" :key="r._id">
-                        <tr :class="{ open: expanded.has(r._id) }">
+                        <tr :class="[{ open: expanded.has(r._id) }, r._kind ? 'k-' + r._kind : '']">
                             <td class="dt-exp"><button v-if="hasDetails(r)" type="button" class="dt-x" :aria-label="t('dt.details')" @click="toggleRow(r)">{{ expanded.has(r._id) ? '▾' : '▸' }}</button></td>
-                            <td v-for="c in visible" :key="c.key" :class="{ r: isRight(c) }" @click="hasDetails(r) && c.type !== 'actions' ? toggleRow(r) : null">
+                            <td v-for="(c, ci) in visible" :key="c.key" :class="{ r: isRight(c) }" :style="ci === 0 && r._indent ? { paddingLeft: (10 + r._indent * 18) + 'px' } : null" @click="hasDetails(r) && c.type !== 'actions' ? toggleRow(r) : null">
                                 <template v-if="c.type === 'badge' && r[c.key] && typeof r[c.key] === 'object'"><span class="bdg" :class="r[c.key].badge">{{ r[c.key].v }}</span></template>
                                 <template v-else-if="c.type === 'image'">
                                     <img v-if="r[c.key]?.src" :src="r[c.key].src" class="dt-img" alt="">
@@ -199,7 +202,7 @@ const colspan = computed(() => visible.value.length + 1);
                                 <template v-else-if="c.type === 'actions'">
                                     <a v-for="(a, i) in r[c.key] || []" :key="i" :href="a.href" class="dt-link" @click.stop>{{ label(a) }}</a>
                                 </template>
-                                <template v-else>{{ cellText(c, r[c.key]) }}</template>
+                                <template v-else>{{ r._kind && ci > 0 && (r[c.key] === undefined || r[c.key] === null) ? '' : cellText(c, r[c.key]) }}</template>
                             </td>
                         </tr>
                         <tr v-if="expanded.has(r._id) && hasDetails(r)" class="dt-sub">
@@ -224,7 +227,7 @@ const colspan = computed(() => visible.value.length + 1);
             </table>
         </div>
 
-        <div class="dt-pager no-print">
+        <div v-if="!def.statement" class="dt-pager no-print">
             <span>{{ meta.from || 0 }}–{{ meta.to || 0 }} / {{ meta.total }}</span>
             <div>
                 <button class="dt-btn" type="button" :disabled="meta.page <= 1" @click="go({ page: meta.page - 1 })">‹</button>
@@ -275,6 +278,10 @@ const colspan = computed(() => visible.value.length + 1);
 .dt-pager { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; color: #666; }
 .dt-pager .dt-btn { margin-left: 4px; }
 .dt-print-head { display: none; }
+.dt-note { font-size: 12.5px; color: #6b5b3e; background: #fff8ea; border: 1px solid #f1e0b8; border-radius: 10px; padding: 8px 11px; margin-bottom: 8px; line-height: 1.5; }
+.dt-table tr.k-head td { background: #f6f6f7; font-weight: 800; color: #444; }
+.dt-table tr.k-sub td { font-weight: 800; border-top: 1px solid #ddd; }
+.dt-table tr.k-total td { font-weight: 850; background: #fff1e0; border-top: 2px solid #f4b97a; border-bottom: 2px solid #f4b97a; }
 @media (max-width: 640px) {
     .dt-table th, .dt-table td { padding: 8px 8px; font-size: 12.5px; }
     .dt-table th:nth-child(2), .dt-table td:nth-child(2) { position: sticky; left: 0; background: #fff; z-index: 5; box-shadow: 2px 0 0 #f0f0f0; }

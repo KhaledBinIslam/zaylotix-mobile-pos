@@ -43,6 +43,32 @@ class ZaylotixSelfCheckTest extends TestCase
         $this->artisan('zaylotix:self-check')->assertSuccessful();
     }
 
+    public function test_a_restaurant_is_checked_too_instead_of_crashing_the_whole_run(): void
+    {
+        // a restaurant's POS address redirects to its tables screen; the check once assumed an Inertia page and died on it,
+        // which would have hidden the result of every shop after it
+        [$shop] = $this->createShopWithOwner(['account_type' => 'paid', 'business_type_slug' => 'restaurant']);
+        $this->grantFeature($shop, 'restaurant_tables');
+
+        $this->artisan('zaylotix:self-check')->assertSuccessful()->expectsOutputToContain('leads to its tables screen');
+    }
+
+    public function test_the_page_sweep_opens_every_data_table_too(): void
+    {
+        [$shop] = $this->createShopWithOwner(['account_type' => 'paid']);
+        foreach (['reports', 'accounts', 'expenses', 'purchases', 'suppliers'] as $f) {
+            $this->grantFeature($shop, $f);
+        }
+
+        // the hub's tables (profit & loss, balance sheet, daily sales …) are opened by name as the owner; none may be a server error
+        // or slow. (Other pages of the sweep are judged on the real MariaDB database, not on this SQLite one.)
+        \Illuminate\Support\Facades\Artisan::call('zaylotix:self-check', ['--sweep' => true]);
+        $out = \Illuminate\Support\Facades\Artisan::output();
+        $this->assertDoesNotMatchRegularExpression('#(FAIL|SLOW) /app/tables/#', $out);
+        preg_match('/(\d+) pages tried/', $out, $m);
+        $this->assertGreaterThanOrEqual(count(\App\Support\Tables\TableRegistry::all()), (int) ($m[1] ?? 0), 'the sweep had every table to open, on top of the ordinary pages');
+    }
+
     public function test_a_shop_whose_supplier_lots_exceed_its_stock_is_flagged_only_if_the_report_breaks(): void
     {
         // lots far larger than the shelf: the report scales them down, so the
