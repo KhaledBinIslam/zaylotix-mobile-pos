@@ -438,7 +438,7 @@ Rules followed: every test ran on the development machine (PHPUnit on in-memory 
 
 ---
 
-## 12. The six open defects and a wider lock-order rule (2026-11-29) — fixed and tested locally, **not yet deployed**
+## 12. The six open defects and a wider lock-order rule (2026-11-29) — fixed and tested, **since committed (`7684d2a6`) and deployed on the owner's words** (see §13 for the production state of 2026-12-02)
 
 The owner said "understand the shops' situation and decide yourself", so the register is now empty. Rules followed: every defect already had an executable reproduction that **failed on the old code** (the `phase3_defect` group); each was fixed at its root cause and its test moved into the default run; **no migration, no stored data changed**; production was touched once, **read-only** (§12.2). Nothing from this section is on production yet.
 
@@ -479,4 +479,36 @@ A new scenario **S18** (a bill voided while two cashiers sell the same lot-track
 
 ### 12.6 Git and deployment
 
-**Not committed, not pushed, not deployed** — the work is finished and tested in the working tree (production is still `4d4bbee3`). It waits for the owner's explicit word: "commit" / "gp" for Git, and "go" for the deploy (backup first, `git pull`, `optimize:clear`; **no migration**, no frontend change — PHP only). Files: `app/Http/Controllers/App/{Accounts,Damage,OpeningStock,PriceUpdate,Product,ProductSource,ProductVariant,Purchase,PurchaseOrder,Return,StockCount,StockTransfer,SupplierReturn}Controller.php`, `app/Support/{SaleReversal,ShopLock}.php`, the three `P3*Test` files, `tests/QA/concurrency/run.php` (S18, S19) and the docs.
+**Status update (2026-12-02): committed as `7684d2a6` and deployed with the later batches on the owner's "commit gp" / "go" words.** What follows is the original note, written while it waited for those words: "commit" / "gp" for Git, and "go" for the deploy (backup first, `git pull`, `optimize:clear`; **no migration**, no frontend change — PHP only). Files: `app/Http/Controllers/App/{Accounts,Damage,OpeningStock,PriceUpdate,Product,ProductSource,ProductVariant,Purchase,PurchaseOrder,Return,StockCount,StockTransfer,SupplierReturn}Controller.php`, `app/Support/{SaleReversal,ShopLock}.php`, the three `P3*Test` files, `tests/QA/concurrency/run.php` (S18, S19) and the docs.
+
+## 13. Restaurant module and accounting tables (2026-12-02) — **deployed to production**
+
+Built on the owner's two specifications (a complete restaurant POS / ERP redesign, and complete table-based data display) and his instruction "deploy what is done, develop the rest, deploy fast". Production is at `8a7461ef`; every step was deployed after a database backup (`zaylotix-pos-2026-12-02_171815.sql`, `_174407.sql`, `_175639.sql`), needed **no new migration** after `2026_12_03_000001`, and ended with `zaylotix:self-check --sweep` = 0 FAIL, 0 SLOW.
+
+### 13.1 What shipped
+| Commit | What |
+|---|---|
+| `74d198fc` / `0e9ab2d0` | customer QR ordering to the table's open order, KOT print, the shared data-table framework (11 tables), demo restaurant |
+| `64d28329` | restaurant dashboard; kitchen step flow Accept → Preparing → Ready with kitchen / bar / bakery sections and a cashier notification |
+| `2d954731` | menu management: sizes (each size is a full price) and add-ons (extra price), prep time, station, photo, availability; the chooser on the cashier order screen and on the customer QR menu; per-line kitchen notes; the price always comes from the dish, never from the request |
+| `9adfa0a2` | statement mode for the data table; **Profit & Loss, Balance Sheet, daily and monthly sales summary, expense summary, food cost per dish, receivables, payables, supplier payments, daily cash closing** |
+| `8a7461ef` | cash & bank ledger (manual entries); demo extras: supplier instalments, four regular credit customers, 21 cash-drawer shifts |
+
+### 13.2 How the accounting tables stay honest
+- **Profit & Loss is not a second profit calculation.** Every figure comes from `Reports::combinedRangeStats` (the engine of the Reports page and the Daily Khata); the expense lines are the same `Expense` rows grouped by category. The daily and monthly summaries are `Reports::dailyKhata`, so they add up to the P&L of the same period. Tests (`AccountingTablesTest`) build a real trading week through the real screens (sales, a void, a refund, categorised and plain expenses, a damage) and assert the equality line by line, for one branch and for all branches.
+- **Balance Sheet = the Accounts page's own figures** (a test holds them equal), for ONE branch and TODAY only, because the app keeps running balances, not dated books. Owner's equity beyond the capital put in is shown as the balancing figure "retained profit and other" — it is not presented as a double-entry ledger.
+- **Finding for the owner (not fixed — it is business logic):** the Accounts page does **not** count a restaurant's ingredient (raw-material) stock. The new Balance Sheet adds it as its own line, so the two net-worth figures differ by exactly the ingredient stock. Proposed fix: add the same line to the Accounts page; regression risk low (one added term); **waiting for the owner's approval.**
+- Receivables / payables use the same sources as the Balance Sheet (a test holds the totals equal). A voided customer payment (and the negative compensating row a void writes) is not a "last payment".
+
+### 13.3 Verification
+- PHP **2,184 passed (15,667 assertions)**, Vitest **411 passed**. New tests: `MenuManagementTest`, `MenuOptionsOrderTest`, `AccountingTablesTest`, `AccountingLedgerTablesTest`, demo-seeder reconciliation, self-check cases.
+- **Real browser on MariaDB** (`tests/QA/browser/restaurant-menu.js`, 9 checks; `tables.js`, 413 requests = every table, every sortable column both ways, every filter, search, paging, both exports): all 200. Independent SQL totals agree with the P&L and the Balance Sheet (gross sales, profit, expenses, ingredient stock, cash, bank).
+- **Production, read-only:** `self-check --sweep` opens every page of every paid shop **and now every data table by name** (104 pages, 0 problems); the demo shop's books reconcile exactly — cash balance = 1,00,000 + every cash movement in the tables (difference 0), each customer's due = billed − paid − collected, each supplier's payable = bought on credit − paid.
+
+### 13.4 Defects the real-browser / MariaDB runs found (SQLite could not)
+1. The reserved word `lines` as a SQL alias 500'd the new Menu screen on MariaDB (the same trap as the earlier kitchen table) — renamed. 2. The customer menu page styled every input as a text box, so radios and tick boxes were unreadable — drawn by hand. 3. `zaylotix:self-check` crashed on a restaurant shop (its POS address redirects) and would have hidden every shop after it — fixed, with a test. 4. A voided payment was shown as a customer's last payment — fixed, with a test.
+
+### 13.5 Deliberately NOT built (and why) — nothing here is claimed as done
+- **Double-entry Chart of Accounts, Journal Entries, General Ledger, Trial Balance.** The app does not keep dated double-entry books; a derived set would always balance by construction (with a plug for opening balances) and could mislead an accountant. Decision needed: build it as a clearly-labelled derived view, or keep the real statements above.
+- **Cash & bank book with a running balance, and a Cash Flow statement.** Several flows floor the cash / bank balance at zero and old bills use a single legacy payment mode, so a derived running balance would not reconcile exactly to the stored balance. The manual-entry cash ledger and the shift-based cash closing (the shifts' own saved figures) exist instead.
+- Customer / supplier running-balance statements (stock-in credit flows are not recorded in one table), card payment method (an enum migration touching many lists), ingredient wastage / expiry / goods-receiving workflow (needs a decision on whether wastage reduces net profit — that changes the profit definition), expense approval status, PDF export, restaurant navigation clean-up.
