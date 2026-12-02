@@ -234,7 +234,46 @@ function csrfToken() {
  * reverting to "not added" — replaced by the server's real state once
  * this order's queue actually syncs and the page reloads.
  */
-async function postItem(productId, qty) {
+// What the cart shows the moment an add succeeds (or is queued offline): same rules as the server — a line only merges with one of identical
+// choices; the price shown is the dish's own price for that size + add-ons (the server's answer replaces it on the next reload).
+function optionsOf(product, extra) {
+    const sizes = product?.menu_variations || [];
+    const adds = product?.menu_addons || [];
+    let price = Number(product?.price) || 0;
+    const label = [];
+    if (extra.variation) {
+        const v = sizes.find((x) => x.name.toLowerCase() === String(extra.variation).toLowerCase());
+        if (v) { price = Number(v.price); label.push(v.name); }
+    }
+    for (const a of extra.addons || []) {
+        const d = adds.find((x) => x.name.toLowerCase() === String(a).toLowerCase());
+        if (d) { price += Number(d.price); label.push('+ ' + d.name); }
+    }
+    return { price, label: label.length ? label.join(' ') : null };
+}
+function applyOptimistic(productId, qty, extra, product) {
+    let price; let label; let note = extra.note ? String(extra.note).trim() : null;
+    if (extra.repeat_item_id) {
+        const src = props.order.items.find((it) => it.id === extra.repeat_item_id);
+        if (!src) return;
+        price = Number(src.price); label = src.options || null; note = src.note || null;
+    } else if (product) {
+        ({ price, label } = optionsOf(product, extra));
+    } else {
+        return;
+    }
+    const existing = props.order.items.find((it) => it.product_id === productId && !it.kot_printed_at && !it.sale_id && (it.options || null) === label && (it.note || null) === note);
+    if (existing) {
+        existing.qty += qty;
+    } else if (product) {
+        props.order.items.push({
+            id: -Date.now(), product_id: productId, product_name: product.name, options: label, note,
+            qty, price, cost: product.cost, discount: 0,
+            kot_printed_at: null, served_at: null, sale_id: null,
+        });
+    }
+}
+async function postItem(productId, qty, extra = {}) {
     // url/body construction moved INSIDE the try block, deliberately — this
     // used to sit above it, so anything unexpected in route() (e.g. Ziggy
     // throwing if props.order.id were ever momentarily unset) would reject
@@ -246,7 +285,7 @@ async function postItem(productId, qty) {
     let url, body;
     try {
         url = route('app.restaurant.orders.items.store', props.order.id);
-        body = { product_id: productId, qty };
+        body = { product_id: productId, qty, ...extra };
         // fetchWithSessionRetry: one safe, automatic retry on a 401 (see its
         // own docblock) — the same transient-hiccup protection as the
         // background polls above, for this explicit tap too.
@@ -278,16 +317,7 @@ async function postItem(productId, qty) {
             // below is now just a best-effort reconciliation (real id,
             // served_at, another device's changes), never the only path to
             // a correct-looking cart.
-            const existing = props.order.items.find((it) => it.product_id === productId && !it.kot_printed_at && !it.sale_id);
-            if (existing) {
-                existing.qty += qty;
-            } else if (product) {
-                props.order.items.push({
-                    id: -Date.now(), product_id: productId, product_name: product.name,
-                    qty, price: product.price, cost: product.cost, discount: 0,
-                    kot_printed_at: null, served_at: null, sale_id: null,
-                });
-            }
+            applyOptimistic(productId, qty, extra, product);
             // A one-time retry costs nothing and resolves the transient
             // network blips this is realistically ever caused by. If BOTH
             // attempts fail, the cart above is still correct (the optimistic
@@ -317,16 +347,7 @@ async function postItem(productId, qty) {
         } else if (!navigator.onLine || e instanceof TypeError) {
             await offlineActions.queueAction(url, 'POST', body);
             const product = props.products.find((p) => p.id === productId);
-            const existing = props.order.items.find((it) => it.product_id === productId && !it.kot_printed_at && !it.sale_id);
-            if (existing) {
-                existing.qty += qty;
-            } else if (product) {
-                props.order.items.push({
-                    id: -Date.now(), product_id: productId, product_name: product.name,
-                    qty, price: product.price, cost: product.cost, discount: 0,
-                    kot_printed_at: null, served_at: null, sale_id: null,
-                });
-            }
+            applyOptimistic(productId, qty, extra, product);
             toast(t('pos.savedOffline'));
         } else {
             toast('❌ ' + t('pos.networkError'));
@@ -344,11 +365,48 @@ async function postItem(productId, qty) {
  * insufficient — that's the right place for this check, not a silent
  * client-side no-op with no error shown.
  */
+// a dish with sizes or add-ons asks for the choice first; every other dish goes straight onto the order
+const hasOptions = (p) => (p.menu_variations?.length || 0) > 0 || (p.menu_addons?.length || 0) > 0;
+const optSheet = ref(false);
+const optProduct = ref(null);
+const optVariation = ref('');
+const optAddons = ref([]);
+const optNote = ref('');
+const optQty = ref(1);
+const optLine = computed(() => (optProduct.value ? optionsOf(optProduct.value, { variation: optVariation.value, addons: optAddons.value }) : { price: 0, label: null }));
+const optNeedsSize = computed(() => (optProduct.value?.menu_variations?.length || 0) > 0 && !optVariation.value);
 function addItem(p) {
+    if (hasOptions(p)) {
+        optProduct.value = p;
+        optVariation.value = p.menu_variations?.length ? p.menu_variations[0].name : '';
+        optAddons.value = [];
+        optNote.value = '';
+        optQty.value = 1;
+        optSheet.value = true;
+        return;
+    }
     postItem(p.id, 1);
 }
+function confirmOptions() {
+    if (!optProduct.value || optNeedsSize.value) return;
+    postItem(optProduct.value.id, optQty.value, { variation: optVariation.value || null, addons: optAddons.value, note: optNote.value || null });
+    optSheet.value = false;
+}
+function toggleAddon(name) {
+    optAddons.value = optAddons.value.includes(name) ? optAddons.value.filter((n) => n !== name) : [...optAddons.value, name];
+}
 function incItem(item) {
+    // a line with choices is repeated exactly (same size, add-ons, note) — by the server, from the saved line
+    if (item.options || item.note) {
+        if (item.id < 0) { toast(t('restaurant.cartSyncFailed')); return; }
+        postItem(item.product_id, 1, { repeat_item_id: item.id });
+        return;
+    }
     postItem(item.product_id, 1);
+}
+function saveItemNote(item) {
+    if (item.id < 0) return;
+    router.patch(route('app.restaurant.orderItems.note', item.id), { note: item.note || '' }, { preserveScroll: true });
 }
 function decItem(item) {
     router.patch(route('app.restaurant.orderItems.decrement', item.id), {}, { preserveScroll: true });
@@ -418,7 +476,7 @@ function sendKotWA() {
     if (metaChanged.value) saveMeta();
 
     const num = '88' + kitchenWaNumber.value.replace(/\D/g, '').replace(/^88/, '');
-    const lines = props.order.items.map((it) => `${it.product_name}  ×${it.qty}`).join('\n');
+    const lines = props.order.items.map((it) => `${it.product_name}${it.options ? ' (' + it.options + ')' : ''}  ×${it.qty}${it.note ? '\n   📝 ' + it.note : ''}`).join('\n');
     // reads the live form values, not the (possibly still-unsaved) server
     // props — same reasoning as printKot(), so an unsaved note/order-type
     // edit still makes it into the message sent right now
@@ -718,6 +776,7 @@ onBeforeUnmount(() => {
                                 <input v-if="splitMode" type="checkbox" style="margin-right:2px" :checked="selectedItemIds.includes(it.id)" @change="toggleItemSelected(it.id)">
                                 <div class="nm">
                                     <b>{{ it.product_name }}</b>
+                                    <span v-if="it.options" style="color:var(--gold2)">{{ it.options }}</span>
                                     <span>{{ money(it.price) }} {{ t('restaurant.each') }} = {{ money(it.qty * it.price) }}<span v-if="it.discount > 0" style="color:var(--rose)"> (−{{ money(it.discount) }} {{ t('pos.itemDiscountApplied') }})</span></span>
                                     <span v-if="it.kot_printed_at" style="color:var(--green)">✓ {{ t('restaurant.sentToKitchen') }}</span>
                                 </div>
@@ -726,6 +785,10 @@ onBeforeUnmount(() => {
                                     <span class="qn">{{ it.qty }}</span>
                                     <button class="qbtn" @click="incItem(it)">＋</button>
                                 </template>
+                            </div>
+                            <div v-if="!splitMode" class="cart-line-discount">
+                                <span>📝</span>
+                                <input v-model="it.note" type="text" maxlength="200" :placeholder="t('restaurant.lineNotePlaceholder')" style="flex:1" @blur="saveItemNote(it)">
                             </div>
                             <div v-if="!splitMode" class="cart-line-discount">
                                 <span>{{ t('pos.itemDiscount') }}</span>
@@ -866,7 +929,8 @@ onBeforeUnmount(() => {
                             <img v-if="p.photo_url" :src="p.photo_url" class="pimg" :alt="p.name">
                             <div v-else class="em">{{ p.emoji }}</div>
                             <div class="pn">{{ p.name }}</div>
-                            <div class="pp">{{ money(p.price) }}</div>
+                            <div class="pp">{{ money(p.menu_variations?.length ? Math.min(...p.menu_variations.map((v) => Number(v.price))) : p.price) }}<small v-if="p.menu_variations?.length"> +</small></div>
+                            <div v-if="hasOptions(p)" class="ps" style="color:var(--gold2)">📏 {{ t('restaurant.hasOptions') }}</div>
                             <div class="ps">
                                 <span v-if="p.stock_mode === 'untracked'" style="color:var(--mut)">{{ t('pos.alwaysAvailable') }}</span>
                                 <span v-else-if="p.stock_mode === 'toggle'" :style="{ color: p.stock > 0 ? 'var(--mut)' : 'var(--rose)' }">{{ p.stock > 0 ? t('pos.availableToday') : t('pos.soldOutToday') }}</span>
@@ -913,11 +977,37 @@ onBeforeUnmount(() => {
                     <template v-else-if="metaForm.order_source === 'takeaway'"><br>🥡 {{ t('restaurant.sourceTakeaway') }}</template>
                 </div>
                 <div v-for="it in order.items" :key="it.id" class="rc-l">
-                    <span>{{ it.product_name }}</span><b>×{{ it.qty }}</b>
+                    <span>{{ it.product_name }}<template v-if="it.options"> ({{ it.options }})</template><template v-if="it.note"> — 📝 {{ it.note }}</template></span><b>×{{ it.qty }}</b>
                 </div>
                 <div v-if="metaForm.kitchen_note" class="rc-note">📝 {{ metaForm.kitchen_note }}</div>
             </div>
         </Teleport>
+
+        <!-- size / add-on chooser for a dish that has options -->
+        <Sheet v-model="optSheet" :title="optProduct?.name || ''">
+            <div v-if="optProduct" class="opt-sheet">
+                <div v-if="optProduct.description" style="color:var(--mut);font-size:13px;margin-bottom:8px">{{ optProduct.description }}</div>
+                <template v-if="optProduct.menu_variations?.length">
+                    <div class="opt-h">📏 {{ t('restaurant.chooseSize') }}</div>
+                    <label v-for="v in optProduct.menu_variations" :key="v.name" class="opt-row">
+                        <span><input v-model="optVariation" type="radio" :value="v.name"> {{ v.name }}</span><b>{{ money(v.price) }}</b>
+                    </label>
+                </template>
+                <template v-if="optProduct.menu_addons?.length">
+                    <div class="opt-h">➕ {{ t('restaurant.addons') }}</div>
+                    <label v-for="a in optProduct.menu_addons" :key="a.name" class="opt-row">
+                        <span><input type="checkbox" :checked="optAddons.includes(a.name)" @change="toggleAddon(a.name)"> {{ a.name }}</span><b>+{{ money(a.price) }}</b>
+                    </label>
+                </template>
+                <div class="opt-h">📝 {{ t('restaurant.noteForKitchen') }}</div>
+                <input v-model="optNote" type="text" maxlength="200" :placeholder="t('restaurant.lineNotePlaceholder')">
+                <div class="opt-qty">
+                    <button class="qbtn" @click="optQty = Math.max(1, optQty - 1)">−</button><span class="qn">{{ optQty }}</span><button class="qbtn" @click="optQty++">＋</button>
+                    <b style="margin-left:auto;font-size:18px">{{ money(optLine.price * optQty) }}</b>
+                </div>
+                <button class="btn" :disabled="optNeedsSize" @click="confirmOptions">{{ t('restaurant.addToOrder') }}</button>
+            </div>
+        </Sheet>
 
         <!-- billing sheet -->
         <Sheet v-model="billSheet" :title="t('restaurant.billSheetTitle')" wide>
@@ -1010,5 +1100,8 @@ onBeforeUnmount(() => {
     #printable-kot .rc-note { margin-top: 6px; padding-top: 4px; border-top: 1px dashed #999; font-weight: bold; white-space: pre-wrap; }
 }
 #printable-kot { display: none; }
+.opt-h { font-weight: 800; margin: 12px 0 4px; font-size: 13.5px; }
+.opt-row { display: flex; justify-content: space-between; align-items: center; padding: 9px 4px; border-bottom: 1px solid var(--line, #eee); cursor: pointer; }
+.opt-qty { display: flex; align-items: center; gap: 10px; margin: 14px 0 10px; }
 @media print { #printable-kot { display: block; } }
 </style>

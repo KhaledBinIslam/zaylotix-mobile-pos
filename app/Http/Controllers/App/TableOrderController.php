@@ -84,6 +84,13 @@ class TableOrderController extends Controller
         $data = $request->validate([
             'product_id' => ['required', 'exists:products,id'],
             'qty' => ['required', 'integer', 'min:1'],
+            // a size and add-ons the dish defines (priced from the dish, never from the request), a note for the kitchen, or
+            // "one more of that exact line" (the + button on a line that already has options)
+            'variation' => ['nullable', 'string', 'max:40'],
+            'addons' => ['nullable', 'array', 'max:12'],
+            'addons.*' => ['string', 'max:40'],
+            'note' => ['nullable', 'string', 'max:200'],
+            'repeat_item_id' => ['nullable', 'integer'],
         ]);
 
         DB::transaction(function () use ($tableOrder, $data) {
@@ -121,14 +128,38 @@ class TableOrderController extends Controller
             // independent of stock_mode, see IngredientConsumption
             \App\Support\IngredientConsumption::apply($product, (float) $data['qty']);
 
+            // the line's price and label: a plain dish is its normal price; a dish with sizes/add-ons is priced from ITS definition
+            // (MenuOptions); "one more of this exact line" copies that line's price, options and note
+            $price = (float) $product->price;
+            $options = null;
+            $note = filled($data['note'] ?? null) ? trim($data['note']) : null;
+            if (! empty($data['repeat_item_id'])) {
+                $src = TableOrderItem::where('table_order_id', $lockedOrder->id)->where('product_id', $product->id)->whereNull('sale_id')->whereKey($data['repeat_item_id'])->first();
+                if (! $src) {
+                    abort(422, 'লাইনটি পাওয়া যায়নি।');
+                }
+                $price = (float) $src->price;
+                $options = $src->options;
+                $note = $src->note;
+            } else {
+                $resolved = \App\Support\MenuOptions::resolve($product, $data['variation'] ?? null, $data['addons'] ?? []);
+                $price = $resolved['price'];
+                $options = $resolved['label'];
+            }
+
             // merge into the same product's not-yet-printed line instead of
             // adding a duplicate row — a KOT-printed line is left alone
             // (the kitchen already started on that batch; a repeat order
             // becomes its own new line, same as a second round at a
-            // restaurant would be a separate ticket)
+            // restaurant would be a separate ticket). Lines only merge when
+            // their options and note are identical ("Large" and "Small" are
+            // different things to cook).
             $existing = TableOrderItem::where('table_order_id', $lockedOrder->id)
                 ->where('product_id', $product->id)
                 ->whereNull('kot_printed_at')
+                ->whereNull('sale_id')
+                ->when($options === null, fn ($q) => $q->whereNull('options'), fn ($q) => $q->where('options', $options))
+                ->when($note === null, fn ($q) => $q->whereNull('note'), fn ($q) => $q->where('note', $note))
                 ->first();
 
             if ($existing) {
@@ -139,8 +170,10 @@ class TableOrderController extends Controller
                     'table_order_id' => $lockedOrder->id,
                     'product_id' => $product->id,
                     'product_name' => $product->name,
+                    'options' => $options,
+                    'note' => $note,
                     'qty' => $data['qty'],
-                    'price' => $product->price,
+                    'price' => $price,
                     'cost' => $product->cost,
                 ]);
             }
@@ -277,6 +310,25 @@ class TableOrderController extends Controller
         });
 
         return back()->with('success', 'ছাড় সংরক্ষণ হয়েছে।');
+    }
+
+    /** a special instruction for the kitchen on one line ("less spicy", "no onion") — saved on blur, printed on the KOT */
+    public function updateItemNote(Request $request, TableOrderItem $tableOrderItem)
+    {
+        $data = $request->validate(['note' => ['nullable', 'string', 'max:200']]);
+
+        DB::transaction(function () use ($tableOrderItem, $data) {
+            $lockedOrder = TableOrder::whereKey($tableOrderItem->table_order_id)->lockForUpdate()->first();
+            if ($lockedOrder->status !== 'open') {
+                abort(422, 'এই অর্ডারটি আর খোলা নেই।');
+            }
+            if ($tableOrderItem->sale_id) {
+                abort(422, 'এই লাইনটি ইতিমধ্যে বিল করা হয়ে গেছে।');
+            }
+            TableOrderItem::whereKey($tableOrderItem->id)->lockForUpdate()->first()->update(['note' => filled($data['note'] ?? null) ? trim($data['note']) : null]);
+        });
+
+        return back();
     }
 
     public function removeItem(TableOrderItem $tableOrderItem)
@@ -511,7 +563,8 @@ class TableOrderController extends Controller
                     'shop_id' => $shopId,
                     'sale_id' => $sale->id,
                     'product_id' => $item->product_id,
-                    'product_name' => $item->product_name,
+                    // the chosen size/add-ons are part of what was sold, so they print on the bill: "Chicken Burger (Large + Extra cheese)"
+                    'product_name' => $item->product_name.($item->options ? ' ('.$item->options.')' : ''),
                     'unit_factor' => 1,
                     'qty' => $item->qty,
                     'price' => $item->price,

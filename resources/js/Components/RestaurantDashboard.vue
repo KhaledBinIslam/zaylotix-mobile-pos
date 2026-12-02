@@ -19,6 +19,7 @@ function newOrder() { router.post(route('app.restaurant.order.open')); }
             <button v-if="hasPerm('pos')" class="rd-primary" @click="newOrder">➕ {{ t('rd.newOrder') }}</button>
             <Link v-if="hasPerm('pos')" :href="route('app.restaurant.tables.index')" class="rd-btn">🍽 {{ t('rd.tables') }}</Link>
             <Link v-if="hasPerm('pos')" :href="route('app.kds.index')" class="rd-btn">👨‍🍳 {{ t('rd.kitchen') }}</Link>
+            <Link v-if="hasPerm('stock')" :href="route('app.restaurant.menu.index')" class="rd-btn">📖 {{ t('nav.menuManagement') }}</Link>
             <Link v-if="hasFeature('online_business')" :href="route('app.onlineOrders.index')" class="rd-btn">🛵 {{ t('rd.online') }}</Link>
             <Link :href="route('app.tables.index')" class="rd-btn">📋 {{ t('rd.tablesData') }}</Link>
         </div>

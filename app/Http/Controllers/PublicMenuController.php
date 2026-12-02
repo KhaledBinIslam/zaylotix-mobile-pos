@@ -8,6 +8,7 @@ use App\Models\Shop;
 use App\Models\TableOrder;
 use App\Models\TableOrderItem;
 use App\Support\IngredientConsumption;
+use App\Support\MenuOptions;
 use App\Support\Tenancy;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -63,6 +64,10 @@ class PublicMenuController extends Controller
                     'category' => $p->category?->name ?? 'অন্যান্য',
                     'category_emoji' => $p->category?->emoji ?? '🍽',
                     'sold_out' => $this->soldOut($p),
+                    'description' => $p->description,
+                    'prep' => $p->prep_minutes,
+                    'variations' => $p->menu_variations ?? [],
+                    'addons' => $p->menu_addons ?? [],
                 ])->values(),
             ]);
         } finally {
@@ -80,6 +85,10 @@ class PublicMenuController extends Controller
             'items' => ['required', 'array', 'min:1', 'max:30'],
             'items.*.product_id' => ['required', 'integer'],
             'items.*.qty' => ['required', 'integer', 'min:1', 'max:20'],
+            'items.*.variation' => ['nullable', 'string', 'max:40'],
+            'items.*.addons' => ['nullable', 'array', 'max:12'],
+            'items.*.addons.*' => ['string', 'max:40'],
+            'items.*.note' => ['nullable', 'string', 'max:200'],
         ]);
 
         Tenancy::set($shop->id);
@@ -107,10 +116,17 @@ class PublicMenuController extends Controller
                     $order->update(['kitchen_note' => trim(($order->kitchen_note ? $order->kitchen_note.' | ' : '').$data['note'])]);
                 }
 
-                // the same product ordered twice in one send is one line
-                $wanted = collect($data['items'])->groupBy('product_id')->map(fn ($g) => (int) $g->sum('qty'))->sortKeys();
-                $count = 0;
-                foreach ($wanted as $productId => $qty) {
+                // one line per distinct (dish, size, add-ons, note); the same choice sent twice is one line with the summed quantity
+                $lines = [];
+                foreach ($data['items'] as $row) {
+                    $addons = collect($row['addons'] ?? [])->map(fn ($x) => trim((string) $x))->filter()->unique()->sort()->values()->all();
+                    $key = $row['product_id'].'|'.mb_strtolower(trim((string) ($row['variation'] ?? ''))).'|'.mb_strtolower(implode(',', $addons)).'|'.mb_strtolower(trim((string) ($row['note'] ?? '')));
+                    $lines[$key] ??= ['product_id' => (int) $row['product_id'], 'variation' => $row['variation'] ?? null, 'addons' => $addons, 'note' => filled($row['note'] ?? null) ? trim($row['note']) : null, 'qty' => 0];
+                    $lines[$key]['qty'] += (int) $row['qty'];
+                }
+                $perProduct = collect($lines)->groupBy('product_id')->map(fn ($g) => (int) $g->sum('qty'))->sortKeys();
+                $products = [];
+                foreach ($perProduct as $productId => $qty) {
                     $product = Product::withoutGlobalScopes()->withCount('variants')->where('shop_id', $shop->id)->where('show_in_catalog', true)->whereKey($productId)->lockForUpdate()->first();
                     if (! $product || $product->variants_count > 0) {
                         throw ValidationException::withMessages(['items' => 'একটি আইটেম এখন অর্ডার করা যাচ্ছে না।']);
@@ -127,13 +143,20 @@ class PublicMenuController extends Controller
                         throw ValidationException::withMessages(['items' => "{$product->name} আজ শেষ।"]);
                     }
                     IngredientConsumption::apply($product, (float) $qty);
+                    $products[$productId] = $product;
+                }
 
+                $count = 0;
+                foreach ($lines as $line) {
+                    $product = $products[$line['product_id']];
+                    // the price comes from the dish's own definition, never from the request
+                    $resolved = MenuOptions::resolve($product, $line['variation'], $line['addons']);
                     TableOrderItem::create([
                         'shop_id' => $shop->id, 'table_order_id' => $order->id, 'product_id' => $product->id,
-                        'product_name' => $product->name, 'source' => 'qr', 'qty' => $qty,
-                        'price' => $product->discount_price ?? $product->price, 'cost' => $product->cost,
+                        'product_name' => $product->name, 'source' => 'qr', 'options' => $resolved['label'], 'note' => $line['note'], 'qty' => $line['qty'],
+                        'price' => MenuOptions::hasOptions($product) ? $resolved['price'] : ($product->discount_price ?? $product->price), 'cost' => $product->cost,
                     ]);
-                    $count += $qty;
+                    $count += $line['qty'];
                 }
 
                 return ['table' => $table->name, 'count' => $count];

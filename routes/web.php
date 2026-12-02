@@ -228,6 +228,13 @@ Route::middleware(['shop', 'subscription'])->prefix('app')->name('app.')->group(
         Route::middleware('feature:restaurant_tables')->group(function () {
             Route::get('cds', [CdsController::class, 'index'])->name('cds.index');
             Route::get('restaurant/qr', [\App\Http\Controllers\App\RestaurantQrController::class, 'index'])->name('restaurant.qr');
+            // menu management: the dishes as food cards with prep time, station, sizes, add-ons and availability
+            Route::middleware('perm:stock')->group(function () {
+                Route::get('restaurant/menu', [\App\Http\Controllers\App\MenuManagementController::class, 'index'])->name('restaurant.menu.index');
+                Route::post('restaurant/menu', [\App\Http\Controllers\App\MenuManagementController::class, 'store'])->name('restaurant.menu.store');
+                Route::post('restaurant/menu/{product}', [\App\Http\Controllers\App\MenuManagementController::class, 'update'])->name('restaurant.menu.update');
+                Route::post('restaurant/menu/{product}/availability', [\App\Http\Controllers\App\MenuManagementController::class, 'availability'])->name('restaurant.menu.availability');
+            });
             Route::get('kds', [KdsController::class, 'index'])->name('kds.index');
             Route::post('kds/items/{tableOrderItem}/accept', [KdsController::class, 'accept'])->name('kds.accept');
             Route::post('kds/items/{tableOrderItem}/preparing', [KdsController::class, 'preparing'])->name('kds.preparing');
@@ -256,6 +263,7 @@ Route::middleware(['shop', 'subscription'])->prefix('app')->name('app.')->group(
             Route::delete('restaurant/order-items/{tableOrderItem}', [TableOrderController::class, 'removeItem'])->name('restaurant.orderItems.destroy');
             Route::patch('restaurant/order-items/{tableOrderItem}/decrement', [TableOrderController::class, 'decrementItem'])->name('restaurant.orderItems.decrement');
             Route::patch('restaurant/order-items/{tableOrderItem}/discount', [TableOrderController::class, 'updateItemDiscount'])->name('restaurant.orderItems.discount');
+            Route::patch('restaurant/order-items/{tableOrderItem}/note', [TableOrderController::class, 'updateItemNote'])->name('restaurant.orderItems.note');
             Route::post('restaurant/order-items/{tableOrderItem}/toggle-served', [TableOrderController::class, 'toggleServed'])->name('restaurant.orderItems.toggleServed');
             Route::patch('restaurant/orders/{tableOrder}/meta', [TableOrderController::class, 'updateMeta'])->name('restaurant.orders.meta');
             Route::patch('restaurant/orders/{tableOrder}/table', [TableOrderController::class, 'assignTable'])->name('restaurant.orders.assignTable');

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Product;
 use App\Models\Shop;
 use App\Support\Reports;
 use App\Support\Tenancy;
@@ -28,6 +29,15 @@ class SetupDemoRestaurantTest extends TestCase
         $this->assertSame(0, DB::table('sales')->where('shop_id', $shop->id)->whereRaw('abs(total - (select sum(si.qty*si.price) from sale_items si where si.sale_id = sales.id) + discount) > 0.01')->count(), 'every bill equals its lines minus its discount');
         $this->assertSame(0, DB::table('sales')->where('shop_id', $shop->id)->whereRaw('abs(total - (select sum(amount) from sale_payments p where p.sale_id = sales.id)) > 0.01')->count(), 'every bill is paid in full');
         $this->assertGreaterThan(0, DB::table('expenses')->where('shop_id', $shop->id)->count());
+
+        // the menu carries real options: sizes with their full prices, add-ons, prep times, drinks go to the bar, the live QR order has a sized line
+        $burger = Product::withoutGlobalScopes()->where('shop_id', $shop->id)->where('name_en', 'Chicken Burger')->firstOrFail();
+        $this->assertSame(['Regular', 'Large'], collect($burger->menu_variations)->pluck('name')->all());
+        $this->assertEquals(240, collect($burger->menu_variations)->firstWhere('name', 'Large')['price']);
+        $this->assertEquals($burger->price, collect($burger->menu_variations)->firstWhere('name', 'Regular')['price'], 'the dish price is its everyday size');
+        $this->assertSame(12, $burger->prep_minutes);
+        $this->assertSame('bar', Product::withoutGlobalScopes()->where('shop_id', $shop->id)->where('name_en', 'Tea')->value('kitchen_section'));
+        $this->assertSame(1, DB::table('table_order_items')->where('shop_id', $shop->id)->whereNotNull('options')->count());
 
         // the Daily Khata adds up to the Reports page for the demo's whole span
         Tenancy::clear();

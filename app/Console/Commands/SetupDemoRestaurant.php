@@ -105,6 +105,31 @@ class SetupDemoRestaurant extends Command
         ['পাপড়', 'Papad', '🍘', 'Other', 20, 'u', 0, 5],
     ];
 
+    /**
+     * Dishes that come in sizes and/or with add-ons — name_en => [sizes (name => FULL price of that size), add-ons (name => extra price)].
+     * The dish's own price stays its everyday size, so the six months of seeded history keeps matching the menu.
+     */
+    private const DISH_OPTIONS = [
+        'Kacchi Biryani' => [['Half' => 230, 'Full' => 380], ['Extra borhani' => 40, 'Extra salad' => 20]],
+        'Chicken Biryani' => [['Half' => 130, 'Full' => 220], ['Extra egg' => 20, 'Extra salad' => 20]],
+        'Morog Polao' => [['Half' => 160, 'Full' => 260], ['Extra roast' => 90]],
+        'Chicken Burger' => [['Regular' => 160, 'Large' => 240], ['Extra cheese' => 20, 'Extra patty' => 60]],
+        'Beef Burger' => [['Regular' => 190, 'Large' => 270], ['Extra cheese' => 20, 'Extra patty' => 80]],
+        'French Fries' => [['Regular' => 110, 'Large' => 160], ['Cheese sauce' => 30]],
+        'Pizza 8 inch' => [['8 inch' => 420, '10 inch' => 560, '12 inch' => 720], ['Extra cheese' => 60, 'Extra chicken' => 70]],
+        'Chowmein' => [['Half' => 100, 'Full' => 170], ['Extra egg' => 20]],
+        'Chicken Fried Rice' => [['Half' => 110, 'Full' => 190], ['Extra egg' => 20]],
+        'Tea' => [['Regular' => 25, 'Large' => 40], ['Extra ginger' => 5]],
+        'Coffee' => [['Regular' => 80, 'Large' => 120], ['Extra shot' => 30]],
+        'Lassi' => [['Regular' => 90, 'Large' => 130], []],
+        'Mango Juice' => [['Regular' => 90, 'Large' => 130], []],
+    ];
+
+    /** how long a dish takes, by menu category (minutes) — a few dishes override it */
+    private const PREP_BY_CATEGORY = ['Biryani & Polao' => 25, 'Rice & Curry' => 15, 'Kebab/Grill' => 20, 'Fast Food' => 12, 'Chinese' => 15, 'Breakfast' => 10, 'Drinks' => 3, 'Sweets/Dessert' => 2, 'Other' => 2];
+
+    private const PREP_OVERRIDES = ['Kacchi Biryani' => 35, 'Chicken Grill Half' => 25, 'Pizza 8 inch' => 20, 'Tandoori Roti' => 5, 'Naan' => 6, 'Plain Rice' => 4, 'Dal' => 8];
+
     /** expense category => [name_en, emoji] */
     private const EXPENSE_CATEGORIES = [
         'ভাড়া' => ['Rent', '🏢'], 'বেতন' => ['Salary', '👥'], 'বিদ্যুৎ বিল' => ['Electricity', '💡'], 'গ্যাস বিল' => ['Gas', '🔥'],
@@ -200,12 +225,17 @@ class SetupDemoRestaurant extends Command
         }
         $unit = \App\Models\Unit::where('shop_id', $shop->id)->first();
         $out = [];
+        $asRows = fn (array $map) => collect($map)->map(fn ($price, $name) => ['name' => (string) $name, 'price' => $price])->values()->all();
         foreach (self::MENU as [$bn, $en, $emoji, $cat, $price, $mode, $stock, $weight]) {
+            [$sizes, $addons] = self::DISH_OPTIONS[$en] ?? [[], []];
             $out[] = ['p' => Product::updateOrCreate(['shop_id' => $shop->id, 'name' => $bn], [
                 'name_en' => $en, 'emoji' => $emoji, 'category_id' => $cats[$cat]->id ?? null, 'unit_id' => $unit?->id,
                 'cost' => round($price * 0.44), 'price' => $price, 'show_in_catalog' => true,
                 'stock_mode' => ['u' => Product::STOCK_MODE_UNTRACKED, 't' => Product::STOCK_MODE_TRACKED, 'g' => Product::STOCK_MODE_TOGGLE][$mode],
                 'stock' => $stock, 'reorder_point' => $mode === 't' ? 40 : null,
+                'prep_minutes' => self::PREP_OVERRIDES[$en] ?? self::PREP_BY_CATEGORY[$cat] ?? null,
+                'kitchen_section' => $cat === 'Drinks' ? 'bar' : 'kitchen',
+                'menu_variations' => $sizes ? $asRows($sizes) : null, 'menu_addons' => $addons ? $asRows($addons) : null,
             ]), 'w' => $weight];
         }
 
@@ -629,12 +659,14 @@ class SetupDemoRestaurant extends Command
             }
             $order = TableOrder::create(['shop_id' => $shop->id, 'restaurant_table_id' => $table->id, 'status' => 'open', 'opened_at' => now()->subMinutes(12), 'order_source' => 'dine_in', 'waiter_name' => $source === 'qr' ? 'QR' : 'সুমন', 'kitchen_note' => $note]);
             $table->update(['status' => 'occupied']);
-            foreach ($lines as [$name, $qty]) {
+            foreach ($lines as $line) {
+                [$name, $qty] = $line;
+                $extra = $line[2] ?? []; // a size/add-ons label with its price, and/or a note for the kitchen
                 $p = $byName[$name]['p'];
-                TableOrderItem::create(['shop_id' => $shop->id, 'table_order_id' => $order->id, 'product_id' => $p->id, 'product_name' => $p->name, 'source' => $source, 'qty' => $qty, 'price' => $p->price, 'cost' => $p->cost, 'kot_printed_at' => $cooking ? now()->subMinutes(10) : null, 'created_at' => now()->subMinutes($cooking ? 12 : 2)]);
+                TableOrderItem::create(['shop_id' => $shop->id, 'table_order_id' => $order->id, 'product_id' => $p->id, 'product_name' => $p->name, 'source' => $source, 'options' => $extra['options'] ?? null, 'note' => $extra['note'] ?? null, 'qty' => $qty, 'price' => $extra['price'] ?? $p->price, 'cost' => $p->cost, 'kot_printed_at' => $cooking ? now()->subMinutes(10) : null, 'created_at' => now()->subMinutes($cooking ? 12 : 2)]);
             }
         };
-        $make('টেবিল ৩', [['Kacchi Biryani', 2], ['Borhani', 2], ['Salad', 1]], 'ঝাল কম', 'qr', false);
-        $make('টেবিল ৫', [['Chicken Grill Half', 1], ['Naan', 3], ['Cold Drink 500ml', 2]], null, 'staff', true);
+        $make('টেবিল ৩', [['Kacchi Biryani', 2, ['options' => 'Full + Extra borhani', 'price' => 420, 'note' => 'একটায় ঝাল একদম কম']], ['Borhani', 2], ['Salad', 1]], 'ঝাল কম', 'qr', false);
+        $make('টেবিল ৫', [['Chicken Grill Half', 1], ['Naan', 3, ['note' => 'গরম গরম']], ['Cold Drink 500ml', 2]], null, 'staff', true);
     }
 }
