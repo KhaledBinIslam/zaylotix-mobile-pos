@@ -9,7 +9,7 @@ class TableOrderItem extends Model
 {
     use BelongsToTenant;
 
-    protected $fillable = ['shop_id', 'table_order_id', 'product_id', 'product_name', 'source', 'qty', 'price', 'discount', 'cost', 'sale_id', 'kot_printed_at', 'cooked_at', 'served_at'];
+    protected $fillable = ['shop_id', 'table_order_id', 'product_id', 'product_name', 'source', 'note', 'options', 'qty', 'price', 'discount', 'cost', 'sale_id', 'kot_printed_at', 'accepted_at', 'preparing_at', 'cooked_at', 'served_at'];
 
     protected function casts(): array
     {
@@ -18,6 +18,8 @@ class TableOrderItem extends Model
             'discount' => 'decimal:2',
             'cost' => 'decimal:2',
             'kot_printed_at' => 'datetime',
+            'accepted_at' => 'datetime',
+            'preparing_at' => 'datetime',
             'cooked_at' => 'datetime',
             'served_at' => 'datetime',
         ];

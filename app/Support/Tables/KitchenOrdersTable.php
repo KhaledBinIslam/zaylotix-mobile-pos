@@ -15,6 +15,11 @@ class KitchenOrdersTable extends TableDefinition
 
     private const COOKED = '(select count(*) from table_order_items i where i.table_order_id = table_orders.id and i.cooked_at is not null)';
 
+    /** lines the kitchen has started on (accepted or preparing) but not finished */
+    private const ACCEPTED = '(select count(*) from table_order_items i where i.table_order_id = table_orders.id and i.cooked_at is null and i.accepted_at is not null and i.preparing_at is null)';
+
+    private const PREPARING = '(select count(*) from table_order_items i where i.table_order_id = table_orders.id and i.cooked_at is null and i.preparing_at is not null)';
+
     public function key(): string
     {
         return 'kitchen-orders';
@@ -66,7 +71,8 @@ class KitchenOrdersTable extends TableDefinition
             ->leftJoin('restaurant_tables', 'restaurant_tables.id', '=', 'table_orders.restaurant_table_id')
             ->leftJoin('sales', 'sales.id', '=', 'table_orders.sale_id')
             ->select('table_orders.*', 'restaurant_tables.name as table_name', 'sales.invoice_no as invoice_no')
-            ->selectRaw(self::LINES.' as line_count')->selectRaw(self::COOKED.' as cooked_count');
+            ->selectRaw(self::LINES.' as line_count')->selectRaw(self::COOKED.' as cooked_count')
+            ->selectRaw(self::ACCEPTED.' as accepted_count')->selectRaw(self::PREPARING.' as preparing_count');
     }
 
     public function searchable(): array
@@ -101,7 +107,7 @@ class KitchenOrdersTable extends TableDefinition
     public function filters(array $shopIds): array
     {
         return [
-            ['key' => 'kitchen', 'bn' => 'কিচেনের অবস্থা', 'en' => 'Kitchen status', 'options' => [['value' => 'pending', 'bn' => 'অপেক্ষমাণ', 'en' => 'Pending'], ['value' => 'cooking', 'bn' => 'রান্না চলছে', 'en' => 'Cooking'], ['value' => 'ready', 'bn' => 'প্রস্তুত', 'en' => 'Ready']]],
+            ['key' => 'kitchen', 'bn' => 'কিচেনের অবস্থা', 'en' => 'Kitchen status', 'options' => [['value' => 'pending', 'bn' => 'অপেক্ষমাণ', 'en' => 'New'], ['value' => 'accepted', 'bn' => 'গৃহীত', 'en' => 'Accepted'], ['value' => 'cooking', 'bn' => 'রান্না চলছে', 'en' => 'Preparing'], ['value' => 'ready', 'bn' => 'প্রস্তুত', 'en' => 'Ready']]],
             ['key' => 'source', 'bn' => 'কে দিয়েছে', 'en' => 'Source', 'options' => [['value' => 'qr', 'bn' => 'কাস্টমার (QR)', 'en' => 'Customer QR'], ['value' => 'staff', 'bn' => 'স্টাফ', 'en' => 'Staff']]],
             ['key' => 'order_status', 'bn' => 'অর্ডারের অবস্থা', 'en' => 'Order status', 'options' => [['value' => 'open', 'bn' => 'চলছে', 'en' => 'Open'], ['value' => 'billed', 'bn' => 'বিল হয়েছে', 'en' => 'Billed'], ['value' => 'cancelled', 'bn' => 'বাতিল', 'en' => 'Cancelled']]],
         ];
@@ -111,8 +117,9 @@ class KitchenOrdersTable extends TableDefinition
     {
         match ($key) {
             'kitchen' => match ($value) {
-                'pending' => $q->whereRaw(self::LINES.' > 0 and '.self::COOKED.' = 0'),
-                'cooking' => $q->whereRaw(self::COOKED.' > 0 and '.self::COOKED.' < '.self::LINES),
+                'pending' => $q->whereRaw(self::LINES.' > 0 and '.self::COOKED.' = 0 and '.self::ACCEPTED.' = 0 and '.self::PREPARING.' = 0'),
+                'accepted' => $q->whereRaw(self::ACCEPTED.' > 0 and '.self::PREPARING.' = 0 and '.self::COOKED.' < '.self::LINES),
+                'cooking' => $q->whereRaw('('.self::PREPARING.' > 0 or ('.self::COOKED.' > 0 and '.self::COOKED.' < '.self::LINES.'))'),
                 'ready' => $q->whereRaw(self::LINES.' > 0 and '.self::COOKED.' = '.self::LINES),
                 default => null,
             },
@@ -139,9 +146,10 @@ class KitchenOrdersTable extends TableDefinition
             $names = $items->map(fn ($i) => $i->qty.'× '.$i->product_name)->all();
             $kitchen = match (true) {
                 (int) $o->line_count === 0 => ['v' => '—', 'badge' => 'gray'],
-                (int) $o->cooked_count === 0 => ['v' => 'অপেক্ষমাণ', 'badge' => 'amber'],
-                (int) $o->cooked_count < (int) $o->line_count => ['v' => 'রান্না চলছে', 'badge' => 'blue'],
-                default => ['v' => 'প্রস্তুত', 'badge' => 'green'],
+                (int) $o->cooked_count === (int) $o->line_count => ['v' => 'প্রস্তুত', 'badge' => 'green'],
+                (int) $o->preparing_count > 0 || (int) $o->cooked_count > 0 => ['v' => 'রান্না চলছে', 'badge' => 'blue'],
+                (int) $o->accepted_count > 0 => ['v' => 'গৃহীত', 'badge' => 'blue'],
+                default => ['v' => 'অপেক্ষমাণ', 'badge' => 'amber'],
             };
             $prep = '—';
             if ((int) $o->line_count > 0 && (int) $o->cooked_count === (int) $o->line_count) {

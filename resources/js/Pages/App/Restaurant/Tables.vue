@@ -129,6 +129,7 @@ onBeforeUnmount(() => clearInterval(pollTimer));
                         <template v-else>{{ t('restaurant.newOrder') }}</template>
                     </b>
                     <span>{{ o.item_count }} {{ t('restaurant.items') }} • {{ o.opened_at }}</span>
+                    <span v-if="o.ready_count" style="color:var(--green,#16803c);font-weight:800">✅ {{ t('restaurant.readyToServe', { n: o.ready_count }) }}</span>
                     <span v-if="o.order_source === 'dine_in'" style="color:var(--gold2)">⚠ {{ t('restaurant.tableNotAssigned') }}</span>
                 </div>
                 <div class="end"><b>{{ money(o.total) }}</b></div>
@@ -166,6 +167,7 @@ onBeforeUnmount(() => clearInterval(pollTimer));
                         <div v-if="tb.waiter_name">🧑‍🍳 {{ tb.waiter_name }}</div>
                         <div v-if="tb.order_source && tb.order_source !== 'dine_in'">{{ tb.order_source === 'delivery' ? '🛵' : '🥡' }} {{ tb.order_source === 'delivery' ? t('restaurant.sourceDelivery') : t('restaurant.sourceTakeaway') }}</div>
                         <div v-if="tb.opened_at">🕒 {{ tb.opened_at }}</div>
+                        <div v-if="tb.ready_count" style="color:var(--green,#16803c);font-weight:800">✅ {{ t('restaurant.readyToServe', { n: tb.ready_count }) }}</div>
                         <div v-if="tb.has_unprinted" style="color:var(--gold2);font-weight:700">⏳ {{ t('restaurant.kotPending') }}</div>
                     </div>
                 </button>

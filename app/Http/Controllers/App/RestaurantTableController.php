@@ -44,6 +44,8 @@ class RestaurantTableController extends Controller
                 // which occupied tables still have something the kitchen
                 // hasn't been told about yet — without opening each one
                 'has_unprinted' => $t->openOrder?->items->whereNull('kot_printed_at')->isNotEmpty() ?? false,
+                // dishes the kitchen has finished that nobody has carried to the table yet — the cashier/waiter sees it on the grid
+                'ready_count' => (int) ($t->openOrder?->items->whereNotNull('cooked_at')->whereNull('served_at')->sum('qty') ?? 0),
                 'opened_at' => $t->openOrder?->created_at?->diffForHumans(),
             ]);
 
@@ -60,6 +62,7 @@ class RestaurantTableController extends Controller
                 'order_source' => $o->order_source,
                 'total' => $o->total(),
                 'item_count' => $o->items->sum('qty'),
+                'ready_count' => (int) $o->items->whereNotNull('cooked_at')->whereNull('served_at')->sum('qty'),
                 'opened_at' => $o->created_at?->diffForHumans(),
             ]);
 

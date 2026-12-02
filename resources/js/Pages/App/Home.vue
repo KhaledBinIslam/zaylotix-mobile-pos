@@ -3,6 +3,7 @@ import { Head, Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import FeatureSearch from '@/Components/FeatureSearch.vue';
+import RestaurantDashboard from '@/Components/RestaurantDashboard.vue';
 import { useI18n } from '@/composables/useI18n';
 import { useNavItems } from '@/composables/useNavItems';
 import { ICONS } from '@/support/navIcons';
@@ -25,6 +26,7 @@ const props = defineProps({
     topDue: Array,
     bestSellers: Array,
     onlineStats: Object,
+    restaurant: Object, // set only for a restaurant: its own dashboard replaces the retail tiles below
 });
 
 const money = (n) => '৳' + Math.round(n).toLocaleString('en-IN');
@@ -90,7 +92,9 @@ const QUICK_ACTION_GROUPS = computed(() => {
 
             <FeatureSearch />
 
-            <div class="grid2">
+            <RestaurantDashboard v-if="restaurant" :data="restaurant" :shop-name="shop?.name" />
+
+            <div v-if="!restaurant" class="grid2">
                 <div class="stat gold">
                     <div class="k">{{ t('home.todaySale') }}</div>
                     <div class="v">{{ money(todaySale) }}</div>
@@ -142,7 +146,7 @@ const QUICK_ACTION_GROUPS = computed(() => {
                 </div>
             </div>
 
-            <div class="card" style="margin-top:14px;background:var(--greenSoft);border-color:var(--line2)">
+            <div v-if="!restaurant" class="card" style="margin-top:14px;background:var(--greenSoft);border-color:var(--line2)">
                 <div style="display:flex;align-items:center;gap:12px">
                     <div style="font-size:26px">📱</div>
                     <div style="flex:1"><b style="font-size:14px">{{ t('home.noScannerNeeded') }}</b></div>
@@ -152,7 +156,7 @@ const QUICK_ACTION_GROUPS = computed(() => {
                 </div>
             </div>
 
-            <div class="card qa-summary-card">
+            <div v-if="!restaurant" class="card qa-summary-card">
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
                     <b style="font-size:14px">{{ t('home.salesSummary') }}</b>
                     <span style="font-size:11px;color:var(--mut)">{{ productCount }} {{ t('home.products') }} • {{ customerCount }} {{ t('home.customers') }}</span>
@@ -169,7 +173,7 @@ const QUICK_ACTION_GROUPS = computed(() => {
                 </div>
             </div>
 
-            <Link v-if="onlineStats" :href="route('app.onlineOrders.index')" class="card qa-summary-card" style="display:block;text-decoration:none;color:inherit">
+            <Link v-if="onlineStats && !restaurant" :href="route('app.onlineOrders.index')" class="card qa-summary-card" style="display:block;text-decoration:none;color:inherit">
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
                     <b style="font-size:14px">🌐 {{ t('home.onlineOrders') }}</b>
                     <span style="font-size:11px;color:var(--mut)">{{ t('home.viewAll') }} ›</span>
@@ -186,13 +190,15 @@ const QUICK_ACTION_GROUPS = computed(() => {
                 </div>
             </Link>
 
-            <div class="sechead"><h2>{{ t('home.bestSellers') }}</h2></div>
-            <div v-for="(p, i) in bestSellers" :key="p.product_id" class="row">
-                <div class="ava">{{ i + 1 }}</div>
-                <div class="mid"><b>{{ p.product_name }}</b><span>{{ t('home.unitsSold', { n: p.total_qty }) }}</span></div>
-                <div class="end"><b>{{ money(p.total_revenue) }}</b></div>
-            </div>
-            <div v-if="!bestSellers?.length" class="empty">{{ t('home.noSalesYet') }}</div>
+            <template v-if="!restaurant">
+                <div class="sechead"><h2>{{ t('home.bestSellers') }}</h2></div>
+                <div v-for="(p, i) in bestSellers" :key="p.product_id" class="row">
+                    <div class="ava">{{ i + 1 }}</div>
+                    <div class="mid"><b>{{ p.product_name }}</b><span>{{ t('home.unitsSold', { n: p.total_qty }) }}</span></div>
+                    <div class="end"><b>{{ money(p.total_revenue) }}</b></div>
+                </div>
+                <div v-if="!bestSellers?.length" class="empty">{{ t('home.noSalesYet') }}</div>
+            </template>
 
             <div class="sechead"><h2>{{ t('home.recentSales') }}</h2></div>
             <div v-for="s in recentSales" :key="s.id" class="row">
@@ -205,7 +211,7 @@ const QUICK_ACTION_GROUPS = computed(() => {
             </div>
             <div v-if="!recentSales?.length" class="empty">{{ t('home.noSalesYet') }}</div>
 
-            <div class="sechead"><h2>{{ t('home.topDue') }}</h2></div>
+            <div v-if="!restaurant || topDue?.length" class="sechead"><h2>{{ t('home.topDue') }}</h2></div>
             <template v-if="topDue?.length">
                 <div v-for="c in topDue" :key="c.id" class="row">
                     <div class="ava">{{ c.name[0] }}</div>
@@ -214,7 +220,7 @@ const QUICK_ACTION_GROUPS = computed(() => {
                     <button class="btn wa sm" @click="remindWA(c)">{{ t('home.remind') }}</button>
                 </div>
             </template>
-            <div v-else class="empty">{{ t('home.noDue') }}</div>
+            <div v-else-if="!restaurant" class="empty">{{ t('home.noDue') }}</div>
         </div>
     </AppLayout>
 </template>

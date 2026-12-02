@@ -21,6 +21,7 @@ class Product extends Model
         'rental_mode', 'rent_price',
         'option1_label', 'option2_label', // SEAMAN Phase 3 — what this product CALLS its colour/size axes (null = রং/সাইজ, every pre-existing product)
         'reorder_point', 'show_in_catalog', 'search_keywords',
+        'description', 'prep_minutes', 'kitchen_section', 'menu_variations', 'menu_addons', // restaurant menu management (2026-12-03)
         'internal_note', // SEAMAN Phase 6 — importer's VERIFY remarks; never shown on any customer-facing copy
     ];
 
@@ -52,6 +53,9 @@ class Product extends Model
             'wholesale_moq' => 'integer',
             'discount_price' => 'decimal:2',
             'rent_price' => 'decimal:2',
+            'menu_variations' => 'array',
+            'menu_addons' => 'array',
+            'prep_minutes' => 'integer',
             // 3 decimal places — enough to record a single gram (0.001 kg)
             // or millilitre (0.001 litre) precisely; every other quantity
             // in the system (checkout, stock-in, damage, return, stock

@@ -122,6 +122,13 @@ class HomeController extends Controller
             'topDue' => $topDue,
             'bestSellers' => $bestSellers,
             'onlineStats' => $onlineStats,
+            // a restaurant gets its own dashboard (kitchen, order types, ingredients, riders) instead of the retail tiles
+            'restaurant' => $shop?->isRestaurant()
+                ? \App\Support\RestaurantDashboard::build(
+                    (bool) Auth::guard('web')->user()?->hasPermission('reports'),
+                    ['ingredient_tracking' => $shop->hasFeature('ingredient_tracking'), 'online_business' => $shop->hasFeature('online_business')],
+                )
+                : null,
         ]);
     }
 }

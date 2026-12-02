@@ -229,7 +229,10 @@ Route::middleware(['shop', 'subscription'])->prefix('app')->name('app.')->group(
             Route::get('cds', [CdsController::class, 'index'])->name('cds.index');
             Route::get('restaurant/qr', [\App\Http\Controllers\App\RestaurantQrController::class, 'index'])->name('restaurant.qr');
             Route::get('kds', [KdsController::class, 'index'])->name('kds.index');
+            Route::post('kds/items/{tableOrderItem}/accept', [KdsController::class, 'accept'])->name('kds.accept');
+            Route::post('kds/items/{tableOrderItem}/preparing', [KdsController::class, 'preparing'])->name('kds.preparing');
             Route::post('kds/items/{tableOrderItem}/cook', [KdsController::class, 'cook'])->name('kds.cook');
+            Route::post('kds/orders/{tableOrder}/step/{step}', [KdsController::class, 'stepAll'])->name('kds.step');
             Route::post('kds/orders/{tableOrder}/cook-all', [KdsController::class, 'cookAll'])->name('kds.cookAll');
 
             Route::get('reservations', [ReservationController::class, 'index'])->name('reservations.index');
