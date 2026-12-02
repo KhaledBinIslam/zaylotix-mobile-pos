@@ -75,7 +75,7 @@ const addRow = (list) => list.push({ name: '', price: '' });
     <AppLayout active="more">
         <div class="pgttl">{{ t('menu.title') }}</div>
         <div class="pgsub">{{ t('menu.subtitle') }}</div>
-        <HowToHint screen-key="restaurant-menu" />
+        <HowToHint :text="t('menu.how')" />
 
         <div class="mm-bar">
             <input v-model="q" type="search" :placeholder="t('menu.search')" class="mm-search">
