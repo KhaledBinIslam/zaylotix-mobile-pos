@@ -36,6 +36,14 @@ describe('scannerOptions', () => {
         const o = scannerOptions(321);
         expect(o.qrbox).toBe(321);
         expect(o.videoConstraints.facingMode).toBe('environment');
-        expect(o.fps).toBe(15);
+        expect(o.fps).toBe(25);
+    });
+
+    it('does not decode every missed frame twice: a back camera is never mirrored and a bar code reads the same flipped', () => {
+        expect(scannerOptions(250).disableFlip).toBe(true);
+    });
+
+    it("asks for continuous autofocus (a label a hand's width from the lens is where a phone camera hunts)", () => {
+        expect(scannerOptions(250).videoConstraints.advanced).toEqual([{ focusMode: 'continuous' }]);
     });
 });

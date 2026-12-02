@@ -856,7 +856,7 @@ function sendMemoWA() {
         </div>
 
         <div class="lg:flex lg:gap-6 lg:items-start">
-            <aside class="hidden lg:block lg:order-1 lg:w-52 lg:shrink-0 lg:sticky lg:top-6">
+            <aside class="hidden xl:block lg:order-1 lg:w-52 lg:shrink-0 lg:sticky lg:top-6">
                 <button class="rest-rail-btn" :class="{ on: cat === 'all' }" @click="cat = 'all'">{{ t('pos.allProducts') }}</button>
                 <button v-for="c in categories" :key="c.id" class="rest-rail-btn" :class="{ on: cat === c.id }" @click="cat = c.id">{{ c.emoji }} {{ c.name }}</button>
             </aside>
@@ -875,7 +875,7 @@ function sendMemoWA() {
                     🔄 {{ t('pos.catalogSyncing') }} ({{ catalog.syncProgress.value.done }}/{{ catalog.syncProgress.value.total }})
                 </div>
 
-                <div class="tabbar lg:hidden">
+                <div class="tabbar xl:hidden">
                     <button :class="{ on: cat === 'all' }" @click="cat = 'all'">{{ t('pos.allProducts') }}</button>
                     <button v-for="c in categories" :key="c.id" :class="{ on: cat === c.id }" @click="cat = c.id">{{ c.emoji }} {{ c.name }}</button>
                 </div>

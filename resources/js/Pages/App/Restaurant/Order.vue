@@ -902,7 +902,7 @@ onBeforeUnmount(() => {
             </div>
 
             <!-- category rail — desktop only, the mobile tabbar below covers the same job on phone -->
-            <aside class="hidden lg:block lg:order-1 lg:w-52 lg:shrink-0 lg:sticky lg:top-6">
+            <aside class="hidden xl:block lg:order-1 lg:w-52 lg:shrink-0 lg:sticky lg:top-6">
                 <button class="rest-rail-btn" :class="{ on: cat === 'all' }" @click="cat = 'all'">{{ t('pos.allProducts') }}</button>
                 <button v-for="c in categories" :key="c.id" class="rest-rail-btn" :class="{ on: cat === c.id }" @click="cat = c.id">{{ c.emoji }} {{ c.name }}</button>
             </aside>
@@ -913,7 +913,7 @@ onBeforeUnmount(() => {
                     <input v-model="q" :placeholder="t('pos.searchPlaceholder')" style="flex:1">
                     <button v-if="canScan" class="btn ghost" style="width:auto;padding:0 16px" :title="t('pos.scanTitle')" @click="openScanner">📷</button>
                 </div>
-                <div class="tabbar lg:hidden">
+                <div class="tabbar xl:hidden">
                     <button :class="{ on: cat === 'all' }" @click="cat = 'all'">{{ t('pos.allProducts') }}</button>
                     <button v-for="c in categories" :key="c.id" :class="{ on: cat === c.id }" @click="cat = c.id">{{ c.emoji }} {{ c.name }}</button>
                 </div>

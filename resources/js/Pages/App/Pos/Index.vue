@@ -1806,7 +1806,7 @@ useKeyboardShortcuts({
 
         <div class="lg:flex lg:gap-6 lg:items-start">
             <!-- category rail — desktop only, the mobile tabbar below covers the same job on phone -->
-            <aside class="hidden lg:block lg:order-1 lg:w-52 lg:shrink-0 lg:sticky lg:top-6">
+            <aside class="hidden xl:block lg:order-1 lg:w-52 lg:shrink-0 lg:sticky lg:top-6">
                 <button class="rest-rail-btn" :class="{ on: cat === 'all' }" @click="cat = 'all'">{{ t('pos.allProducts') }}</button>
                 <button v-for="c in topCategories" :key="c.id" class="rest-rail-btn" :class="{ on: cat === c.id }" @click="cat = c.id">{{ c.emoji }} {{ c.name }}</button>
                 <template v-if="posSubChips.length">
@@ -1839,14 +1839,14 @@ useKeyboardShortcuts({
                     🔄 {{ t('pos.catalogSyncing') }} ({{ catalog.syncProgress.value.done }}/{{ catalog.syncProgress.value.total }})
                 </div>
 
-                <div class="tabbar lg:hidden">
+                <div class="tabbar xl:hidden">
                     <button :class="{ on: cat === 'all' }" @click="cat = 'all'">{{ t('pos.allProducts') }}</button>
                     <button v-for="c in topCategories" :key="c.id" :class="{ on: cat === c.id || posChildrenOf(c.id).some((s) => s.id === cat) }" @click="cat = c.id">{{ c.emoji }} {{ c.name }}</button>
                 </div>
                 <!-- SEAMAN Phase 2 — the selected category's kinds; a
                      cashier reaches any item in two taps. Renders nothing
                      for a category without children. -->
-                <div v-if="posSubChips.length" class="tabbar lg:hidden" style="margin-top:-8px">
+                <div v-if="posSubChips.length" class="tabbar xl:hidden" style="margin-top:-8px">
                     <button :class="{ on: cat === posSubParentId }" @click="cat = posSubParentId">{{ t('cat.allOfParent') }}</button>
                     <button v-for="s in posSubChips" :key="s.id" :class="{ on: cat === s.id }" @click="cat = s.id">{{ s.emoji }} {{ s.name }}</button>
                 </div>
@@ -1916,7 +1916,7 @@ useKeyboardShortcuts({
                         </div>
                         <!-- SkyBuy-style color picker: a chip row (photo if one's set, else a plain swatch), then the selected color's sizes as a price/qty table -->
                         <div v-if="hasProductVariants && p.variants?.length" style="margin-top:8px" @click.stop>
-                            <div v-if="groupsFor(p).length > 1 || groupsFor(p)[0]?.color" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px">
+                            <div v-if="groupsFor(p).length > 1 || groupsFor(p)[0]?.color" class="vchips" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px">
                                 <button
                                     v-for="g in groupsFor(p)" :key="g.color ?? '_'" type="button"
                                     class="upill" style="padding:4px;display:flex;align-items:center;gap:6px"

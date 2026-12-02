@@ -569,13 +569,26 @@ body {
    place, which this alone doesn't do. */
 .pcard { content-visibility: auto; contain-intrinsic-size: 0 140px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 1px 2px rgba(23, 21, 45, .04), 0 8px 22px rgba(23, 21, 45, .05); position: relative; width: 100%; }
 /* A card carrying a colour-chip row and a size/price table (the SkyBuy-
-   style picker Baby Park sells from) is a worksheet, not a tile — in the
-   phone's two-column grid its chips truncated and its rows cramped (the
-   client's screenshot). Full row on phones; ≥1024px the desktop grid has
-   room, so it stays a normal tile there. */
-@media (max-width: 1023px) {
-    .pcard-wide { grid-column: 1 / -1; contain-intrinsic-size: 0 320px; }
-}
+   style picker Baby Park and Liberty Bali sell from) is a worksheet, not a
+   tile — in a two-column phone grid its chips truncated and its rows were
+   cramped (the client's screenshot). It was a full row on phones only and
+   a ~160px tile from 1024px up, where the size table (size | price | − qty + | Add)
+   needs ~330px: the table overflowed its card and every Add button sat
+   hidden behind a sideways scrollbar (Liberty Bali's laptop photo,
+   2026-12-02; measured 1024-1920px). Full row at every width now. */
+.pcard-wide { grid-column: 1 / -1; contain-intrinsic-size: 0 320px; }
+/* its header: a thumbnail beside the name and the price, the stock hint under the name — one compact row instead of an emoji tile,
+   a name, a price and a hint stacked into ~120px before the first size */
+.pcard-wide .pcard-main { display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; grid-template-areas: "thumb name price" "thumb hint hint"; column-gap: 12px; row-gap: 1px; align-items: center; padding: 12px 14px 8px; }
+.pcard-wide .pcard-main > .em, .pcard-wide .pcard-main > .pimg { grid-area: thumb; width: 46px; height: 46px; margin: 0; border-radius: 12px; object-fit: cover; font-size: 22px; }
+.pcard-wide .pcard-main > .pn { grid-area: name; margin: 0; font-size: 15px; }
+.pcard-wide .pcard-main > .pp { grid-area: price; margin: 0; font-size: 15px; text-align: right; white-space: nowrap; }
+.pcard-wide .pcard-main > .ps { grid-area: hint; margin: 0; font-size: 12px; }
+.vchips { padding: 0 14px; }
+/* the size table runs edge to edge; its first and last cells keep the card's own side padding */
+.vscroll td:first-child { padding-left: 14px !important; }
+.vscroll td:last-child { padding-right: 14px !important; }
+@media (hover: hover) { .vscroll tbody tr:hover { background: var(--greenSoft); } }
 .pcard-main { display: block; width: 100%; padding: 12px; text-align: left; background: transparent; border: none; }
 /* a product with no photo and no emoji set falls back to a bare glyph
    (sometimes literally "?", left over from data entry) floating with no
@@ -793,11 +806,22 @@ input[type="checkbox"], input[type="radio"] { width: 18px; height: 18px; accent-
 #toast { position: fixed; top: calc(130px + env(safe-area-inset-top)); right: 16px; z-index: 90; background: var(--ink); border: 1px solid var(--ink); color: #fff; padding: 12px 18px; border-radius: 14px; font-size: 13.5px; font-weight: 600; box-shadow: 0 8px 24px rgba(18, 38, 28, .28); max-width: min(90%, 340px); text-align: center; }
 
 /* ---- barcode scanner overlay ---- */
-#scanwrap { position: fixed; inset: 0; z-index: 70; background: #000; display: flex; flex-direction: column; }
-#reader { flex: 1; overflow: hidden; }
-#reader video { object-fit: cover !important; }
+#scanwrap { position: fixed; inset: 0; z-index: 70; background: #000; display: flex; flex-direction: column; overflow: hidden; }
+/* The camera picture, laid out TWICE the screen's size and scaled back down (SCAN_SUPERSAMPLE in support/scanBoxSize.js): the decoder
+   reads the part of the picture inside its scan box at that box's size in CSS pixels, so a picture laid out at screen size was
+   decoded at about half the camera's own resolution — a barcode module of ~1px that no decoder reads, which is why a label had to be
+   held in front of the lens for so long (Liberty Bali, 2026-12-02). Every full-screen overlay (reader, stock-reader …) is the one
+   child of #scanwrap whose id ends in "reader"; the readers inside a Sheet draw the library's own shading and need none of this. Centred (not pinned to the top): the library centres its scan
+   box inside the picture, so the picture's centre must be the screen's centre — where .scan-frame is drawn. */
+#scanwrap > [id$="reader"] { position: absolute; flex: none; left: 0; top: 0; width: 200%; height: 200%; transform: scale(.5); transform-origin: 0 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+/* fill, not cover: the library maps the box onto the camera's pixels as if the picture filled the element exactly */
+#scanwrap video { object-fit: fill !important; }
+/* our own frame (.scan-frame) is the guide; the library's grey surround is laid out for a picture pinned to the top-left */
+#scanwrap #qr-shaded-region { display: none !important; }
 .scan-top { position: absolute; top: 0; left: 0; right: 0; z-index: 5; padding: 16px 18px calc(16px + env(safe-area-inset-top)); display: flex; align-items: center; gap: 12px; background: linear-gradient(180deg, rgba(0, 0, 0, .6), transparent); }
 .scan-x { width: 40px; height: 40px; border-radius: 50%; background: rgba(0, 0, 0, .5); display: flex; align-items: center; justify-content: center; font-size: 20px; color: #fff; border: 1px solid rgba(255, 255, 255, .2); }
 .scan-hint { position: absolute; left: 0; right: 0; bottom: 120px; text-align: center; color: #fff; z-index: 5; font-size: 14px; text-shadow: 0 1px 6px #000; }
-.scan-frame { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 66%; aspect-ratio: 1.3; border: 3px solid var(--gold); border-radius: 18px; box-shadow: 0 0 0 100vmax rgba(0, 0, 0, .45); z-index: 4; }
+/* EXACTLY the decoder's scan box (SCAN_BOX in support/scanBoxSize.js: 92% of the width up to 480px, 170px tall): fill this frame with the
+   barcode and it is read — the old frame (66% wide, nearly square) was neither the box's size nor, on a phone, where the box was. */
+.scan-frame { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: var(--scan-w, min(92%, 480px)); height: var(--scan-h, 170px); border: 3px solid var(--gold); border-radius: 14px; box-shadow: 0 0 0 100vmax rgba(0, 0, 0, .45); z-index: 4; box-sizing: border-box; }
 .scan-manual { position: absolute; left: 18px; right: 18px; bottom: calc(30px + env(safe-area-inset-bottom)); z-index: 6; }
