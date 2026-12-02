@@ -631,6 +631,10 @@ Route::middleware(['shop', 'subscription'])->prefix('app')->name('app.')->group(
         Route::post('employees/{employee}/salary', [SalaryPaymentController::class, 'store'])->name('payroll.pay');
     });
 
+    // data tables (sales, purchases, expenses, ingredients, riders …): one screen, access is checked per table inside the controller
+    Route::get('tables', [\App\Http\Controllers\App\DataTableController::class, 'index'])->name('tables.index');
+    Route::get('tables/{key}', [\App\Http\Controllers\App\DataTableController::class, 'show'])->name('tables.show');
+
     Route::middleware(['perm:reports', 'feature:reports'])->group(function () {
         Route::get('reports', [ReportController::class, 'index'])->name('reports');
         Route::get('daily-khata', [\App\Http\Controllers\App\DailyKhataController::class, 'index'])->name('dailyKhata');

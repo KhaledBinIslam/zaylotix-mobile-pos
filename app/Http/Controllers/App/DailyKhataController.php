@@ -50,7 +50,7 @@ class DailyKhataController extends Controller
 
         return Inertia::render('App/DailyKhata/Index', [
             'khata' => Reports::dailyKhata($shopIds, $from, $to),
-            'branches' => $branches,
+            'branchOptions' => $branches,
             'filters' => ['branch' => count($shopIds) > 1 ? 'all' : (string) $shopIds[0], 'range' => $preset, 'from' => $from, 'to' => $to],
         ]);
     }

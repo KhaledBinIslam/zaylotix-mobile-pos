@@ -1,0 +1,24 @@
+<?php
+
+namespace App\Support\Tables;
+
+/** Every data table the app offers. Add a definition class here and it gets the hub entry, the screen, search, filters, paging and export. */
+final class TableRegistry
+{
+    /** @return array<string,TableDefinition> */
+    public static function all(): array
+    {
+        static $all = null;
+
+        return $all ??= collect([
+            new SalesTable, new OnlineOrdersTable, new RidersTable, new RiderLedgerTable,
+            new MenuTable, new IngredientsTable, new RecipesTable, new KitchenOrdersTable,
+            new PurchasesTable, new ExpensesTable, new EmployeesTable,
+        ])->keyBy(fn (TableDefinition $d) => $d->key())->all();
+    }
+
+    public static function find(string $key): ?TableDefinition
+    {
+        return self::all()[$key] ?? null;
+    }
+}

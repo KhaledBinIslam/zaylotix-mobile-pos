@@ -5,7 +5,9 @@ import AppLayout from '@/Layouts/AppLayout.vue';
 import HowToHint from '@/Components/HowToHint.vue';
 import { useI18n } from '@/composables/useI18n';
 
-const props = defineProps({ khata: Object, branches: Array, filters: Object });
+// NOT named `branches`: that is the layout's shared prop (the header branch switcher), and a page prop of the same name replaces it
+const props = defineProps({ khata: Object, branchOptions: Array, filters: Object });
+const branches = computed(() => props.branchOptions || []);
 const { t } = useI18n();
 
 const money = (n) => Math.round(Number(n) || 0).toLocaleString('en-IN');

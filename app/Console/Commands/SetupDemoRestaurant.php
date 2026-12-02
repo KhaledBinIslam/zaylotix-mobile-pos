@@ -14,6 +14,7 @@ use App\Models\Shop;
 use App\Models\Supplier;
 use App\Models\TableOrder;
 use App\Models\TableOrderItem;
+use App\Support\DemoRestaurantBackOffice;
 use App\Support\ShopProvisioner;
 use App\Support\Tenancy;
 use Carbon\Carbon;
@@ -44,7 +45,7 @@ class SetupDemoRestaurant extends Command
 
     private const FEATURES = [
         'memo_whatsapp', 'memo_print', 'restaurant_tables', 'purchases', 'damages', 'low_stock_alerts', 'accounts', 'expenses',
-        'reports', 'export', 'cashier_management', 'activity_log', 'suppliers', 'returns', 'stock_count', 'hr_payroll',
+        'reports', 'export', 'cashier_management', 'activity_log', 'suppliers', 'returns', 'stock_count', 'hr_payroll', 'ingredient_tracking', 'online_business',
     ];
 
     /** category (name_en) => [name_bn, emoji] for the extra categories this menu needs beyond the six the business type seeds */
@@ -161,6 +162,9 @@ class SetupDemoRestaurant extends Command
         }
 
         $products = $this->seedMenu($shop);
+        // ingredients + a recipe for every dish; the dish's cost becomes its recipe cost (so food costing is real)
+        $ingredients = DemoRestaurantBackOffice::seedIngredients($shop);
+        DemoRestaurantBackOffice::seedRecipes($shop, $products, $ingredients);
         $this->seedTables($shop);
         $this->seedPeople($shop);
         $cats = $this->seedExpenseCategories($shop);
@@ -249,10 +253,15 @@ class SetupDemoRestaurant extends Command
             DB::table('sale_payments')->whereIn('sale_id', $chunk)->delete();
             DB::table('sale_items')->whereIn('sale_id', $chunk)->delete();
         }
+        DB::table('online_orders')->where('shop_id', $shop->id)->delete();
+        DB::table('courier_settlements')->where('shop_id', $shop->id)->delete();
+        DB::table('purchases')->where('shop_id', $shop->id)->delete();
+        DB::table('suppliers')->where('shop_id', $shop->id)->update(['payable' => 0]);
         DB::table('table_order_items')->where('shop_id', $shop->id)->delete();
         DB::table('sales')->where('shop_id', $shop->id)->delete();
         DB::table('table_orders')->where('shop_id', $shop->id)->delete();
         DB::table('expenses')->where('shop_id', $shop->id)->delete();
+        DB::table('salary_payments')->where('shop_id', $shop->id)->delete();
         RestaurantTable::where('shop_id', $shop->id)->update(['status' => 'free']);
         $shop->forceFill(['invoice_counter' => 1000])->save();
     }
@@ -285,6 +294,21 @@ class SetupDemoRestaurant extends Command
         $cashOut = 0.0;
         $bankOut = 0.0;
         $now = now();
+        $weekCogs = [];
+        // what the recipes say the sold dishes used, per week and ingredient — the purchases below follow it
+        $recipeMap = DB::table('product_recipes')->where('shop_id', $shop->id)->get()->groupBy('product_id');
+        $weekUse = [];
+        $use = function (int $productId, float $qty, string $week) use ($recipeMap, &$weekUse) {
+            foreach ($recipeMap->get($productId, collect()) as $r) {
+                $weekUse[$week][$r->ingredient_id] = ($weekUse[$week][$r->ingredient_id] ?? 0) + (float) $r->qty_per_unit * $qty;
+            }
+        };
+        $employees =DB::table('employees')->where('shop_id', $shop->id)->get(['id', 'basic_salary'])->all();
+        $riders = DemoRestaurantBackOffice::seedRiders($shop);
+        $channels = DemoRestaurantBackOffice::seedChannels($shop, $riders);
+        $channelWeight = array_sum(array_column($channels, 'weight'));
+        $chCounter = array_fill_keys(array_column($channels, 'id'), 1000);
+        $onlineRows = [];
 
         for ($d = $first->copy(), $n = 0; $d->lte($today); $d->addDay(), $n++) {
             $isToday = $d->isSameDay($today);
@@ -297,6 +321,7 @@ class SetupDemoRestaurant extends Command
                 $bills = (int) round($bills * 0.55); // the day is still going
             }
 
+            $wk = $d->copy()->startOfWeek()->toDateString();
             for ($b = 0; $b < $bills; $b++) {
                 $invoice++;
                 $lineCount = mt_rand(1, 5);
@@ -338,6 +363,90 @@ class SetupDemoRestaurant extends Command
                 ], $items));
                 DB::table('sale_payments')->insert(['shop_id' => $shop->id, 'sale_id' => $saleId, 'method' => $mode, 'amount' => $totalAmt, 'created_at' => $at, 'updated_at' => $at]);
                 $mode === 'cash' ? $cashIn += $totalAmt : $bankIn += $totalAmt;
+                $weekCogs[$wk] = ($weekCogs[$wk] ?? 0) + $cost;
+                foreach ($items as $i) {
+                    $use($i['p']->id, (float) $i['qty'], $wk);
+                }
+            }
+
+            // ---- online orders of the day: own riders, cash-on-delivery or bKash/Nagad prepaid
+            $onlineN = (int) round($bills * 0.2 * (mt_rand(70, 130) / 100));
+            $age = (int) $d->diffInDays($today);
+            for ($o = 0; $o < $onlineN; $o++) {
+                $invoice++;
+                $items = [];
+                $sub = 0.0;
+                $cost = 0.0;
+                $picked = [];
+                for ($l = 0, $lines = mt_rand(1, 4); $l < $lines; $l++) {
+                    $p = $pick();
+                    if (isset($picked[$p->id])) {
+                        continue;
+                    }
+                    $picked[$p->id] = true;
+                    $qty = mt_rand(1, 100) <= 65 ? 1 : mt_rand(2, 3);
+                    $items[] = ['p' => $p, 'qty' => $qty];
+                    $sub += $p->price * $qty;
+                    $cost += $p->cost * $qty;
+                }
+                $r = mt_rand(1, $channelWeight);
+                $ch = $channels[0];
+                foreach ($channels as $c) {
+                    if (($r -= $c['weight']) <= 0) {
+                        $ch = $c;
+                        break;
+                    }
+                }
+                $rider = $riders[mt_rand(0, count($riders) - 1)];
+                $roll = mt_rand(1, 100);
+                if ($age >= 3) {
+                    $status = $roll <= 90 ? 'delivered' : ($roll <= 94 ? 'cancelled' : ($roll <= 97 ? 'failed' : 'returned'));
+                } elseif ($age >= 1) {
+                    $status = $roll <= 82 ? 'delivered' : ($roll <= 92 ? 'in_transit' : 'handed_to_courier');
+                } else {
+                    $status = ['pending', 'confirmed', 'packed', 'handed_to_courier', 'in_transit', 'delivered'][mt_rand(0, 5)];
+                }
+                $delivery = mt_rand(1, 100) <= 70 ? 60 : 80;
+                $prepaid = mt_rand(1, 100) <= 35;
+                $at = $d->copy()->setTime(mt_rand(11, 21), mt_rand(0, 59), mt_rand(0, 59));
+                if ($isToday && $at->gt($now)) {
+                    $at = $now->copy()->subMinutes(mt_rand(5, 200));
+                }
+                $delivered = $status === 'delivered';
+                $deliveredAt = $delivered ? $at->copy()->addMinutes(mt_rand(35, 80)) : null;
+                if ($deliveredAt && $deliveredAt->gt($now)) {
+                    $deliveredAt = $now->copy();
+                }
+                $saleId = DB::table('sales')->insertGetId([
+                    'shop_id' => $shop->id, 'user_id' => $owner, 'invoice_no' => 'INV-'.$invoice, 'date' => $at->toDateString(), 'time' => $at->toTimeString(),
+                    'subtotal' => $sub, 'discount' => 0, 'is_complimentary' => 0, 'service_charge' => 0, 'vat' => 0, 'total' => $sub, 'profit' => $sub - $cost,
+                    'payment_mode' => $prepaid ? 'bkash' : 'cash', 'sale_type' => 'online', 'counted_in_reports' => $delivered ? 1 : 0,
+                    'voided_at' => $status === 'cancelled' ? $at : null, 'voided_reason' => $status === 'cancelled' ? 'অর্ডার বাতিল' : null,
+                    'created_at' => $at, 'updated_at' => $at,
+                ]);
+                DB::table('sale_items')->insert(array_map(fn ($i) => [
+                    'shop_id' => $shop->id, 'sale_id' => $saleId, 'product_id' => $i['p']->id, 'product_name' => $i['p']->name, 'unit_factor' => 1,
+                    'qty' => $i['qty'], 'price' => $i['p']->price, 'discount' => 0, 'cost' => $i['p']->cost, 'created_at' => $at, 'updated_at' => $at,
+                ], $items));
+                DB::table('sale_payments')->insert(['shop_id' => $shop->id, 'sale_id' => $saleId, 'method' => $prepaid ? 'bkash' : 'cod', 'amount' => $sub, 'created_at' => $at, 'updated_at' => $at]);
+                $cod = $prepaid ? $delivery : $sub + $delivery;
+                $chCounter[$ch['id']]++;
+                $orderId = DB::table('online_orders')->insertGetId([
+                    'shop_id' => $shop->id, 'channel_id' => $ch['id'], 'sale_id' => $saleId, 'order_number' => $ch['prefix'].'-'.$chCounter[$ch['id']], 'status' => $status,
+                    'courier_id' => in_array($status, ['pending', 'confirmed', 'packed', 'cancelled'], true) ? null : $rider['id'], 'courier_charge' => $delivered ? $rider['fee'] : 0,
+                    'is_outside_dhaka' => 0, 'delivery_charge' => $delivery, 'cod_amount' => $cod, 'delivered_at' => $deliveredAt,
+                    'cancelled_at' => $status === 'cancelled' ? $at : null, 'created_at' => $at, 'updated_at' => $at,
+                ]);
+                if ($delivered) {
+                    $weekCogs[$wk] = ($weekCogs[$wk] ?? 0) + $cost;
+                    foreach ($items as $i) {
+                        $use($i['p']->id, (float) $i['qty'], $wk);
+                    }
+                    if ($prepaid) {
+                        $bankIn += $sub;
+                    }
+                    $onlineRows[] = ['id' => $orderId, 'courier' => $rider['id'], 'cod' => $cod, 'day' => $deliveredAt->toDateString()];
+                }
             }
 
             // expenses of the day / month
@@ -348,7 +457,7 @@ class SetupDemoRestaurant extends Command
                 $exp[] = ['Rent', 'দোকান ভাড়া', 85000, 'bank'];
             }
             if ($day === 28) {
-                $exp[] = ['Salary', 'কর্মচারীদের বেতন', 113000 + mt_rand(-2000, 3000), 'cash'];
+                $exp[] = ['Salary', 'কর্মচারীদের বেতন', $this->payMonth($shop, $d, $employees), 'cash'];
             }
             if ($day === 15) {
                 $exp[] = ['Electricity', 'বিদ্যুৎ বিল', 21000 + mt_rand(-3000, 4000), 'cash'];
@@ -381,12 +490,129 @@ class SetupDemoRestaurant extends Command
             }
         }
 
+        // what each rider handed in, week by week (the last 3 days stay with the riders: that is their outstanding balance)
+        $cutoffLimit = $today->copy()->subDays(3)->toDateString();
+        $settledIds = [];
+        for ($s = $first->copy()->next(\Carbon\Carbon::SUNDAY); $s->lte($today->copy()->addDays(6)); $s->addWeek()) {
+            $cut = min($s->toDateString(), $cutoffLimit);
+            foreach ($riders as $rd) {
+                $due = array_values(array_filter($onlineRows, fn ($x) => $x['courier'] === $rd['id'] && ! isset($settledIds[$x['id']]) && $x['day'] <= $cut));
+                if (! $due) {
+                    continue;
+                }
+                $expected = array_sum(array_column($due, 'cod'));
+                $received = mt_rand(1, 100) <= 12 ? $expected - mt_rand(2, 10) * 10 : $expected;
+                $when = \Carbon\Carbon::parse(min($s->toDateString(), $today->toDateString()))->setTime(20, 30);
+                $sid = DB::table('courier_settlements')->insertGetId([
+                    'shop_id' => $shop->id, 'courier_id' => $rd['id'], 'expected_amount' => $expected, 'received_amount' => $received, 'difference' => $received - $expected,
+                    'note' => $received < $expected ? 'কিছু টাকা কম জমা — পরের বার সমন্বয়' : null, 'settled_by' => $owner, 'settled_at' => $when, 'created_at' => $when, 'updated_at' => $when,
+                ]);
+                $ids = array_column($due, 'id');
+                foreach (array_chunk($ids, 500) as $chunk) {
+                    DB::table('online_orders')->whereIn('id', $chunk)->update(['cod_settled_at' => $when, 'courier_settlement_id' => $sid]);
+                }
+                foreach ($ids as $id) {
+                    $settledIds[$id] = true;
+                }
+                $cashIn += $received;
+            }
+        }
+        foreach ($channels as $c) {
+            DB::table('sales_channels')->where('id', $c['id'])->update(['order_counter' => $chCounter[$c['id']] + 1]);
+        }
+
+        // ingredient purchases that follow what was really sold: one per supplier per week, the last 3 weeks on credit
+        $purchaseCash = $this->seedPurchases($shop, $weekUse, $today);
+        $cashOut += $purchaseCash[0];
+        $bankOut += $purchaseCash[1];
+
         // the books close consistently with what was recorded: opening float 1,00,000 cash
         $shop->update([
             'invoice_counter' => $invoice, 'capital' => 600000,
             'cash_balance' => round(100000 + $cashIn - $cashOut, 2), 'bank_balance' => round(500000 + $bankIn - $bankOut, 2),
         ]);
         $this->line('  '.($invoice - (int) 1000).' টি বিল ও '.DB::table('expenses')->where('shop_id', $shop->id)->count().' টি খরচ লেখা হলো।');
+    }
+
+    /** pays every employee for the month ending on $d (a salary_payments row each, with the odd bonus or absence deduction) and returns the total paid out */
+    private function payMonth(Shop $shop, Carbon $d, array $employees): float
+    {
+        $total = 0.0;
+        foreach ($employees as $e) {
+            $bonus = mt_rand(1, 100) <= 6 ? mt_rand(5, 20) * 100 : 0;
+            $absent = mt_rand(1, 100) <= 12 ? mt_rand(1, 2) : 0;
+            $deduct = round((float) $e->basic_salary / 30 * $absent, 2);
+            $net = round((float) $e->basic_salary + $bonus - $deduct, 2);
+            DB::table('salary_payments')->insert([
+                'shop_id' => $shop->id, 'employee_id' => $e->id, 'month' => $d->format('Y-m'), 'basic_salary' => $e->basic_salary, 'present_days' => 30 - $absent, 'absent_days' => $absent,
+                'attendance_deduction' => $deduct, 'bonus' => $bonus, 'advance_deduction' => 0, 'net_paid' => $net, 'method' => 'cash', 'paid_date' => $d->toDateString(),
+                'created_at' => $d->copy()->setTime(17, 0), 'updated_at' => $d->copy()->setTime(17, 0),
+            ]);
+            $total += $net;
+        }
+
+        return $total;
+    }
+
+    /**
+     * One purchase batch per supplier per week sized to that week's food cost; the supplier's group decides which ingredients.
+     * The last three weeks are bought on credit (they show as supplier dues), older ones paid in cash/bank.
+     *
+     * @return array{0: float, 1: float} cash paid out, bank paid out
+     */
+    private function seedPurchases(Shop $shop, array $weekUse, Carbon $today): array
+    {
+        $suppliers = Supplier::where('shop_id', $shop->id)->orderBy('id')->get()->all();
+        $supplierOf = ['poultry' => 0, 'meat' => 1, 'veg' => 2, 'dry' => 3];
+        $groupOf = [];
+        foreach (DemoRestaurantBackOffice::INGREDIENTS as $name => $def) {
+            $groupOf[$name] = $def[4];
+        }
+        $ing = \App\Models\Ingredient::where('shop_id', $shop->id)->get();
+        $cash = 0.0;
+        $bank = 0.0;
+        $payable = [];
+        ksort($weekUse);
+        // every week each ingredient that the sold dishes used is bought again — a little more than the recipes say (trim, spoilage, a
+        // fuller shelf), so "purchased" and "used by recipe" in the ingredient table move together
+        foreach ($weekUse as $weekStart => $uses) {
+            foreach ($ing as $i) {
+                $used = (float) ($uses[$i->id] ?? 0);
+                if ($used <= 0) {
+                    continue;
+                }
+                $group = $groupOf[$i->name] ?? 'dry';
+                $date = Carbon::parse($weekStart)->addDays(['poultry' => 1, 'meat' => 2, 'veg' => 1, 'dry' => 3][$group] ?? 1);
+                if ($date->gt($today)) {
+                    continue;
+                }
+                $qty = $used * (1 + mt_rand(2, 9) / 100);
+                $qty = $i->unit === 'piece' || $i->unit === 'packet' ? (float) ceil($qty) : round($qty, 3);
+                $amount = round($qty * (float) $i->cost, 2);
+                if ($amount < 1) {
+                    continue;
+                }
+                $supplier = $suppliers[$supplierOf[$group]] ?? null;
+                $method = $date->gte($today->copy()->subDays(21)) ? 'credit' : (mt_rand(1, 100) <= 70 ? 'cash' : 'bank');
+                DB::table('purchases')->insert([
+                    'shop_id' => $shop->id, 'supplier' => $supplier?->name, 'supplier_id' => $supplier?->id, 'memo' => 'সাপ্তাহিক বাজার — '.$i->name,
+                    'ingredient_id' => $i->id, 'qty' => $qty, 'amount' => $amount, 'method' => $method,
+                    'status' => 'received', 'date' => $date->toDateString(), 'created_at' => $date->copy()->setTime(9, 30), 'updated_at' => $date->copy()->setTime(9, 30),
+                ]);
+                if ($method === 'cash') {
+                    $cash += $amount;
+                } elseif ($method === 'bank') {
+                    $bank += $amount;
+                } elseif ($supplier) {
+                    $payable[$supplier->id] = ($payable[$supplier->id] ?? 0) + $amount;
+                }
+            }
+        }
+        foreach ($payable as $id => $amt) {
+            Supplier::where('id', $id)->update(['payable' => round($amt, 2)]);
+        }
+
+        return [$cash, $bank];
     }
 
     /** one table with a customer (QR) order waiting in the kitchen and one cooking — so the demo opens with something alive */
