@@ -29,8 +29,10 @@ class KdsController extends Controller
                 'table_name' => $o->table?->name,
                 'order_source' => $o->order_source,
                 'opened_at' => $o->opened_at,
+                'kitchen_note' => $o->kitchen_note,
+                'customer_name' => $o->customer_name,
                 'items' => $o->items->map(fn (TableOrderItem $i) => [
-                    'id' => $i->id, 'product_name' => $i->product_name, 'qty' => $i->qty,
+                    'id' => $i->id, 'product_name' => $i->product_name, 'qty' => $i->qty, 'source' => $i->source, 'kot_printed_at' => $i->kot_printed_at,
                 ]),
             ]);
 

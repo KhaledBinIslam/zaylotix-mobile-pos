@@ -153,6 +153,9 @@ Route::middleware(['signed', 'throttle:20,1'])->group(function () {
 // sequential id, so there's nothing to enumerate — see CatalogController.
 Route::middleware('throttle:60,1')->group(function () {
     Route::get('catalog/{slug}', [CatalogController::class, 'show'])->name('catalog.show');
+    // restaurant customers: scan the table QR, see the menu, send the order to the kitchen
+    Route::get('menu/{slug}', [\App\Http\Controllers\PublicMenuController::class, 'show'])->name('menu.show');
+    Route::post('menu/{slug}/order', [\App\Http\Controllers\PublicMenuController::class, 'order'])->middleware('throttle:qr-order')->name('menu.order');
 });
 
 Route::middleware(['shop', 'subscription'])->prefix('app')->name('app.')->group(function () {
@@ -224,6 +227,7 @@ Route::middleware(['shop', 'subscription'])->prefix('app')->name('app.')->group(
 
         Route::middleware('feature:restaurant_tables')->group(function () {
             Route::get('cds', [CdsController::class, 'index'])->name('cds.index');
+            Route::get('restaurant/qr', [\App\Http\Controllers\App\RestaurantQrController::class, 'index'])->name('restaurant.qr');
             Route::get('kds', [KdsController::class, 'index'])->name('kds.index');
             Route::post('kds/items/{tableOrderItem}/cook', [KdsController::class, 'cook'])->name('kds.cook');
             Route::post('kds/orders/{tableOrder}/cook-all', [KdsController::class, 'cookAll'])->name('kds.cookAll');

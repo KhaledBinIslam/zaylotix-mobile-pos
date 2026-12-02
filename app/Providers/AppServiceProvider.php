@@ -79,6 +79,9 @@ class AppServiceProvider extends ServiceProvider
         // meaning unlimited shop/account creation attempts from one IP.
         // Not a credential-guessing risk like login, but an unthrottled
         // resource-exhaustion/spam-shop-creation one.
+        // customers ordering from a table QR: no login, so per phone/IP — generous for a real table, hard on a script
+        RateLimiter::for('qr-order', fn (Request $request) => Limit::perMinute(8)->by($request->ip().'|'.$request->route('slug')));
+
         RateLimiter::for('signup', function (Request $request) {
             return Limit::perHour(5)->by($request->ip());
         });

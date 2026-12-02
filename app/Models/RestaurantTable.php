@@ -9,7 +9,7 @@ class RestaurantTable extends Model
 {
     use BelongsToTenant;
 
-    protected $fillable = ['shop_id', 'name', 'status'];
+    protected $fillable = ['shop_id', 'name', 'status', 'qr_token'];
 
     public function orders()
     {

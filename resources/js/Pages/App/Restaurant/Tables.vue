@@ -1,5 +1,5 @@
 <script setup>
-import { Head, router, useForm, usePage } from '@inertiajs/vue3';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import Sheet from '@/Components/Sheet.vue';
@@ -97,6 +97,7 @@ onBeforeUnmount(() => clearInterval(pollTimer));
                 <div class="pgttl">{{ t('restaurant.tablesTitle') }}</div>
                 <div class="pgsub">{{ t('restaurant.tablesSubtitle') }}</div>
             </div>
+            <Link v-if="isOwner" :href="route('app.restaurant.qr')" class="btn ghost sm" style="width:auto;padding:8px 14px;flex:0 0 auto;margin-right:6px">📱 {{ t('qr.menuLink') }}</Link>
             <button v-if="isOwner" class="btn ghost sm" style="width:auto;padding:8px 14px;flex:0 0 auto" @click="settingsSheet = true">⚙ {{ t('common.settings') }}</button>
         </div>
 
