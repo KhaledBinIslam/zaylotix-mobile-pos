@@ -636,7 +636,7 @@ Backup → `git pull` → `optimize:clear` (no migration, no front-end build in 
 - Live: the login page and the asset manifest answer 200.
 - Rollback, if ever needed: `php artisan shop:setup-roxie --rollback` (allowed while the shop has no sale), or restore the backup above.
 
-## 17. Daily Khata: cash in hand, expense and cash taken out (2026-12-03) — built and tested locally; **not yet committed or deployed** (needs the owner's "commit gp go")
+## 17. Daily Khata: cash in hand, expense and cash taken out (2026-12-03) — built, tested, **committed and deployed on the owner's words "commit gp go" (2026-12-03)**; what the deploy did is in §17.7
 
 ### 17.1 The ask
 The clients want, inside the Daily Khata, how much cash is in the till, how much was spent, and how much was **withdrawn** (cash taken out) — made pleasant to use, fully working, nothing wrong, and in sync at once.
@@ -665,3 +665,11 @@ Backup → `git pull` → `optimize:clear` (no migration; the front-end build is
 
 ### 17.6 Environment note
 During this work the **C: drive of the development computer filled up completely** (0 GB free) and the tools started failing; nothing was deleted by us (this project's temp files were ~60 MB). After space was freed, all commands ran with their temp folder on D: so the run would not fill C: again.
+
+### 17.7 The deploy (2026-12-03, on the owner's words "commit gp go")
+- Commit `b1e2408e`, pushed; production pulled to it after a database backup (`zaylotix-pos-2026-12-03_212750.sql`). `migrate --force`: nothing to migrate. Caches cleared. The front-end build is committed: the live asset manifest is byte-identical to the tested build and the live Daily Khata chunk contains the new cash screen.
+- `zaylotix:self-check --sweep` on production: every paid shop (Baby Park & Liberty, its Agrabad branch, SEAMAN, Liberty Bali) — 114 pages tried each, 0 problems; the demo restaurant (399) and Roxie (400) — 0 problems; **0 FAIL, 0 SLOW** both times.
+- **Read-only verification on production** (GET requests through the real HTTP kernel as each shop's owner, compared with an independent sum read straight from the tables; the database session read-only): for every one of the 11 main shops the khata opens (14–22 ms), **the cash on the khata equals the raw cash balance, the bank equals the raw bank balance, cash taken this month equals an independent sum of the withdrawals, and the day rows add up to the total**; "all branches together" equals the sum over every branch (Baby Park & Liberty 361,737.00; Global Touch 60,000.00); the staff user who has `reports` but not `accounts` gets no cash card and no extra column. **ALL CHECKS OK.**
+- Honest note on the verification: the first run showed 3 "FAIL" lines that were mistakes in the verification script, not in the app — the first request of a fresh PHP process answered 409 (Inertia's asset version is only primed by that first request), and a `?? 'x'` check treated a correct `null` as missing. Both were fixed in the script and the two affected checks (Baby Park & Liberty's khata, the staff user) were re-run: all OK.
+- **For the owner:** SEAMAN's recorded cash balance is **negative (−2,09,220)** — the app deliberately lets cash go below zero instead of hiding a shortfall (an expense or purchase paid from cash with no opening cash or deposit written). The new card shows that real number in red with a plain "check whether a deposit or a sale has not been written yet" hint; the Accounts page already showed the same figure. Nothing was changed in their data. Nobody has written a withdrawal yet (taken = 0 everywhere this month), as expected for a new feature.
+- Rollback, if ever needed: `git reset --hard dc4d3a98` on the server (nothing in the database changed), or restore the backup above.
