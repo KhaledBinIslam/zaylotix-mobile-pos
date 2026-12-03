@@ -36,6 +36,7 @@ final class Journal
             self::voidCredits($shopIds, $from, $to),
             self::collections($shopIds, $from, $to),
             self::purchases($shopIds, $from, $to),
+            self::stockIns($shopIds, $from, $to),
             self::supplierPayments($shopIds, $from, $to),
             self::supplierReturns($shopIds, $from, $to),
             self::expenses($shopIds, $from, $to, $accounts),
@@ -48,7 +49,7 @@ final class Journal
             self::ingredientWaste($shopIds, $from, $to),
         );
 
-        $order = ['sales' => 1, 'credit-sale' => 2, 'online-pending' => 2, 'return' => 3, 'exchange-change' => 3, 'void-credit' => 3, 'collection' => 4, 'courier-settlement' => 5, 'purchase' => 6, 'supplier-payment' => 7, 'supplier-return' => 8, 'expense' => 9, 'salary' => 10, 'cash-entry' => 11, 'partner' => 12, 'loan' => 13, 'damage' => 14, 'wastage' => 15];
+        $order = ['sales' => 1, 'credit-sale' => 2, 'online-pending' => 2, 'return' => 3, 'exchange-change' => 3, 'void-credit' => 3, 'collection' => 4, 'courier-settlement' => 5, 'purchase' => 6, 'stock-in' => 6, 'supplier-payment' => 7, 'supplier-return' => 8, 'expense' => 9, 'salary' => 10, 'cash-entry' => 11, 'partner' => 12, 'loan' => 13, 'damage' => 14, 'wastage' => 15];
         usort($v, fn ($a, $b) => [$a['date'], $order[$a['type']] ?? 99, $a['ref']] <=> [$b['date'], $order[$b['type']] ?? 99, $b['ref']]);
 
         return ['vouchers' => $v, 'accounts' => $accounts];
@@ -354,6 +355,30 @@ final class Journal
 
             return self::voucher($p->date, 'purchase', 'PUR-'.$p->id, ['en' => 'Purchase — '.$who.($p->memo ? ' ('.$p->memo.')' : ''), 'bn' => 'ক্রয় — '.$who.($p->memo ? ' ('.$p->memo.')' : '')], [
                 self::line($debit, $amount, 0), self::line($credit, 0, $amount, $credit === Chart::AP ? $party : null),
+            ]);
+        })->filter()->values()->all();
+    }
+
+    /**
+     * Goods taken in on a stock-in screen (the stock-in sheet, the opening-stock grid, the supplier-lot sheet) and paid for there: into the
+     * goods stock, out of the drawer or the bank — or onto the supplier's account when it was bought on credit. The payment event is saved
+     * by SupplierPayable::apply, the one place that money moves. (Stock taken in with no supplier or no payment method moves no money and
+     * has no record; it shows in the stock's opening balance.)
+     */
+    private static function stockIns(array $shopIds, string $from, string $to): array
+    {
+        $rows = self::between(DB::table('stock_in_payments as p')->whereIn('p.shop_id', $shopIds), 'p.date', $from, $to)
+            ->select('p.id', 'p.date', 'p.amount', 'p.method', 'p.supplier_id')->orderBy('p.id')->get();
+        $names = self::names('suppliers', $rows->pluck('supplier_id'));
+
+        return $rows->map(function ($p) use ($names) {
+            $amount = round((float) $p->amount, 2);
+            $party = self::party('s', $p->supplier_id, $names[$p->supplier_id] ?? null);
+            $credit = $p->method === 'credit' ? Chart::AP : ($p->method === 'bank' ? Chart::BANK : Chart::CASH);
+            $who = $party['name'] ?? 'supplier';
+
+            return self::voucher($p->date, 'stock-in', 'SI-'.$p->id, ['en' => 'Stock received from '.$who, 'bn' => 'স্টক-ইন — '.($party['name'] ?? '')], [
+                self::line(Chart::INV_GOODS, $amount, 0), self::line($credit, 0, $amount, $credit === Chart::AP ? $party : null),
             ]);
         })->filter()->values()->all();
     }

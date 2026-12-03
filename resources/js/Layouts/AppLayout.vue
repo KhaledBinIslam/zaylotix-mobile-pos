@@ -487,7 +487,7 @@ const mobileNavSlots = computed(() => {
                 <ZaylotixMark v-else :size="34" />
                 <div>
                     <div class="font-extrabold text-base leading-tight zx-side-brand">Zaylotix POS</div>
-                    <div class="text-[11px] zx-side-dim leading-tight" v-if="shop">{{ shop.name }}</div>
+                    <div class="text-[12px] zx-side-dim leading-tight" v-if="shop">{{ shop.name }}</div>
                 </div>
             </div>
 
@@ -508,7 +508,7 @@ const mobileNavSlots = computed(() => {
 
                 <div v-for="group in sidebarGroups" :key="group.label">
                     <template v-if="group.items.some(i => i.show)">
-                        <div class="px-3 pt-1 pb-1 text-[10px] font-bold uppercase tracking-wide zx-side-label">{{ group.label }}</div>
+                        <div class="px-3 pt-1 pb-1 text-[12px] font-bold uppercase tracking-wide zx-side-label">{{ group.label }}</div>
                         <Link
                             v-for="item in group.items.filter(i => i.show)" :key="item.key"
                             :href="item.href"
@@ -534,7 +534,7 @@ const mobileNavSlots = computed(() => {
                 </button>
             </div>
 
-            <div class="p-4 border-t zx-side-sep text-center text-[11px] zx-side-dim">
+            <div class="p-4 border-t zx-side-sep text-center text-[12px] zx-side-dim">
                 A <a href="https://zaylotix.com/" target="_blank" class="font-semibold zx-side-brand">Zaylotix</a> product
                 <template v-if="shop?.support_contact_name || shop?.support_contact_phone"><br>
                     {{ t('more.supportContact') }}:

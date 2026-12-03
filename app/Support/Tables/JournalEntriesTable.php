@@ -16,7 +16,7 @@ class JournalEntriesTable extends LedgerTable
 
     private const TYPES = [
         'sales' => ['বিক্রি (দিনের সারসংক্ষেপ)', 'Sales of the day'], 'online-pending' => ['অনলাইন অর্ডার (ডেলিভারির আগে)', 'Online orders (not delivered yet)'], 'credit-sale' => ['বাকিতে বিক্রি', 'Credit sale'], 'return' => ['ফেরত / রিফান্ড', 'Return / refund'], 'exchange-change' => ['এক্সচেঞ্জে ফেরত দেওয়া টাকা', 'Change paid back on exchange'], 'void-credit' => ['বাতিল বিলের স্টোর ক্রেডিট', 'Store credit from a voided bill'],
-        'collection' => ['কাস্টমারের বাকি আদায়', 'Customer collection'], 'purchase' => ['ক্রয়', 'Purchase'], 'supplier-payment' => ['সাপ্লায়ারকে পরিশোধ', 'Supplier payment'],
+        'collection' => ['কাস্টমারের বাকি আদায়', 'Customer collection'], 'purchase' => ['ক্রয়', 'Purchase'], 'stock-in' => ['স্টক-ইন (মাল তোলা)', 'Stock received (stock-in screens)'], 'supplier-payment' => ['সাপ্লায়ারকে পরিশোধ', 'Supplier payment'],
         'supplier-return' => ['সাপ্লায়ারকে ফেরত', 'Supplier return'], 'expense' => ['খরচ', 'Expense'], 'salary' => ['বেতন / অগ্রিম', 'Salary / advance'],
         'cash-entry' => ['ক্যাশ লেজার এন্ট্রি', 'Cash ledger entry'], 'partner' => ['পার্টনার', 'Partner'], 'loan' => ['ধার', 'Loan'],
         'courier-settlement' => ['কুরিয়ার COD জমা', 'Courier COD settlement'], 'damage' => ['নষ্ট পণ্য', 'Damaged goods'], 'wastage' => ['নষ্ট কাঁচামাল', 'Ingredient wastage'],

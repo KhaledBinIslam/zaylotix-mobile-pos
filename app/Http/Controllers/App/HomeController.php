@@ -126,7 +126,8 @@ class HomeController extends Controller
             'restaurant' => $shop?->isRestaurant()
                 ? \App\Support\RestaurantDashboard::build(
                     (bool) Auth::guard('web')->user()?->hasPermission('reports'),
-                    ['ingredient_tracking' => $shop->hasFeature('ingredient_tracking'), 'online_business' => $shop->hasFeature('online_business')],
+                    ['ingredient_tracking' => $shop->hasFeature('ingredient_tracking'), 'online_business' => $shop->hasFeature('online_business'), 'suppliers' => $shop->hasFeature('suppliers')],
+                    ['customers' => (bool) Auth::guard('web')->user()?->hasPermission('customers')],
                 )
                 : null,
         ]);

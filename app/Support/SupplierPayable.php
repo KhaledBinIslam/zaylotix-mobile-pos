@@ -3,7 +3,9 @@
 namespace App\Support;
 
 use App\Models\Shop;
+use App\Models\StockInPayment;
 use App\Models\Supplier;
+use Illuminate\Support\Facades\Auth;
 
 /**
  * Khaled live: "koto tk pay korche add korte parbe koto due ache show
@@ -37,6 +39,7 @@ class SupplierPayable
 
         if ($method === 'credit') {
             Supplier::whereKey($supplierId)->increment('payable', $amount);
+            self::record($supplierId, 'credit', $amount);
 
             return;
         }
@@ -46,5 +49,18 @@ class SupplierPayable
         // would hide a real shortfall instead of surfacing it
         $field = $method === 'bank' ? 'bank_balance' : 'cash_balance';
         Shop::whereKey(Tenancy::id())->decrement($field, $amount);
+        self::record($supplierId, $method === 'bank' ? 'bank' : 'cash', $amount);
+    }
+
+    /**
+     * Writes down WHEN, HOW and HOW MUCH this stock-in paid (the balances above only keep the running total), in the same transaction as
+     * the stock-in itself — so the double-entry books can show it. Nothing reads a balance from this row.
+     */
+    private static function record(int $supplierId, string $method, float $amount): void
+    {
+        StockInPayment::create([
+            'shop_id' => Tenancy::id(), 'supplier_id' => $supplierId, 'user_id' => Auth::id(),
+            'method' => $method, 'amount' => round($amount, 2), 'date' => now()->toDateString(),
+        ]);
     }
 }

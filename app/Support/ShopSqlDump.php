@@ -60,6 +60,7 @@ class ShopSqlDump
         'damages',
         'returns',
         'supplier_returns',   // -> suppliers, products
+        'stock_in_payments',  // -> suppliers, users (already dumped above)
         'stock_counts',
         'activity_logs',      // -> users, already dumped above
         'restaurant_tables',

@@ -29,8 +29,10 @@ class RestaurantTableController extends Controller
         // scoped to whereNull('sale_id') — a split-billed-away item is no
         // longer part of the table's still-running (unpaid) total
         $tables = RestaurantTable::with(['openOrder.items' => fn ($q) => $q->whereNull('sale_id')])
-            ->orderBy('name')
             ->get()
+            // Table 2 before Table 10 (a plain name sort put "১০, ১১, ১২" between "১" and "২"), Bengali digits included
+            ->sortBy(fn (RestaurantTable $t) => self::naturalKey($t->name))
+            ->values()
             ->map(fn (RestaurantTable $t) => [
                 'id' => $t->id,
                 'name' => $t->name,
@@ -47,6 +49,8 @@ class RestaurantTableController extends Controller
                 // dishes the kitchen has finished that nobody has carried to the table yet — the cashier/waiter sees it on the grid
                 'ready_count' => (int) ($t->openOrder?->items->whereNotNull('cooked_at')->whereNull('served_at')->sum('qty') ?? 0),
                 'opened_at' => $t->openOrder?->created_at?->diffForHumans(),
+                // how long the table has been open, for the card's colour (a table sitting for ages is worth a look)
+                'opened_minutes' => $t->openOrder?->created_at ? (int) $t->openOrder->created_at->diffInMinutes(now()) : null,
             ]);
 
         // takeaway/parcel orders have no restaurant_table_id at all (see
@@ -67,6 +71,14 @@ class RestaurantTableController extends Controller
             ]);
 
         return Inertia::render('App/Restaurant/Tables', ['tables' => $tables, 'takeawayOrders' => $takeawayOrders]);
+    }
+
+    /** a name made sortable the way a person reads it: digits (Bengali or Latin) become numbers of equal width, so 2 comes before 10 */
+    public static function naturalKey(string $name): string
+    {
+        $ascii = strtr(mb_strtolower($name), ['০' => '0', '১' => '1', '২' => '2', '৩' => '3', '৪' => '4', '৫' => '5', '৬' => '6', '৭' => '7', '৮' => '8', '৯' => '9']);
+
+        return (string) preg_replace_callback('/\d+/', fn ($m) => str_pad($m[0], 8, '0', STR_PAD_LEFT), $ascii);
     }
 
     /**

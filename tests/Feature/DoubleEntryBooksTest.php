@@ -251,7 +251,7 @@ class DoubleEntryBooksTest extends TestCase
 
         $this->assertEquals(0.0, $c['unexplained'], 'ledger net '.$c['ledger_net'].' vs expected '.$c['expected'].' (Reports '.$c['reports_net'].'): '.json_encode($by));
         $this->assertEquals(-78.26, $by['vat'], 'the VAT on the table bill is the government\'s, not profit — the Reports count it as profit');
-        $this->assertEquals(-15500.0, $by['payroll'], 'payroll through the HR screen (13,500 paid + 2,000 advance taken back) is not in the Reports');
+        $this->assertArrayNotHasKey('payroll', $by, 'payroll through the HR screen (13,500 paid + 2,000 advance taken back) is in the Reports profit now (2026-12-03), so it is no longer a difference');
         $this->assertEquals(-70.0, $by['unstocked'], 'the old chalan owed to the supplier bought no stock');
         $this->assertEquals(-10.0, $by['courier'], 'the courier handed over 10 less than the parcel was worth');
     }
@@ -443,8 +443,8 @@ class DoubleEntryBooksTest extends TestCase
         $this->assertStringContainsString('not balanced: 0', $this->en(collect($t['rows'])->last()['line']));
         $reports = (float) $this->find($t['rows'], 'line', 'Net profit on the Reports page')['amount'];
         $books = (float) $this->find($t['rows'], 'line', 'Net profit in the books (income − costs)')['amount'];
-        $this->assertNotEquals($reports, $books, 'VAT, payroll, the old chalan and the courier shortage really do make them differ');
-        $this->assertEqualsWithDelta($reports - 78.26 - 15500 - 70 - 10, $books, 0.01);
+        $this->assertNotEquals($reports, $books, 'VAT, the old chalan and the courier shortage really do make them differ');
+        $this->assertEqualsWithDelta($reports - 78.26 - 70 - 10, $books, 0.01);
     }
 
     public function test_the_journal_lists_balanced_vouchers_and_filters_by_type(): void

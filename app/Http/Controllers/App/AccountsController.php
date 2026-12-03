@@ -64,7 +64,8 @@ class AccountsController extends Controller
             'netWorth' => $netWorth,
             'capital' => (float) $shop->capital,
             'retained' => $netWorth - (float) $shop->capital,
-            'totalExpenses' => (float) Expense::sum('amount'),
+            // expenses recorded + salaries paid through the HR screen (both reduce profit — owner decision 2026-12-03)
+            'totalExpenses' => (float) Expense::sum('amount') + Reports::payrollCost(null, '1970-01-01', now()->toDateString()),
             'totalDamage' => (float) Damage::sum('loss') + (float) \App\Models\IngredientWaste::sum('loss'), // products damaged + ingredients thrown away
             'totalReturns' => (float) SalesReturn::onLiveBills()->sum('refund'),
             // this month's profit, split offline / online, for the little summary card (the full page is accounts.profit)

@@ -107,7 +107,11 @@ class ProfitLossTable extends StatementTable
         foreach ($categories as $c) {
             $rows[] = ['_indent' => 1, 'line' => $c['category'], 'amount' => $c['amount'], 'pct' => $p($c['amount'])];
         }
-        if ($categories->isEmpty()) {
+        // salaries paid through the HR screen are an expense of the period too (owner decision 2026-12-03) — their own line, so the lines add up to the total
+        if ($r['payroll'] > 0) {
+            $rows[] = ['_indent' => 1, 'line' => $L('কর্মচারীর বেতন (HR payroll)', 'Salaries paid through HR payroll'), 'amount' => round($r['payroll'], 2), 'pct' => $p($r['payroll'])];
+        }
+        if ($categories->isEmpty() && $r['payroll'] <= 0) {
             $rows[] = ['_indent' => 1, 'line' => $L('এই সময়ে কোনো খরচ নেই', 'No expenses in this period'), 'amount' => 0.0, 'pct' => 0.0];
         }
         $rows[] = ['_kind' => 'sub', 'line' => $L('মোট খরচ', 'Total expenses'), 'amount' => round($r['exp'], 2), 'pct' => $p($r['exp'])];

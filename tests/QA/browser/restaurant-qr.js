@@ -13,12 +13,14 @@ const ok = (name, pass, note = '') => { out.push(`${pass ? 'PASS' : 'FAIL'} ${na
     const c = await cctx.newPage();
     const errs = []; c.on('pageerror', (e) => errs.push(String(e).slice(0, 120)));
     await c.goto(`${BASE}/menu/${slug}`, { waitUntil: 'networkidle' });
-    ok('customer menu opens without login', (await c.locator('.item').count()) > 20, (await c.locator('.item').count()) + ' dishes');
+    ok('customer menu opens without login', (await c.locator('.mb-card').count()) > 20, (await c.locator('.mb-card').count()) + ' dishes');
     await c.selectOption('select', { index: 7 }); // a table (index 0 is the placeholder)
     const tableLabel = await c.locator('select option:checked').innerText();
-    await c.locator('.item', { hasText: 'Kacchi' }).first().locator('.plus').click();
-    await c.locator('.item', { hasText: 'Naan' }).first().locator('.plus').click();
-    await c.locator('.item', { hasText: 'Naan' }).first().locator('.plus').click();
+    const dish = (name) => c.locator('.mb-card', { hasText: name }).first();
+    await dish('Kacchi').locator('.mb-add').click(); // a dish with sizes opens the size sheet first
+    await c.locator('.sheet .btn').click();
+    await dish('Naan').locator('.mb-add').click(); // a plain dish is added at once and turns into a stepper
+    await dish('Naan').locator('.mb-step button').last().click();
     if (shots) await c.screenshot({ path: shots + '/1_customer_menu.png' });
     await c.locator('.bar').click();
     await c.fill('input[placeholder^="আপনার নাম"]', 'Demo Customer');

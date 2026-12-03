@@ -67,7 +67,7 @@ const out = []; const ok = (name, pass, note = '') => out.push(`${pass ? 'PASS' 
     const c = await (await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' })).newPage();
     await c.goto(`${BASE}/menu/${slug}`, { waitUntil: 'networkidle' });
     await c.selectOption('select', { index: 9 });
-    await c.locator('.item', { hasText: DISH }).first().locator('.plus').click();
+    await c.locator('.mb-card', { hasText: DISH }).first().locator('.mb-add').click();
     await c.waitForSelector('.sheet', { timeout: 6000 });
     await c.locator('.orow', { hasText: 'Regular' }).locator('input').check();
     await c.locator('.orow', { hasText: 'Extra cheese' }).locator('input').check();

@@ -255,7 +255,7 @@ const QUICK_ACTION_GROUPS = computed(() => {
    fewer than 4. */
 .qa-section { margin-top: 16px; }
 .qa-section:first-of-type { margin-top: 14px; }
-.qa-section-label { font-size: 11px; font-weight: 700; color: var(--mut); text-transform: uppercase; letter-spacing: .03em; margin-bottom: 6px; padding-left: 2px; }
+.qa-section-label { font-size: 12px; font-weight: 700; color: var(--mut); text-transform: uppercase; letter-spacing: .03em; margin-bottom: 6px; padding-left: 2px; }
 .qa-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px 2px; }
 .qa-item { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 2px; border-radius: 16px; text-decoration: none; color: var(--ink); transition: background .15s ease, transform .1s ease; }
 .qa-item:hover { background: var(--panel2, rgba(0, 0, 0, .025)); }
@@ -267,7 +267,7 @@ const QUICK_ACTION_GROUPS = computed(() => {
 .qa-icon.ac-sky { background: var(--skySoft); color: var(--sky); }
 .qa-icon.ac-purple { background: var(--purpleSoft); color: var(--purple); }
 .qa-icon.ac-rose { background: var(--roseSoft); color: var(--rose); }
-.qa-label { font-size: 10.5px; font-weight: 650; text-align: center; line-height: 1.25; color: var(--tx); }
+.qa-label { font-size: 12px; font-weight: 650; text-align: center; line-height: 1.25; color: var(--tx); }
 
 @media (min-width: 560px) {
     .qa-grid { grid-template-columns: repeat(6, 1fr); }
@@ -276,6 +276,6 @@ const QUICK_ACTION_GROUPS = computed(() => {
     .qa-grid { grid-template-columns: repeat(7, 1fr); gap: 6px; }
     .qa-icon { width: 50px; height: 50px; }
     .qa-icon svg { width: 23px; height: 23px; }
-    .qa-label { font-size: 11.5px; }
+    .qa-label { font-size: 12.5px; }
 }
 </style>

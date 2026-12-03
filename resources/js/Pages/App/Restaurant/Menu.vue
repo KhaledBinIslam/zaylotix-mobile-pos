@@ -186,7 +186,7 @@ const addRow = (list) => list.push({ name: '', price: '' });
 .mm-img { position: relative; height: 130px; background: #fff3e6; cursor: pointer; display: flex; align-items: center; justify-content: center; }
 .mm-img img { width: 100%; height: 100%; object-fit: cover; }
 .mm-emoji { font-size: 52px; }
-.mm-station { position: absolute; left: 8px; top: 8px; background: rgba(0,0,0,.6); color: #fff; font-size: 11px; border-radius: 99px; padding: 2px 8px; }
+.mm-station { position: absolute; left: 8px; top: 8px; background: rgba(0,0,0,.6); color: #fff; font-size: 12px; border-radius: 99px; padding: 2px 8px; }
 .mm-body { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 3px; flex: 1; }
 .mm-name { font-weight: 800; font-size: 15px; }
 .mm-sub { font-size: 12px; color: #888; }

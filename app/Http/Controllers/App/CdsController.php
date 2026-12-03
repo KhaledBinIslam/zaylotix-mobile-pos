@@ -3,30 +3,31 @@
 namespace App\Http\Controllers\App;
 
 use App\Http\Controllers\Controller;
-use App\Models\Product;
-use App\Models\ProductCategory;
 use App\Models\TableOrder;
 use App\Models\TableOrderItem;
+use App\Support\MenuBoardData;
+use App\Support\Tenancy;
 use Inertia\Inertia;
 
 /**
- * Customer Display Screen — read-only, meant for a second monitor/tablet
- * facing the customer: browsable menu on one side, live status of today's
- * orders on the other. No cart, no prices editable, nothing here can change
- * any order — it only ever reads.
+ * Customer Display Screen — read-only, meant for a second monitor/tablet facing the customer: the menu like a food-delivery app's
+ * (photos, sizes, prices, what is popular) on one side, the live status of today's orders on the other. No cart, no prices editable,
+ * nothing here can change any order — it only ever reads. The dishes come from the same place as the customer's QR menu
+ * (MenuBoardData), so the two can never disagree about a price or a sold-out dish.
  */
 class CdsController extends Controller
 {
     public function index()
     {
+        $shop = Tenancy::shop();
+        // a dish that is sold out is not shown to the customer here (the QR menu shows it greyed so people know it exists); 'untracked' dishes
+        // are always available, so a stock of 0 never hides them
+        $items = MenuBoardData::items($shop->id, false)->reject(fn ($i) => $i['sold_out'])->values();
+
         return Inertia::render('App/Cds/Index', [
-            // 'untracked' (see Product::STOCK_MODE_*) always shows — a
-            // plain stock>0 filter would silently hide every always-
-            // available cooked dish from the customer-facing menu, since
-            // its stock sits at 0 by design, not because it's unavailable
-            'products' => Product::where(fn ($q) => $q->where('stock_mode', 'untracked')->orWhere('stock', '>', 0))
-                ->orderBy('name')->get(['id', 'name', 'emoji', 'photo_path', 'price', 'category_id', 'stock_mode']),
-            'categories' => ProductCategory::orderBy('name')->get(['id', 'name', 'emoji']),
+            'shop' => ['name' => $shop->name, 'logo_url' => $shop->logo_url, 'area' => $shop->area],
+            'products' => $items,
+            'popular' => MenuBoardData::popularIds($shop->id, $items),
             'todaysOrders' => TableOrder::where('status', 'open')
                 ->whereDate('opened_at', now()->toDateString())
                 ->with(['table:id,name', 'items' => fn ($q) => $q->whereNull('sale_id')->orderBy('id')])

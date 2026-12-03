@@ -30,8 +30,8 @@ class BooksCheckTable extends LedgerTable
     public function note(): array
     {
         return [
-            'bn' => 'রিপোর্ট ও বইয়ের লাভ এক হওয়ার কথা, শুধু কয়েকটা জায়গায় হিসাবের নিয়ম আলাদা (ভ্যাট, HR বেতন …)। সেগুলো নিচে আলাদা লাইনে — শেষে "ব্যাখ্যাহীন" ০ হতে হবে।',
-            'en' => 'The Reports and the books should give the same profit; only a few rules differ (VAT, HR payroll …). Each is its own line below — "unexplained" at the end must be zero.',
+            'bn' => 'রিপোর্ট ও বইয়ের লাভ এক হওয়ার কথা, শুধু কয়েকটা জায়গায় হিসাবের নিয়ম আলাদা (ভ্যাট, স্টকহীন ক্রয়, কুরিয়ারের কম জমা)। সেগুলো নিচে আলাদা লাইনে — শেষে "ব্যাখ্যাহীন" ০ হতে হবে।',
+            'en' => 'The Reports and the books should give the same profit; only a few rules differ (VAT, purchases that added no stock, courier shortages). Each is its own line below — "unexplained" at the end must be zero.',
         ];
     }
 

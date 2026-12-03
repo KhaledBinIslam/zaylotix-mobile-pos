@@ -1,12 +1,15 @@
 <script setup>
-import { Head, useForm } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { Head, useForm, usePage } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import Sheet from '@/Components/Sheet.vue';
 import { useI18n } from '@/composables/useI18n';
 
 defineProps({ expenses: Array, categories: Array, total: Number });
 const { t } = useI18n();
+const page = usePage();
+// salaries paid through the HR screen already reduce profit — a shop that runs payroll must not also type them here
+const hasPayroll = computed(() => (page.props.features || []).includes('hr_payroll'));
 
 const money = (n) => '৳' + Math.round(n).toLocaleString('en-IN');
 
@@ -25,6 +28,7 @@ function save() {
             <div style="color:var(--mut);font-size:13px">{{ t('exp.total') }}</div>
             <div style="font-size:30px;font-weight:850;color:var(--rose)">{{ money(total) }}</div>
         </div>
+        <div v-if="hasPayroll" class="card" style="margin-bottom:12px;font-size:13px;color:var(--mut)">ℹ️ {{ t('exp.payrollNote') }}</div>
         <button class="btn" style="margin-bottom:16px" @click="sheet = true">{{ t('exp.add') }}</button>
 
         <div v-for="x in expenses" :key="x.id" class="row">

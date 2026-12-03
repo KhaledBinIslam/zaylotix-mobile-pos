@@ -31,7 +31,7 @@ final class Books
     {
         return [
             ['bn' => 'ভাড়া (rental), কিস্তি, সার্ভিস/মেরামত টিকেট ও রিজার্ভেশন অগ্রিম — এগুলোর টাকা এখনও এই বইয়ে নেই', 'en' => 'Rentals, instalment plans, service / repair tickets and reservation advances are not in these books yet'],
-            ['bn' => 'পণ্য স্টক-ইন ও ওপেনিং স্টক স্ক্রিন (Purchases ছাড়া) — সেখানে সাপ্লায়ারকে দেওয়া টাকা বইয়ে আসে না; ক্রয় Purchases স্ক্রিনে লিখলে আসে', 'en' => 'Goods received on the stock-in and opening-stock screens (not the Purchases screen) — what was paid there is not here; a purchase recorded on the Purchases screen is'],
+            ['bn' => 'পণ্য স্টক-ইন ও ওপেনিং স্টক স্ক্রিনে সাপ্লায়ারকে দেওয়া টাকা (নগদ / ব্যাংক / বাকি) ২০২৬-১২-০৫ থেকে বইয়ে আসে। তার আগের টাকা, আর সাপ্লায়ার/পেমেন্ট ছাড়া বসানো স্টক (নতুন আর্টিকেল, ওপেনিং স্টক) স্টকের শুরুর ব্যালান্সে থাকে', 'en' => 'What is paid to a supplier on the stock-in and opening-stock screens (cash, bank or on credit) is in the books from 2026-12-05. Earlier payments, and stock added with no supplier or payment (new articles, opening stock), sit in the opening balance of the stock'],
             ['bn' => 'স্টক কাউন্টে মেলানো, হাতে বদলানো স্টক ও এক শাখা থেকে অন্য শাখায় পাঠানো স্টক — স্টকের অঙ্ক বদলায় কিন্তু লাভে ধরা হয় না (রিপোর্টের মতোই)', 'en' => 'Stock-count corrections, stock edited by hand and stock sent between branches change the stock figure but not the profit, as in the Reports'],
             ['bn' => 'কাস্টমার/সাপ্লায়ার খোলার সময় দেওয়া আগের বাকি — অ্যাকাউন্টের শুরুর ব্যালান্সে থাকে', 'en' => "A customer's or supplier's balance entered when they were created sits in the account's opening balance"],
             ['bn' => 'কুরিয়ার চার্জ অ্যাপে টাকা হিসেবে লেখা হয় না, তাই এখানেও নেই', 'en' => 'Courier charges are not recorded as money in the app, so they are not here either'],
@@ -218,7 +218,7 @@ final class Books
         $label = [
             'sales' => ['operating', 1, 'Sales received', 'বিক্রি থেকে প্রাপ্ত'], 'online-pending' => ['operating', 1, 'Sales received', 'বিক্রি থেকে প্রাপ্ত'], 'credit-sale' => ['operating', 1, 'Sales received', 'বিক্রি থেকে প্রাপ্ত'],
             'collection' => ['operating', 2, 'Collected from customers (dues)', 'কাস্টমারের বাকি আদায়'], 'courier-settlement' => ['operating', 3, 'Courier COD received', 'কুরিয়ারের COD জমা'],
-            'return' => ['operating', 4, 'Refunds to customers', 'কাস্টমারকে ফেরত'], 'exchange-change' => ['operating', 4, 'Refunds to customers', 'কাস্টমারকে ফেরত'], 'purchase' => ['operating', 5, 'Purchases paid', 'ক্রয়ে পরিশোধ'],
+            'return' => ['operating', 4, 'Refunds to customers', 'কাস্টমারকে ফেরত'], 'exchange-change' => ['operating', 4, 'Refunds to customers', 'কাস্টমারকে ফেরত'], 'purchase' => ['operating', 5, 'Purchases paid', 'ক্রয়ে পরিশোধ'], 'stock-in' => ['operating', 5, 'Purchases paid', 'ক্রয়ে পরিশোধ'],
             'supplier-payment' => ['operating', 6, 'Paid to suppliers', 'সাপ্লায়ারকে পরিশোধ'], 'supplier-return' => ['operating', 7, 'Received for goods returned to suppliers', 'সাপ্লায়ারকে ফেরত দেওয়া মালের টাকা'],
             'salary' => ['operating', 9, 'Salaries & advances paid', 'বেতন ও অগ্রিম'],
         ];
@@ -322,7 +322,6 @@ final class Books
 
         $items = [
             ['key' => 'vat', 'bn' => 'ভ্যাট আদায় — রিপোর্ট এটাকে লাভে ধরে, বইয়ে এটা সরকারের পাওনা', 'en' => 'VAT collected — the Reports count it as profit, the books as owed to the government', 'amount' => -$nat(Chart::VAT)],
-            ['key' => 'payroll', 'bn' => 'HR স্ক্রিন থেকে দেওয়া বেতন — রিপোর্টের লাভে ধরা হয় না', 'en' => 'Payroll paid through the HR screen — not in the Reports profit', 'amount' => -$nat(Chart::SALARIES)],
             ['key' => 'unstocked', 'bn' => 'ক্রয়, যা স্টকে ওঠেনি — রিপোর্টের লাভে ধরা হয় না', 'en' => 'Purchases that added no stock — not in the Reports profit', 'amount' => -$nat(Chart::UNSTOCKED)],
             ['key' => 'courier', 'bn' => 'কুরিয়ারের কম/বেশি জমা — রিপোর্টে নেই', 'en' => 'Courier shortage / overage — not in the Reports', 'amount' => $nat(Chart::OTHER_INCOME) - $nat(Chart::COURIER_SHORT)],
         ];

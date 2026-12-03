@@ -2,7 +2,7 @@
 import { Head, router, useForm, usePage } from '@inertiajs/vue3';
 import { scanBoxSize } from '@/support/scanBoxSize';
 import { scannerFormats, scannerOptions } from '@/support/scannerConfig';
-import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
+import { ref, reactive, computed, watch, onMounted, onBeforeUnmount } from 'vue';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import Sheet from '@/Components/Sheet.vue';
 import { useI18n } from '@/composables/useI18n';
@@ -183,6 +183,13 @@ useHardwareScanner((code) => handleBarcode(code, (msg) => toast(msg)), hardwareS
 
 // --- pending vs served (separate from kot_printed_at — a kitchen can be
 // mid-prep on something already sent but not yet brought to the table) ---
+// phone / portrait tablet: the menu comes first and the order is one tap away (a bar at the bottom, like the retail POS); on a laptop or a
+// landscape tablet the order stays in its column beside the menu
+const cartOpen = ref(false);
+const orderQty = computed(() => props.order.items.reduce((s, i) => s + Number(i.qty || 0), 0));
+// a line's note and its own discount are rarely needed: they open from "⋯", unless the line already has one (then it is shown)
+const lineMore = reactive({});
+const showExtras = (it) => !!lineMore[it.id] || !!it.note || Number(it.discount) > 0;
 const pendingItems = computed(() => props.order.items.filter((it) => !it.served_at));
 const servedItems = computed(() => props.order.items.filter((it) => it.served_at));
 function toggleServed(item) {
@@ -525,6 +532,11 @@ const grossSplitSubtotal = computed(() => props.order.items
 const billSheet = ref(false);
 const payMode = ref('cash');
 const discount = ref(0);
+// cash handed over -> the change to give back; and a bill part cash, part bKash / Nagad (the bill endpoint takes a list of payments)
+const received = ref(null);
+const splitPay = ref(false);
+const splitCash = ref(null);
+const splitOtherMethod = ref('bkash');
 const customerPhone = ref('');
 const customerName = ref('');
 // same billing-UX simplification as Pos/Index.vue — collapsed by default so
@@ -611,6 +623,19 @@ const serviceCharge = computed(() => {
     return Math.round(Math.max(0, billBaseTotal.value - effectiveDiscount.value) * Number(rate) / 100 * 100) / 100;
 });
 const billTotal = computed(() => Math.max(0, billBaseTotal.value - effectiveDiscount.value) + serviceCharge.value);
+// the next round figures above the bill, the way a customer hands over notes (৳30 bill -> 50, 100 ...)
+const quickCash = computed(() => {
+    const total = Math.ceil(billTotal.value);
+    if (total <= 0) return [];
+    const set = new Set([50, 100, 500, 1000].map((step) => Math.ceil(total / step) * step).filter((n) => n > total));
+    return [...set].sort((a, b) => a - b).slice(0, 3);
+});
+const changeDue = computed(() => (Number(received.value) > 0 ? Number(received.value) - billTotal.value : null));
+const splitCashAmount = computed(() => Math.min(Math.max(Number(splitCash.value) || 0, 0), billTotal.value));
+const splitRest = computed(() => Math.max(0, billTotal.value - splitCashAmount.value));
+const canSplit = computed(() => ['cash', 'bkash', 'nagad'].includes(payMode.value) && billTotal.value > 0);
+const splitReady = computed(() => splitPay.value && canSplit.value && splitCashAmount.value > 0 && splitRest.value > 0);
+watch(payMode, () => { received.value = null; if (!canSplit.value) splitPay.value = false; });
 const billSubmitting = ref(false);
 function openBillSheet() {
     if (splitMode.value && !selectedItemIds.value.length) return;
@@ -643,7 +668,9 @@ async function submitBill() {
         // a discount that fully covers the total legitimately zeroes it —
         // see Pos/Index.vue's buildPayments() for why a real tender must
         // not be sent when there's nothing left to actually collect
-        payments: (payMode.value === 'credit' || payMode.value === 'complimentary' || billTotal.value <= 0) ? [] : [{ method: payMode.value, amount: billTotal.value }],
+        payments: (payMode.value === 'credit' || payMode.value === 'complimentary' || billTotal.value <= 0) ? []
+            : splitReady.value ? [{ method: 'cash', amount: splitCashAmount.value }, { method: splitOtherMethod.value, amount: splitRest.value }]
+            : [{ method: payMode.value, amount: billTotal.value }],
         customer_phone: customerPhone.value,
         customer_name: customerName.value,
         item_ids: splitMode.value ? selectedItemIds.value : undefined,
@@ -763,14 +790,18 @@ onBeforeUnmount(() => {
                  which undid an earlier, already-confirmed-good fix (see git history: cart-first was explicitly validated
                  by the user before this file mirrored a different reference's top-first layout — that reference's layout
                  wasn't actually requested to replace this one). -->
-            <div class="lg:order-3 lg:w-80 lg:shrink-0 lg:sticky lg:top-6 order-panel">
+            <div class="lg:order-3 lg:w-80 lg:shrink-0 lg:sticky lg:top-6 order-panel" :class="{ 'cart-open': cartOpen }">
+                <div class="cart-head">
+                    <div><b style="font-size:17px">{{ displayName }}</b><div style="font-size:13px;color:var(--mut)">{{ orderQty }} {{ t('restaurant.items') }} • {{ money(liveOrderTotal) }}</div></div>
+                    <button class="btn ghost sm" style="width:auto;margin:0;padding:8px 14px" @click="cartOpen = false">✕ {{ t('common.close') }}</button>
+                </div>
                 <div class="card" style="margin-bottom:14px">
                     <div v-if="order.items.length">
                         <div v-if="order.items.length > 1" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-                            <span style="font-size:11px;font-weight:800;color:var(--dim);text-transform:uppercase">{{ t('restaurant.splitBillToggle') }}</span>
+                            <span style="font-size:12px;font-weight:800;color:var(--dim);text-transform:uppercase">{{ t('restaurant.splitBillToggle') }}</span>
                             <button class="btn sm ghost" style="width:auto;padding:4px 12px" @click="toggleSplitMode">{{ splitMode ? t('common.cancel') : t('restaurant.splitBillStart') }}</button>
                         </div>
-                        <div v-if="pendingItems.length" style="font-size:11px;font-weight:800;color:var(--dim);text-transform:uppercase;margin-bottom:4px">{{ t('restaurant.pendingItems') }}</div>
+                        <div v-if="pendingItems.length" style="font-size:12px;font-weight:800;color:var(--dim);text-transform:uppercase;margin-bottom:4px">{{ t('restaurant.pendingItems') }}</div>
                         <div v-for="it in pendingItems" :key="it.id" style="margin-bottom:6px">
                             <div class="cart-line">
                                 <input v-if="splitMode" type="checkbox" style="margin-right:2px" :checked="selectedItemIds.includes(it.id)" @change="toggleItemSelected(it.id)">
@@ -786,21 +817,26 @@ onBeforeUnmount(() => {
                                     <button class="qbtn" @click="incItem(it)">＋</button>
                                 </template>
                             </div>
-                            <div v-if="!splitMode" class="cart-line-discount">
-                                <span>📝</span>
-                                <input v-model="it.note" type="text" maxlength="200" :placeholder="t('restaurant.lineNotePlaceholder')" style="flex:1" @blur="saveItemNote(it)">
+                            <div v-if="!splitMode" class="cart-line-actions">
+                                <button type="button" class="lx" @click="lineMore[it.id] = !lineMore[it.id]">⋯ {{ t('restaurant.lineMore') }}</button>
+                                <button type="button" class="lx ok" @click="toggleServed(it)">✅ {{ t('restaurant.markServed') }}</button>
                             </div>
-                            <div v-if="!splitMode" class="cart-line-discount">
-                                <span>{{ t('pos.itemDiscount') }}</span>
-                                <input v-model.number="it.discount" type="number" inputmode="numeric" placeholder="0" min="0" @blur="saveItemDiscount(it)">
-                            </div>
-                            <button v-if="!splitMode" class="btn sm ghost" style="width:100%" @click="toggleServed(it)">✅ {{ t('restaurant.markServed') }}</button>
+                            <template v-if="!splitMode && showExtras(it)">
+                                <div class="cart-line-discount">
+                                    <span>📝</span>
+                                    <input v-model="it.note" type="text" maxlength="200" :placeholder="t('restaurant.lineNotePlaceholder')" style="flex:1" @blur="saveItemNote(it)">
+                                </div>
+                                <div class="cart-line-discount">
+                                    <span>{{ t('pos.itemDiscount') }}</span>
+                                    <input v-model.number="it.discount" type="number" inputmode="numeric" placeholder="0" min="0" @blur="saveItemDiscount(it)">
+                                </div>
+                            </template>
                         </div>
                         <div v-if="splitMode && selectedItemIds.length" class="card" style="margin:8px 0;padding:8px 12px;background:var(--surface2, var(--card))">
                             <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:700"><span>{{ t('restaurant.splitBillSelectedTotal') }}</span><span>{{ money(splitSubtotal) }}</span></div>
                         </div>
 
-                        <div v-if="servedItems.length" style="font-size:11px;font-weight:800;color:var(--dim);text-transform:uppercase;margin:10px 0 4px">{{ t('restaurant.servedItems') }}</div>
+                        <div v-if="servedItems.length" style="font-size:12px;font-weight:800;color:var(--dim);text-transform:uppercase;margin:10px 0 4px">{{ t('restaurant.servedItems') }}</div>
                         <div v-for="it in servedItems" :key="it.id" class="cart-line" style="opacity:.6">
                             <div class="nm">
                                 <b>{{ it.product_name }}</b>
@@ -944,6 +980,15 @@ onBeforeUnmount(() => {
             </div>
         </div>
 
+        <!-- phone / portrait tablet: the order, one tap away — same bar as the retail POS -->
+        <div class="lg:hidden" style="height:150px"></div>
+        <div v-if="order.items.length && !cartOpen" class="posbar lg:hidden">
+            <button class="btn" @click="cartOpen = true">
+                <span style="display:flex;align-items:center;gap:8px"><span class="cartcount">{{ orderQty }}</span> {{ t('restaurant.viewOrder') }}</span>
+                <span style="margin-left:auto;font-weight:850">{{ money(liveOrderTotal) }}</span>
+            </button>
+        </div>
+
         <!-- barcode scanner overlay -->
         <Teleport to="body">
             <div v-if="scannerOpen" id="scanwrap">
@@ -1034,6 +1079,27 @@ onBeforeUnmount(() => {
                     <button :class="{ on: payMode === 'nagad' }" @click="payMode = 'nagad'">{{ t('pay.nagad') }}</button>
                     <button :class="{ on: payMode === 'credit' }" @click="payMode = 'credit'">{{ t('pay.credit') }}</button>
                 </div>
+                <div v-if="canSplit" class="chips-q">
+                    <button type="button" :class="{ on: splitPay }" @click="splitPay = !splitPay">➗ {{ t('restaurant.splitPay') }}</button>
+                </div>
+                <div v-if="splitPay && canSplit" class="card" style="margin-top:8px">
+                    <label style="font-size:13px;color:var(--mut)">{{ t('restaurant.splitCash') }}</label>
+                    <input v-model.number="splitCash" type="number" inputmode="numeric" min="0" :max="billTotal" placeholder="0">
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px">
+                        <div class="seg" style="flex:1"><button :class="{ on: splitOtherMethod === 'bkash' }" @click="splitOtherMethod = 'bkash'">{{ t('pay.bkash') }}</button><button :class="{ on: splitOtherMethod === 'nagad' }" @click="splitOtherMethod = 'nagad'">{{ t('pay.nagad') }}</button></div>
+                        <b>{{ money(splitRest) }}</b>
+                    </div>
+                </div>
+                <div v-if="payMode === 'cash' && !splitPay && billTotal > 0" style="margin-top:8px">
+                    <label style="font-size:13px;color:var(--mut)">{{ t('restaurant.cashReceived') }}</label>
+                    <input v-model.number="received" type="number" inputmode="numeric" min="0" :placeholder="money(billTotal)">
+                    <div class="chips-q">
+                        <button type="button" @click="received = Math.ceil(billTotal)">{{ t('restaurant.exact') }}</button>
+                        <button v-for="n in quickCash" :key="n" type="button" @click="received = n">{{ money(n) }}</button>
+                    </div>
+                    <div v-if="changeDue !== null && changeDue >= 0" class="change-line">{{ t('restaurant.changeDue') }}: <b>{{ money(changeDue) }}</b></div>
+                    <div v-else-if="changeDue !== null" class="change-line short">{{ t('restaurant.shortBy') }}: <b>{{ money(-changeDue) }}</b></div>
+                </div>
                 <button v-if="isOwner && payMode !== 'complimentary'" type="button" class="btn sm ghost" style="margin-top:8px;color:var(--gold2);border-color:var(--gold2)" @click="payMode = 'complimentary'">🎁 {{ t('pay.complimentary') }}</button>
                 <div v-if="payMode === 'complimentary'" class="card" style="margin-top:8px;background:var(--goldSoft);border-color:var(--gold2)">
                     <div style="font-size:13px;font-weight:700;color:var(--gold2)">🎁 {{ t('pay.complimentaryActiveHint') }}</div>
@@ -1043,6 +1109,10 @@ onBeforeUnmount(() => {
             <div class="field">
                 <label>{{ t('pos.overallDiscount') }}</label>
                 <input v-model.number="discount" type="number" placeholder="0" min="0">
+                <div class="chips-q">
+                    <button v-for="p in [5, 10, 15]" :key="p" type="button" @click="discount = Math.round(billBaseTotal * p / 100)">{{ p }}%</button>
+                    <button v-if="discount" type="button" @click="discount = 0">✕ {{ t('restaurant.clearDiscount') }}</button>
+                </div>
             </div>
             </div>
             <div>

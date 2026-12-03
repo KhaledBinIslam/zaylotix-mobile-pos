@@ -248,6 +248,19 @@ body {
        scrolling the whole page, same as the phone-scroll behavior below */
     .order-panel { max-height: calc(100vh - 2rem); overflow-y: auto; padding-right: 2px; }
 }
+/* phone / portrait tablet (below the laptop layout): the order panel is not above the menu any more — it opens full screen from the bar
+   at the bottom, so a waiter adding dishes always has the menu in front of them */
+.order-panel .cart-head { display: none; }
+@media (max-width: 1023px) {
+    .order-panel { display: none; }
+    .order-panel.cart-open { display: block; position: fixed; inset: 0; z-index: 40; overflow-y: auto; background: var(--bg); padding: 0 14px calc(24px + env(safe-area-inset-bottom)); }
+    .order-panel.cart-open .cart-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; position: sticky; top: 0; z-index: 6; padding: 14px 0 10px; background: var(--bg); border-bottom: 1px solid var(--line); margin-bottom: 10px; }
+}
+/* a cart line's own actions: note / discount open on demand, "served" is one tap */
+.cart-line-actions { display: flex; gap: 8px; margin-top: 4px; }
+.cart-line-actions .lx { flex: 1; min-height: 38px; border: 1px solid var(--line2); background: var(--panel); color: var(--mut); border-radius: 10px; font-size: 13px; font-weight: 650; }
+.cart-line-actions .lx.ok { color: var(--green2); border-color: #9AD8B8; background: var(--greenSoft); }
+
 /* bill total + primary action(s) stay on screen while whatever's above them
    scrolls — reused on the restaurant order panel (scrolls with the page) and
    inside checkout Sheets (scrolls with #sheet, which is its own overflow-y:
@@ -269,10 +282,10 @@ body {
 #top .btitle b { color: #fff; }
 #top .btitle-sub { color: rgba(255, 255, 255, .62); }
 /* the bell / language / logout circles on that navy */
-.topbtn { width: 33px; height: 33px; flex: 0 0 auto; display: flex; align-items: center; justify-content: center; border-radius: 99px; font-weight: 800; color: #fff; background: rgba(255, 255, 255, .12); border: 1.5px solid rgba(255, 255, 255, .26); }
+.topbtn { width: 33px; height: 33px; min-width: 33px; flex: 0 0 auto; display: flex; align-items: center; justify-content: center; border-radius: 99px; font-weight: 800; color: #fff; background: rgba(255, 255, 255, .12); border: 1.5px solid rgba(255, 255, 255, .26); }
 
 #view { flex: 1; overflow-y: auto; padding: 18px 18px 110px; }
-.backbtn { display: inline-flex; align-items: center; gap: 5px; background: none; border: none; padding: 0; margin-bottom: 12px; color: var(--mut); font-size: 13px; font-weight: 650; }
+.backbtn { display: inline-flex; align-items: center; gap: 5px; background: none; border: none; padding: 0; margin-bottom: 6px; min-height: 40px; color: var(--mut); font-size: 14px; font-weight: 650; }
 .expiry-banner { background: var(--goldSoft); border: 1px solid var(--gold); color: var(--gold2); border-radius: 12px; padding: 10px 14px; font-size: 12.5px; font-weight: 600; margin-bottom: 14px; line-height: 1.5; }
 .expiry-banner a { color: inherit; text-decoration: underline; font-weight: 800; white-space: nowrap; }
 .expiry-banner.urgent { background: var(--roseSoft); border-color: var(--rose); color: var(--rose); }
@@ -300,9 +313,9 @@ body {
    card language — clean panel, a confident colored accent bar on the left,
    the number in that same color. Reads "designed", not "tinted". */
 .stat { background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--purple); border-radius: 16px; padding: 15px; box-shadow: 0 1px 2px rgba(23, 21, 45, .05), 0 10px 28px rgba(23, 21, 45, .06); }
-.stat .k { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--mut); display: flex; align-items: center; gap: 6px; }
+.stat .k { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--mut); display: flex; align-items: center; gap: 6px; }
 .stat .v { font-family: var(--font-display); font-size: 24px; font-weight: 700; margin-top: 7px; letter-spacing: -.5px; font-variant-numeric: tabular-nums; }
-.stat .h { font-size: 11px; color: var(--dim); margin-top: 2px; }
+.stat .h { font-size: 12px; color: var(--dim); margin-top: 2px; }
 .stat.gold { border-left-color: var(--gold); }
 .stat.gold .v { color: var(--gold); }
 .stat.mint { border-left-color: var(--mint); }
@@ -325,9 +338,9 @@ body {
 .row .mid span { font-size: 12px; color: var(--mut); }
 .row .end { text-align: right; flex: 0 0 auto; }
 .row .end b { font-size: 15px; font-variant-numeric: tabular-nums; }
-.row .end span { font-size: 11px; color: var(--dim); display: block; }
+.row .end span { font-size: 12px; color: var(--dim); display: block; }
 
-.pill { display: inline-flex; align-items: center; gap: 5px; padding: 4px 11px; border-radius: 99px; font-size: 11.5px; font-weight: 700; }
+.pill { display: inline-flex; align-items: center; gap: 5px; padding: 4px 11px; border-radius: 99px; font-size: 12px; font-weight: 700; }
 .pill.mint { background: var(--greenSoft); color: var(--mint); }
 .pill.rose { background: var(--roseSoft); color: var(--rose); }
 .pill.gold { background: var(--goldSoft); color: var(--gold2); }
@@ -603,12 +616,12 @@ body {
 .pcard .pn { font-weight: 700; font-size: 13.5px; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* pharmacy only in practice -- generic_name is null for every other shop
    type's products, so this line simply never renders for them */
-.pcard .pgeneric { font-size: 10.5px; color: var(--mut); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pcard .pgeneric { font-size: 12px; color: var(--mut); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pcard .pp { color: var(--green); font-weight: 750; margin-top: 2px; font-size: 13px; }
 .pcard.incart { border-color: var(--gold); background: var(--goldSoft); }
 .pcard.occupied { border-color: var(--rose); background: var(--roseSoft); }
 .pcard .qbadge { position: absolute; top: 8px; right: 8px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--gold); color: #fff; font-size: 12px; font-weight: 800; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(242, 106, 27, .4); z-index: 2; }
-.pcard .ps { font-size: 11px; color: var(--dim); margin-top: 1px; }
+.pcard .ps { font-size: 12px; color: var(--dim); margin-top: 1px; }
 .punits { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 12px 12px; }
 
 /* tighter than the default .pcard (which was sized for a product photo
@@ -620,8 +633,30 @@ body {
 .rest-tables-grid .pn { font-size: 12.5px; margin-top: 3px; }
 .rest-tables-grid .pp { font-size: 11.5px; }
 .rest-tables-grid .ps { font-size: 10px; }
+
+/* the tables floor: compact tiles that read at a glance — free, running, food ready to serve, waiting too long */
+.tbl-actions { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; margin-bottom: 12px; }
+.tbl-actions .btn { margin: 0; width: 100%; }
+.tbl-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.tbl-summary .chip { background: var(--panel); border: 1px solid var(--line); border-radius: 99px; padding: 6px 12px; font-size: 13px; color: var(--mut); }
+.tbl-summary .chip b { color: var(--ink); font-weight: 800; }
+.tbl-summary .chip b.occ { color: var(--rose); }
+.tbl-summary .tbl-add { margin: 0 0 0 auto; width: auto; }
+.tbl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 10px; }
+.tbl { display: flex; flex-direction: column; gap: 3px; min-height: 96px; padding: 11px 12px; text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; cursor: pointer; box-shadow: 0 1px 2px rgba(23, 21, 45, .04); }
+.tbl:active { transform: scale(.98); }
+.tbl .tn { font-weight: 800; font-size: 15px; color: var(--ink); }
+.tbl .ts { font-size: 12.5px; font-weight: 700; color: var(--green2); margin-top: auto; }
+.tbl .ta { font-weight: 850; font-size: 16px; color: var(--ink); }
+.tbl .tm, .tbl .tb { font-size: 12px; color: var(--mut); line-height: 1.45; }
+.tbl .tb .g { color: var(--green2); }
+.tbl .tb .a { color: var(--gold2); }
+.tbl.occ { background: var(--roseSoft); border-color: #F3B8BA; border-left: 4px solid var(--rose); }
+.tbl.warn:not(.rdy) { background: var(--goldSoft); border-color: #F5C69C; border-left: 4px solid var(--gold); }
+.tbl.rdy { background: var(--greenSoft); border-color: #9AD8B8; border-left: 4px solid var(--green); }
+
 .upill { background: var(--greenSoft); color: var(--green); border: 1px solid var(--line2); border-radius: 8px; padding: 5px 9px; font-size: 11px; font-weight: 700; white-space: nowrap; }
-.cart-line-discount { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; font-size: 11.5px; color: var(--mut); }
+.cart-line-discount { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; font-size: 12px; color: var(--mut); }
 .cart-line-discount input { width: 78px; padding: 5px 8px; font-size: 12.5px; text-align: right; }
 /* position:fixed, not sticky — sticky only "catches" once its own natural
    flow position (at the END of the product grid, inside #view's own
@@ -701,7 +736,7 @@ body {
 .tabbar button { white-space: nowrap; padding: 9px 15px; border-radius: 99px; background: var(--panel); border: 1px solid var(--line); font-size: 13px; font-weight: 650; color: var(--mut); }
 .tabbar button.on { background: var(--gold); color: #fff; border-color: var(--gold); }
 
-.brandbar { background: var(--ink); color: #DCEBE1; font-size: 11px; text-align: center; padding: 6px 12px; letter-spacing: .2px; font-weight: 500; }
+.brandbar { background: var(--ink); color: #DCEBE1; font-size: 12px; text-align: center; padding: 6px 12px; letter-spacing: .2px; font-weight: 500; }
 .brandbar a { color: var(--gold); font-weight: 700; text-decoration: none; }
 
 /* align-items: safe center falls back to start-alignment instead of
@@ -825,3 +860,20 @@ input[type="checkbox"], input[type="radio"] { width: 18px; height: 18px; accent-
    barcode and it is read — the old frame (66% wide, nearly square) was neither the box's size nor, on a phone, where the box was. */
 .scan-frame { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: var(--scan-w, min(92%, 480px)); height: var(--scan-h, 170px); border: 3px solid var(--gold); border-radius: 14px; box-shadow: 0 0 0 100vmax rgba(0, 0, 0, .45); z-index: 4; box-sizing: border-box; }
 .scan-manual { position: absolute; left: 18px; right: 18px; bottom: calc(30px + env(safe-area-inset-bottom)); z-index: 6; }
+
+/* touch screens (phone, tablet): the header circles and the small ghost buttons get a fingertip-sized hit area */
+@media (pointer: coarse) {
+    .topbtn { width: 42px; height: 42px; min-width: 42px; }
+    .btn.sm, .btn.ghost.sm { min-height: 42px; }
+    .qbtn { min-width: 44px; min-height: 44px; }
+}
+
+/* quick choices under an input: cash received, discount in percent, split payment */
+.chips-q { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.chips-q button { min-height: 40px; padding: 0 14px; border: 1px solid var(--line2); background: var(--panel); border-radius: 99px; font-weight: 700; font-size: 13.5px; color: var(--ink); }
+.chips-q button.on { background: var(--purple); border-color: var(--purple); color: #fff; }
+.change-line { margin-top: 8px; font-size: 15px; color: var(--green2); }
+.change-line.short { color: var(--rose); }
+
+/* small status pills read at 12px everywhere (some pages used to shrink them to 11px) */
+.pill, span.pill { font-size: 12px; }

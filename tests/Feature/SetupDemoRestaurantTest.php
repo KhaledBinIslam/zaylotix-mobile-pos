@@ -169,7 +169,7 @@ class SetupDemoRestaurantTest extends TestCase
         $c = Books::check([$shop->id], '2000-01-01', now()->toDateString());
         $this->assertEquals(0.0, $c['unexplained']);
         $by = array_column($c['items'], 'amount', 'key');
-        $this->assertEquals(0.0, $by['payroll'], 'salaries are the "Salary" expense, once — not a second time through payroll');
+        $this->assertArrayNotHasKey('payroll', $by);
         $this->assertEquals(0.0, $by['vat']);
         $this->assertSame(0, DB::table('salary_payments')->where('shop_id', $shop->id)->count());
     }

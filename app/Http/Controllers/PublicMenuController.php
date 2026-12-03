@@ -8,6 +8,7 @@ use App\Models\Shop;
 use App\Models\TableOrder;
 use App\Models\TableOrderItem;
 use App\Support\IngredientConsumption;
+use App\Support\MenuBoardData;
 use App\Support\MenuOptions;
 use App\Support\Tenancy;
 use Illuminate\Http\Request;
@@ -46,29 +47,15 @@ class PublicMenuController extends Controller
                 $t->update(['qr_token' => Str::lower(Str::random(12))]);
             }
 
-            $products = Product::withoutGlobalScopes()->where('shop_id', $shop->id)->where('show_in_catalog', true)
-                ->whereDoesntHave('variants')->with('category:id,name,name_en,emoji')->orderBy('name')->get();
+            $items = MenuBoardData::items($shop->id, true);
 
             return Inertia::render('Public/TableMenu', [
                 'shop' => ['name' => $shop->name, 'logo_url' => $shop->logo_url, 'area' => $shop->area],
                 'slug' => $slug,
                 'tables' => $tables->map(fn ($t) => ['name' => $t->name, 'token' => $t->qr_token])->values(),
                 'selected' => (string) $request->query('t', ''),
-                'items' => $products->map(fn (Product $p) => [
-                    'id' => $p->id,
-                    'name' => $p->name,
-                    'name_en' => $p->name_en,
-                    'emoji' => $p->emoji,
-                    'photo_url' => $p->photo_url,
-                    'price' => (float) ($p->discount_price ?? $p->price),
-                    'category' => $p->category?->name ?? 'অন্যান্য',
-                    'category_emoji' => $p->category?->emoji ?? '🍽',
-                    'sold_out' => $this->soldOut($p),
-                    'description' => $p->description,
-                    'prep' => $p->prep_minutes,
-                    'variations' => $p->menu_variations ?? [],
-                    'addons' => $p->menu_addons ?? [],
-                ])->values(),
+                'items' => $items,
+                'popular' => MenuBoardData::popularIds($shop->id, $items),
             ]);
         } finally {
             Tenancy::clear();
@@ -166,14 +153,5 @@ class PublicMenuController extends Controller
         }
 
         return response()->json(['ok' => true] + $result);
-    }
-
-    private function soldOut(Product $p): bool
-    {
-        if ($p->isStockTracked()) {
-            return (float) $p->stock <= 0;
-        }
-
-        return $p->stock_mode === Product::STOCK_MODE_TOGGLE && ! $p->isMarkedAvailable();
     }
 }

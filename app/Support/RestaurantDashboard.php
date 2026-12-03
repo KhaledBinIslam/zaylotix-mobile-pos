@@ -3,11 +3,17 @@
 namespace App\Support;
 
 use App\Models\Courier;
+use App\Models\Customer;
+use App\Models\Damage;
 use App\Models\Ingredient;
+use App\Models\IngredientWaste;
 use App\Models\OnlineOrder;
+use App\Models\Product;
 use App\Models\Sale;
 use App\Models\SaleItem;
+use App\Models\Supplier;
 use App\Models\TableOrder;
+use App\Models\WorkPeriod;
 
 /**
  * What a restaurant owner or cashier needs the moment the app opens: today's money, orders by type, what the kitchen is
@@ -19,12 +25,17 @@ class RestaurantDashboard
 {
     /**
      * @param  bool  $withProfit  the estimated gross profit is an accounting figure: only for people who may see Reports
-     * @param  array<string,bool>  $has  which optional modules the shop has (ingredient_tracking, online_business)
+     * @param  array<string,bool>  $has  which optional modules the shop has (ingredient_tracking, online_business, suppliers)
+     * @param  array<string,bool>  $caps  what the person may see beyond the basics ('customers': who owes the restaurant)
      */
-    public static function build(bool $withProfit, array $has): array
+    public static function build(bool $withProfit, array $has, array $caps = []): array
     {
         $today = now()->toDateString();
         $stats = Reports::rangeStats($today, $today);
+        // like for like: yesterday up to the same time of day (comparing a morning with a whole yesterday would always read as a slump)
+        $cut = now()->format('H:i:s');
+        $soFarToday = (float) Sale::query()->live()->whereDate('date', $today)->sum('total');
+        $yesterdaySoFar = (float) Sale::query()->live()->whereDate('date', now()->subDay()->toDateString())->where('time', '<=', $cut)->sum('total');
 
         $types = Sale::query()->whereDate('date', $today)->where('sale_type', '<>', 'exchange')
             ->selectRaw("sum(case when sale_type = 'online' then 1 else 0 end) as online")
@@ -54,6 +65,9 @@ class RestaurantDashboard
         $out = [
             'today' => [
                 'sales' => round((float) $stats['salesAmt'], 2),
+                // yesterday up to this very time, and how today compares with it
+                'yesterday_same_time' => round($yesterdaySoFar, 2),
+                'vs_yesterday_pct' => $yesterdaySoFar > 0 ? (int) round(($soFarToday - $yesterdaySoFar) / $yesterdaySoFar * 100) : null,
                 'orders' => (int) $stats['count'],
                 'dine_in' => $dineIn, 'takeaway' => $takeaway, 'delivery' => $delivery, 'online' => $online,
                 'expenses' => round((float) $stats['exp'] + (float) $stats['dmg'], 2),
@@ -96,6 +110,40 @@ class RestaurantDashboard
                 'owing' => $owing->take(4)->map(fn ($r) => ['name' => $names[$r->courier_id] ?? '—', 'owed' => round((float) $r->owed, 2), 'orders' => (int) $r->n])->values()->all(),
             ];
         }
+
+        // who owes the restaurant, and (for the people who see the accounts) whom the restaurant owes — the first thing an owner asks
+        $out['dues'] = null;
+        if (! empty($caps['customers'])) {
+            $owing = Customer::query()->where('due', '>', 0);
+            $out['dues'] = [
+                'customers' => round((float) (clone $owing)->sum('due'), 2),
+                'customer_count' => (int) (clone $owing)->count(),
+                'suppliers' => $withProfit && ! empty($has['suppliers']) ? round((float) Supplier::query()->where('payable', '>', 0)->sum('payable'), 2) : null,
+            ];
+        }
+
+        // what needs a look right now — every line is a real figure from the screens it points to, never a made-up alert
+        $attention = [];
+        $late = $kitchen->filter(fn ($o) => $o->opened_at && $o->opened_at->diffInMinutes(now(), false) >= 20)->count();
+        if ($late > 0) {
+            $attention[] = ['key' => 'kitchen_late', 'n' => $late];
+        }
+        if (($out['ingredients']['low_count'] ?? 0) > 0) {
+            $attention[] = ['key' => 'ingredients_low', 'n' => (int) $out['ingredients']['low_count']];
+        }
+        $soldOut = Product::query()->where('stock_mode', Product::STOCK_MODE_TOGGLE)->where('stock', '<=', 0)->count();
+        if ($soldOut > 0) {
+            $attention[] = ['key' => 'sold_out', 'n' => $soldOut];
+        }
+        $waste = (float) IngredientWaste::query()->whereDate('date', $today)->sum('loss') + (float) Damage::query()->whereDate('date', $today)->sum('loss');
+        if ($waste > 0) {
+            $attention[] = ['key' => 'waste_today', 'amount' => round($waste, 2)];
+        }
+        $shift = WorkPeriod::query()->whereNull('closed_at')->first();
+        if ($shift && $shift->opened_at && $shift->opened_at->diffInHours(now(), false) >= 14) {
+            $attention[] = ['key' => 'shift_long', 'n' => (int) $shift->opened_at->diffInHours(now(), false)];
+        }
+        $out['attention'] = $attention;
 
         return $out;
     }

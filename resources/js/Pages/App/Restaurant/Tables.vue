@@ -105,14 +105,10 @@ onBeforeUnmount(() => clearInterval(pollTimer));
              pick a table / takeaway / delivery afterward from the order
              screen itself — this is now the primary, most prominent action
              on this page instead of tapping a table being the only way in -->
-        <button class="btn" style="margin-bottom:8px;background:var(--gold)" @click="startNewOrder">
-            🍽 {{ t('restaurant.newOrder') }}
-        </button>
-        <!-- kept as a one-tap shortcut for a customer who's clearly not
-             sitting down at all — skips even the order-type step -->
-        <button class="btn ghost sm" style="margin-bottom:14px" @click="startTakeaway">
-            🥡 {{ t('restaurant.newTakeaway') }}
-        </button>
+        <div class="tbl-actions">
+            <button class="btn" @click="startNewOrder">🍽 {{ t('restaurant.newOrder') }}</button>
+            <button class="btn ghost" @click="startTakeaway">🥡 {{ t('restaurant.newTakeaway') }}</button>
+        </div>
 
         <div v-if="takeawayOrders.length" style="margin-bottom:14px">
             <div class="sechead"><h2>{{ t('restaurant.activeTakeaway') }}</h2></div>
@@ -136,43 +132,31 @@ onBeforeUnmount(() => clearInterval(pollTimer));
             </div>
         </div>
 
-        <div class="grid2" style="margin-bottom:14px">
-            <div class="stat rose">
-                <div class="k">{{ t('restaurant.occupied') }}</div>
-                <div class="v">{{ occupiedCount }} / {{ tables.length }}</div>
-            </div>
-            <div class="stat mint">
-                <div class="k">{{ t('restaurant.runningTotal') }}</div>
-                <div class="v">{{ money(runningTotal) }}</div>
-            </div>
+        <div class="tbl-summary">
+            <span class="chip"><b class="occ">{{ occupiedCount }}</b> / {{ tables.length }} {{ t('restaurant.occupied') }}</span>
+            <span class="chip"><b>{{ money(runningTotal) }}</b> {{ t('restaurant.runningTotal') }}</span>
+            <button class="btn ghost sm tbl-add" @click="addSheet = true">{{ t('restaurant.addTable') }}</button>
         </div>
 
-        <button class="btn ghost sm" style="margin-bottom:14px" @click="addSheet = true">{{ t('restaurant.addTable') }}</button>
-
-        <div class="pgrid rest-tables-grid">
-            <div
-                v-for="tb in tables" :key="tb.id" class="pcard"
-                :class="{ occupied: tb.status === 'occupied' }"
+        <div class="tbl-grid">
+            <button
+                v-for="tb in tables" :key="tb.id" type="button" class="tbl"
+                :class="{ occ: tb.status === 'occupied', rdy: tb.ready_count > 0, warn: tb.opened_minutes >= 90 }"
                 @click="tb.status === 'occupied' ? goToOrder(tb) : freeTableTapped()"
             >
-                <button class="pcard-main" style="cursor:pointer">
-                    <div class="em">{{ tb.status === 'occupied' ? '🍽' : '🪑' }}</div>
-                    <div class="pn">{{ tb.name }}</div>
-                    <div v-if="tb.status === 'occupied'" class="pp">{{ money(tb.total) }} <span style="color:var(--dim);font-weight:500">/ {{ tb.item_count }} {{ t('restaurant.items') }}</span></div>
-                    <div class="ps">
-                        <span v-if="tb.status === 'occupied'" style="color:var(--rose)">{{ t('restaurant.occupied') }}</span>
-                        <span v-else style="color:var(--green)">{{ t('restaurant.free') }}</span>
-                    </div>
-                    <div v-if="tb.status === 'occupied'" style="font-size:10.5px;color:var(--mut);margin-top:4px;line-height:1.5">
-                        <div v-if="tb.waiter_name">🧑‍🍳 {{ tb.waiter_name }}</div>
-                        <div v-if="tb.order_source && tb.order_source !== 'dine_in'">{{ tb.order_source === 'delivery' ? '🛵' : '🥡' }} {{ tb.order_source === 'delivery' ? t('restaurant.sourceDelivery') : t('restaurant.sourceTakeaway') }}</div>
-                        <div v-if="tb.opened_at">🕒 {{ tb.opened_at }}</div>
-                        <div v-if="tb.ready_count" style="color:var(--green,#16803c);font-weight:800">✅ {{ t('restaurant.readyToServe', { n: tb.ready_count }) }}</div>
-                        <div v-if="tb.has_unprinted" style="color:var(--gold2);font-weight:700">⏳ {{ t('restaurant.kotPending') }}</div>
-                    </div>
-                </button>
-                <button v-if="tb.status !== 'occupied'" class="btn sm ghost" style="margin-top:6px" @click.stop="removeTable(tb)">{{ t('common.delete') }}</button>
-            </div>
+                <span class="tn">{{ tb.name }}</span>
+                <template v-if="tb.status === 'occupied'">
+                    <span class="ta">{{ money(tb.total) }}</span>
+                    <span class="tm">{{ tb.item_count }} {{ t('restaurant.items') }}<template v-if="tb.opened_at"> · 🕒 {{ tb.opened_at }}</template></span>
+                    <span class="tb">
+                        <b v-if="tb.ready_count" class="g">✅ {{ t('restaurant.readyToServe', { n: tb.ready_count }) }}</b>
+                        <b v-else-if="tb.has_unprinted" class="a">⏳ {{ t('restaurant.kotPending') }}</b>
+                        <span v-if="tb.order_source && tb.order_source !== 'dine_in'"> {{ tb.order_source === 'delivery' ? '🛵' : '🥡' }}</span>
+                        <span v-if="tb.waiter_name"> 🧑‍🍳 {{ tb.waiter_name }}</span>
+                    </span>
+                </template>
+                <span v-else class="ts">● {{ t('restaurant.free') }}</span>
+            </button>
         </div>
         <div v-if="!tables.length" class="empty"><div class="big">🍽</div>{{ t('restaurant.noTables') }}</div>
 
@@ -183,6 +167,15 @@ onBeforeUnmount(() => clearInterval(pollTimer));
                 <div v-if="form.errors.name" style="color:var(--rose);font-size:12px;margin-top:6px">{{ form.errors.name }}</div>
             </div>
             <button class="btn" :disabled="form.processing" @click="addTable">{{ form.processing ? '...' : t('stock.save') }}</button>
+            <div class="card" style="margin-top:16px">
+                <div style="font-weight:800;margin-bottom:4px">{{ t('restaurant.manageTables') }}</div>
+                <div style="font-size:12.5px;color:var(--mut);margin-bottom:8px">{{ t('restaurant.manageTablesHint') }}</div>
+                <div v-for="tb in tables" :key="'m' + tb.id" style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)">
+                    <span>{{ tb.name }}</span>
+                    <button v-if="tb.status !== 'occupied'" class="btn sm ghost" style="width:auto;margin:0" @click="removeTable(tb)">{{ t('common.delete') }}</button>
+                    <span v-else style="font-size:12px;color:var(--dim)">{{ t('restaurant.occupied') }}</span>
+                </div>
+            </div>
         </Sheet>
 
         <Sheet v-model="settingsSheet" :title="t('common.settings')">

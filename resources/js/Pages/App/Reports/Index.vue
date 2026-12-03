@@ -176,6 +176,7 @@ function heatColor(count) {
             <div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)"><span style="color:var(--mut)">{{ t('rep.cogs') }}</span><b style="color:var(--mut)">−{{ money(stats.cogs) }}</b></div>
             <div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)"><span style="color:var(--mut)">{{ t('rep.grossProfit') }}</span><b style="color:var(--green)">{{ money(stats.grossProfit) }}</b></div>
             <div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)"><span style="color:var(--mut)">{{ t('rep.expenses') }}</span><b style="color:var(--rose)">−{{ money(stats.exp) }}</b></div>
+            <div v-if="stats.payroll > 0" style="display:flex;justify-content:space-between;padding:0 0 7px 14px;border-bottom:1px solid var(--line);font-size:12.5px;color:var(--mut)"><span>{{ t('rep.ofWhichPayroll') }}</span><span>{{ money(stats.payroll) }}</span></div>
             <div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)"><span style="color:var(--mut)">{{ t('rep.damage') }}</span><b style="color:var(--rose)">−{{ money(stats.dmg) }}</b></div>
             <div style="display:flex;justify-content:space-between;padding:10px 0 2px;font-size:18px;font-weight:850"><span>{{ t('rep.netProfitLabel') }}</span><b :style="{ color: stats.net >= 0 ? 'var(--green)' : 'var(--rose)' }">{{ money(stats.net) }}</b></div>
         </div>
@@ -527,7 +528,7 @@ function heatColor(count) {
             <div class="sechead"><h2>{{ t('rep.heatmap') }}</h2></div>
             <div class="card" style="margin-bottom:14px;overflow-x:auto">
                 <div style="font-size:12px;color:var(--mut);margin-bottom:10px">{{ t('rep.heatmapHint') }}</div>
-                <table style="border-collapse:collapse;font-size:10.5px">
+                <table style="border-collapse:collapse;font-size:12px">
                     <thead>
                         <tr>
                             <th style="padding:2px 6px"></th>

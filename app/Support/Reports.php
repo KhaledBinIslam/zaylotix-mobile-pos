@@ -8,6 +8,7 @@ use App\Models\Expense;
 use App\Models\IngredientWaste;
 use App\Models\Payment;
 use App\Models\PreparationItem;
+use App\Models\SalaryPayment;
 use App\Models\Product;
 use App\Models\ProductBatch;
 use App\Models\ProductVariant;
@@ -23,6 +24,21 @@ use App\Models\User;
 
 class Reports
 {
+    /**
+     * What payroll cost the business between two dates (by the day it was paid, like an expense): what was paid out PLUS the part taken
+     * back from a salary advance — the advance itself was cash handed out earlier and was never an expense, so the salary is the cost the
+     * day it is settled. Owner decision 2026-12-03: salaries paid through the HR screen reduce net profit everywhere the profit is shown
+     * (until then they took money out of the drawer but no profit figure felt them).
+     *
+     * @param  array<int>|null  $shopIds  null = the current shop (tenant scope); a list = exactly those shops
+     */
+    public static function payrollCost(?array $shopIds, string $from, string $to): float
+    {
+        $q = $shopIds === null ? SalaryPayment::query() : SalaryPayment::withoutGlobalScopes()->whereIn('shop_id', $shopIds);
+
+        return (float) $q->whereDate('paid_date', '>=', $from)->whereDate('paid_date', '<=', $to)->sum(\Illuminate\Support\Facades\DB::raw('net_paid + advance_deduction'));
+    }
+
     public static function rangeStats(string $from, string $to): array
     {
         $inRange = fn ($query) => $query->whereDate('date', '>=', $from)->whereDate('date', '<=', $to);
@@ -69,7 +85,10 @@ class Reports
         $cogs = $totalCostIssued - $costRecovered;
         $grossProfit = $salesAmt - $cogs;
 
-        $exp = (float) $inRange(Expense::query())->sum('amount');
+        // expenses = the Expense rows plus payroll paid through the HR screen (owner decision 2026-12-03); `payroll` is also returned on its
+        // own so a breakdown can show it as a line of its own
+        $payroll = self::payrollCost(null, $from, $to);
+        $exp = (float) $inRange(Expense::query())->sum('amount') + $payroll;
         // damage / wastage = damaged or expired PRODUCTS plus the INGREDIENTS a restaurant threw away (owner decision 2026-12-02:
         // ingredient wastage reduces net profit, the way other restaurant systems treat it)
         $wasteIngredients = (float) $inRange(IngredientWaste::query())->sum('loss');
@@ -85,7 +104,7 @@ class Reports
 
         $net = $grossProfit - $exp - $dmg;
 
-        return compact('grossSales', 'returnsTotal', 'salesAmt', 'cogs', 'grossProfit', 'exp', 'dmg', 'wasteIngredients', 'vat', 'net') + [
+        return compact('grossSales', 'returnsTotal', 'salesAmt', 'cogs', 'grossProfit', 'exp', 'payroll', 'dmg', 'wasteIngredients', 'vat', 'net') + [
             'count' => (clone $countedSalesQuery)->count(),
         ];
     }
@@ -129,6 +148,10 @@ class Reports
         $expenses = $scope(Expense::query())->selectRaw('DATE(date) as d, SUM(amount) as amt')->groupBy('d')->pluck('amt', 'd');
         $damages = $scope(Damage::query())->selectRaw('DATE(date) as d, SUM(loss) as amt')->groupBy('d')->pluck('amt', 'd');
         $ingredientWaste = $scope(IngredientWaste::query())->selectRaw('DATE(date) as d, SUM(loss) as amt')->groupBy('d')->pluck('amt', 'd');
+        // payroll is paid on a day like an expense (by paid_date), so the expense column of a day carries it
+        $payrollByDay = SalaryPayment::withoutGlobalScopes()->whereIn('shop_id', $shopIds)
+            ->whereDate('paid_date', '>=', $from)->whereDate('paid_date', '<=', $to)
+            ->selectRaw('DATE(paid_date) as d, SUM(net_paid + advance_deduction) as amt')->groupBy('d')->pluck('amt', 'd');
 
         $rows = [];
         $totals = ['count' => 0, 'gross_sales' => 0.0, 'returns' => 0.0, 'sales' => 0.0, 'gross_profit' => 0.0, 'expense' => 0.0, 'damage' => 0.0, 'net' => 0.0];
@@ -142,7 +165,7 @@ class Reports
             $ret = (float) ($r->refund ?? 0);
             $netSales = $gross - $ret;
             $gp = $netSales - ($issuedCost - (float) ($r->cost ?? 0));
-            $exp = (float) ($expenses[$k] ?? 0);
+            $exp = (float) ($expenses[$k] ?? 0) + (float) ($payrollByDay[$k] ?? 0);
             $dmg = (float) ($damages[$k] ?? 0) + (float) ($ingredientWaste[$k] ?? 0);
             $row = [
                 'date' => $k, 'count' => (int) ($s->cnt ?? 0), 'gross_sales' => round($gross, 2), 'returns' => round($ret, 2),
@@ -189,7 +212,8 @@ class Reports
         $cogs = $totalCostIssued - $costRecovered;
         $grossProfit = $salesAmt - $cogs;
 
-        $exp = (float) $inRange(Expense::query())->sum('amount');
+        $payroll = self::payrollCost($shopIds, $from, $to);
+        $exp = (float) $inRange(Expense::query())->sum('amount') + $payroll;
         $wasteIngredients = (float) $inRange(IngredientWaste::query())->sum('loss');
         $dmg = (float) $inRange(Damage::query())->sum('loss') + $wasteIngredients;
         $vat = (float) (clone $countedSalesQuery)->sum('vat');
@@ -207,7 +231,7 @@ class Reports
             'profit' => round((float) $r->profit_sum, 2),
         ])->sortByDesc('total')->values()->all();
 
-        return compact('grossSales', 'returnsTotal', 'salesAmt', 'cogs', 'grossProfit', 'exp', 'dmg', 'wasteIngredients', 'vat', 'net', 'byBranch') + [
+        return compact('grossSales', 'returnsTotal', 'salesAmt', 'cogs', 'grossProfit', 'exp', 'payroll', 'dmg', 'wasteIngredients', 'vat', 'net', 'byBranch') + [
             'count' => (clone $countedSalesQuery)->count(),
         ];
     }
@@ -242,6 +266,11 @@ class Reports
             ->whereDate('date', '>=', $from)->whereDate('date', '<=', $to)
             ->selectRaw('shop_id, SUM(amount) as total')->groupBy('shop_id')->get()->keyBy('shop_id');
 
+        // payroll paid through the HR screen is an expense of the branch too (see payrollCost)
+        $payrollByBranch = SalaryPayment::withoutGlobalScopes()->whereIn('shop_id', $shopIds)
+            ->whereDate('paid_date', '>=', $from)->whereDate('paid_date', '<=', $to)
+            ->selectRaw('shop_id, SUM(net_paid + advance_deduction) as total')->groupBy('shop_id')->pluck('total', 'shop_id');
+
         $dueByBranch = Customer::withoutGlobalScopes()->whereIn('shop_id', $shopIds)
             ->selectRaw('shop_id, SUM(due) as total')->groupBy('shop_id')->get()->keyBy('shop_id');
 
@@ -266,7 +295,7 @@ class Reports
             'profit' => round((float) ($salesByBranch->get($s->id)->profit_sum ?? 0), 2),
             // D7: each branch's own stock figure, valued by the same rule as the Accounts card (lots at their own cost)
             'stock_value' => round(StockValuation::total($s->id), 2),
-            'expenses_total' => round((float) ($expenseByBranch->get($s->id)->total ?? 0), 2),
+            'expenses_total' => round((float) ($expenseByBranch->get($s->id)->total ?? 0) + (float) ($payrollByBranch[$s->id] ?? 0), 2),
             'customer_due' => round((float) ($dueByBranch->get($s->id)->total ?? 0), 2),
             'supplier_payable' => round((float) ($payableByBranch->get($s->id)->total ?? 0), 2),
             'employee_count' => (int) ($employeeByBranch->get($s->id)->cnt ?? 0),
