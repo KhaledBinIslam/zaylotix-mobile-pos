@@ -44,6 +44,8 @@ class DemoArticleCatalog
         'কালো' => 'BK', 'সাদা' => 'WT', 'নেভি ব্লু' => 'NV', 'আকাশি' => 'SKY',
         'ধূসর' => 'GR', 'মেরুন' => 'MR', 'ক্রিম' => 'CRM', 'গোলাপি' => 'PK',
         'লাল' => 'RD', 'নীল' => 'BL', 'সবুজ' => 'GRN', 'ব্রাউন' => 'BR',
+        // English-named colours (Roxie's demo) — same three-letter style the article form's colour-code settings produce
+        'Black' => 'BLK', 'Chocolate' => 'CHO', 'White' => 'WHT',
     ];
 
     /** @param  array<string, array>  $catalog  one of the consts above */
