@@ -548,3 +548,10 @@ Rentals, instalment plans, service tickets and reservation advances; goods recei
 - Opt-in: deploying changes nothing for any existing shop until an admin switches the feature on (only restaurants created from now, and the demo, get it).
 - The opening balance of an account is *derived* (recorded balance − movements): wherever the app moves a balance without leaving a record (list above) it is approximate, and says so.
 - No migration, no change to any existing flow; one front-end change (the hub group) needs the rebuilt assets, which are committed.
+
+### 14.7 The deploy (2026-12-03, on the owner's words "commit gp go")
+- Commit `a6aebe05`, pushed; production pulled to it after a database backup (`zaylotix-pos-2026-12-03_090311.sql`). **No migration** ("Nothing to migrate"); `db:seed --class=FeatureSeeder` added the feature row (id 61); caches cleared; the demo restaurant's history rebuilt with `--rebuild-history` (demo shop 399 only: 9,561 bills, 246 expenses).
+- `zaylotix:self-check --sweep`: 114 pages tried, 78 opened, 0 problems — **0 FAIL, 0 SLOW**.
+- **Read-only verification on production** (one SSH session, `SET SESSION TRANSACTION READ ONLY`): the feature belongs to shop 399 only and new restaurants get it from the config; the demo's books — 1,593 vouchers, 0 not balanced; cash 1,00,000, bank 5,00,000 and capital 6,00,000 open exactly; receivable, COD, payable, advances, prepaid orders, goods out for delivery and loans open at 0; the balancing line equals the opening stock (৳1,41,136.87); books profit = Reports profit less the ৳510 courier shortage, **0 unexplained**; no payroll rows; every online bill and COD amount consistent; cash balance = 1,00,000 + every cash movement (difference 0.00). The four paying shops still balance with 0 unexplained.
+- Live: the site, login, the QR menu and the asset manifest answer 200; the manifest is byte-identical to the build that was tested.
+- Rollback, if ever needed: `git reset --hard 892f86ba` on the server (there is no migration to undo); the demo shop can be rebuilt again at any time.
