@@ -7,7 +7,7 @@ import { useI18n } from '@/composables/useI18n';
 
 const props = defineProps({ tables: Array });
 const { t, lang } = useI18n();
-const GROUPS = [['sales', 'dt.group.sales', '🧾'], ['accounts', 'dt.group.accounts', '💰'], ['kitchen', 'dt.group.kitchen', '👨‍🍳'], ['purchase', 'dt.group.purchase', '🛒'], ['people', 'dt.group.people', '👥']];
+const GROUPS = [['sales', 'dt.group.sales', '🧾'], ['accounts', 'dt.group.accounts', '💰'], ['books', 'dt.group.books', '📚'], ['kitchen', 'dt.group.kitchen', '👨‍🍳'], ['purchase', 'dt.group.purchase', '🛒'], ['people', 'dt.group.people', '👥']];
 const grouped = computed(() => GROUPS.map(([k, label, icon]) => ({ k, label, icon, items: props.tables.filter((x) => x.group === k) })).filter((g) => g.items.length));
 const txt = (o) => (lang.value === 'en' ? o.en : o.bn) || o.bn;
 </script>

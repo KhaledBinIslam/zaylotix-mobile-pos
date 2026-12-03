@@ -44,7 +44,7 @@ class SetupDemoRestaurant extends Command
     private const NAME = 'স্পাইস গার্ডেন রেস্টুরেন্ট';
 
     private const FEATURES = [
-        'memo_whatsapp', 'memo_print', 'restaurant_tables', 'purchases', 'damages', 'low_stock_alerts', 'accounts', 'expenses',
+        'memo_whatsapp', 'memo_print', 'restaurant_tables', 'purchases', 'damages', 'low_stock_alerts', 'accounts', 'accounting_ledger', 'expenses',
         'reports', 'export', 'cashier_management', 'activity_log', 'suppliers', 'returns', 'stock_count', 'hr_payroll', 'ingredient_tracking', 'online_business',
     ];
 
@@ -472,6 +472,8 @@ class SetupDemoRestaurant extends Command
                 if ($isToday && $at->gt($now)) {
                     $at = $now->copy()->subMinutes(mt_rand(5, 200));
                 }
+                // a cancelled, failed or returned order took no prepayment; everything else the customer prepaid is already in the bank
+                $prepaid = $prepaid && ! in_array($status, ['cancelled', 'failed', 'returned'], true);
                 $delivered = $status === 'delivered';
                 $deliveredAt = $delivered ? $at->copy()->addMinutes(mt_rand(35, 80)) : null;
                 if ($deliveredAt && $deliveredAt->gt($now)) {
@@ -479,8 +481,8 @@ class SetupDemoRestaurant extends Command
                 }
                 $saleId = DB::table('sales')->insertGetId([
                     'shop_id' => $shop->id, 'user_id' => $owner, 'invoice_no' => 'INV-'.$invoice, 'date' => $at->toDateString(), 'time' => $at->toTimeString(),
-                    'subtotal' => $sub, 'discount' => 0, 'is_complimentary' => 0, 'service_charge' => 0, 'vat' => 0, 'total' => $sub, 'profit' => $sub - $cost,
-                    'payment_mode' => $prepaid ? 'bkash' : 'cash', 'sale_type' => 'online', 'counted_in_reports' => $delivered ? 1 : 0,
+                    'subtotal' => $sub, 'discount' => 0, 'is_complimentary' => 0, 'service_charge' => $delivery, 'vat' => 0, 'total' => $sub + $delivery, 'profit' => $sub - $cost,
+                    'payment_mode' => 'split', 'sale_type' => 'online', 'counted_in_reports' => $delivered ? 1 : 0,
                     'voided_at' => $status === 'cancelled' ? $at : null, 'voided_reason' => $status === 'cancelled' ? 'অর্ডার বাতিল' : null,
                     'created_at' => $at, 'updated_at' => $at,
                 ]);
@@ -488,8 +490,12 @@ class SetupDemoRestaurant extends Command
                     'shop_id' => $shop->id, 'sale_id' => $saleId, 'product_id' => $i['p']->id, 'product_name' => $i['p']->name, 'unit_factor' => 1,
                     'qty' => $i['qty'], 'price' => $i['p']->price, 'discount' => 0, 'cost' => $i['p']->cost, 'created_at' => $at, 'updated_at' => $at,
                 ], $items));
-                DB::table('sale_payments')->insert(['shop_id' => $shop->id, 'sale_id' => $saleId, 'method' => $prepaid ? 'bkash' : 'cod', 'amount' => $sub, 'created_at' => $at, 'updated_at' => $at]);
                 $cod = $prepaid ? $delivery : $sub + $delivery;
+                if ($prepaid) {
+                    DB::table('sale_payments')->insert(['shop_id' => $shop->id, 'sale_id' => $saleId, 'method' => 'bkash', 'amount' => $sub, 'created_at' => $at, 'updated_at' => $at]);
+                    $bankIn += $sub; // the order form puts a prepayment into the bank balance at once, delivered or not
+                }
+                DB::table('sale_payments')->insert(['shop_id' => $shop->id, 'sale_id' => $saleId, 'method' => 'cod', 'amount' => $cod, 'created_at' => $at, 'updated_at' => $at]);
                 $chCounter[$ch['id']]++;
                 $orderId = DB::table('online_orders')->insertGetId([
                     'shop_id' => $shop->id, 'channel_id' => $ch['id'], 'sale_id' => $saleId, 'order_number' => $ch['prefix'].'-'.$chCounter[$ch['id']], 'status' => $status,
@@ -501,9 +507,6 @@ class SetupDemoRestaurant extends Command
                     $weekCogs[$wk] = ($weekCogs[$wk] ?? 0) + $cost;
                     foreach ($items as $i) {
                         $use($i['p']->id, (float) $i['qty'], $wk);
-                    }
-                    if ($prepaid) {
-                        $bankIn += $sub;
                     }
                     $onlineRows[] = ['id' => $orderId, 'courier' => $rider['id'], 'cod' => $cod, 'day' => $deliveredAt->toDateString()];
                 }
@@ -517,7 +520,7 @@ class SetupDemoRestaurant extends Command
                 $exp[] = ['Rent', 'দোকান ভাড়া', 85000, 'bank'];
             }
             if ($day === 28) {
-                $exp[] = ['Salary', 'কর্মচারীদের বেতন', $this->payMonth($shop, $d, $employees), 'cash'];
+                $exp[] = ['Salary', 'কর্মচারীদের বেতন', $this->monthSalaries($employees), 'cash'];
             }
             if ($day === 15) {
                 $exp[] = ['Electricity', 'বিদ্যুৎ বিল', 21000 + mt_rand(-3000, 4000), 'cash'];
@@ -594,8 +597,12 @@ class SetupDemoRestaurant extends Command
         $this->line('  '.($invoice - (int) 1000).' টি বিল ও '.DB::table('expenses')->where('shop_id', $shop->id)->count().' টি খরচ লেখা হলো।');
     }
 
-    /** pays every employee for the month ending on $d (a salary_payments row each, with the odd bonus or absence deduction) and returns the total paid out */
-    private function payMonth(Shop $shop, Carbon $d, array $employees): float
+    /**
+     * What the month's salaries come to — every employee's basic pay with the odd bonus or absence deduction. It is booked ONCE, as the
+     * owner's "Salary" expense: the HR payroll screen (salary_payments) would take the same money out of the drawer a second time, so this
+     * demo does not write payroll rows (the owner can run payroll live on the demo, which then does).
+     */
+    private function monthSalaries(array $employees): float
     {
         $total = 0.0;
         foreach ($employees as $e) {
@@ -603,11 +610,6 @@ class SetupDemoRestaurant extends Command
             $absent = mt_rand(1, 100) <= 12 ? mt_rand(1, 2) : 0;
             $deduct = round((float) $e->basic_salary / 30 * $absent, 2);
             $net = round((float) $e->basic_salary + $bonus - $deduct, 2);
-            DB::table('salary_payments')->insert([
-                'shop_id' => $shop->id, 'employee_id' => $e->id, 'month' => $d->format('Y-m'), 'basic_salary' => $e->basic_salary, 'present_days' => 30 - $absent, 'absent_days' => $absent,
-                'attendance_deduction' => $deduct, 'bonus' => $bonus, 'advance_deduction' => 0, 'net_paid' => $net, 'method' => 'cash', 'paid_date' => $d->toDateString(),
-                'created_at' => $d->copy()->setTime(17, 0), 'updated_at' => $d->copy()->setTime(17, 0),
-            ]);
             $total += $net;
         }
 

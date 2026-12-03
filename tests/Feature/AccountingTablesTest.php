@@ -341,7 +341,7 @@ class AccountingTablesTest extends TestCase
 
     public function test_every_registered_table_still_opens_with_the_new_statement_mode(): void
     {
-        $this->p3Boot(['reports', 'expenses', 'purchases', 'restaurant_tables', 'ingredient_tracking', 'online_business', 'hr_payroll', 'suppliers']);
+        $this->p3Boot(['reports', 'expenses', 'purchases', 'restaurant_tables', 'ingredient_tracking', 'online_business', 'hr_payroll', 'suppliers', 'accounting_ledger']);
         foreach (TableRegistry::all() as $key => $def) {
             Tenancy::clear();
             Tenancy::forgetShopCache();

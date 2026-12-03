@@ -263,7 +263,7 @@ return [
         // those aren't how a restaurant's menu items work
         'features' => [
             'memo_print', 'memo_whatsapp', 'restaurant_tables', 'purchases', 'damages', 'low_stock_alerts',
-            'accounts', 'expenses', 'reports', 'export', 'vat', 'cashier_management', 'activity_log',
+            'accounts', 'accounting_ledger', 'expenses', 'reports', 'export', 'vat', 'cashier_management', 'activity_log',
         ],
         'categories' => [
             ['name' => 'ভাত-তরকারি', 'name_en' => 'Rice & Curry', 'emoji' => '🍛'],

@@ -16,6 +16,8 @@ final class TableRegistry
             new PurchasesTable, new ExpensesTable, new EmployeesTable,
             new ProfitLossTable, new BalanceSheetTable, new DailySalesTable, new MonthlySalesTable, new ExpenseSummaryTable, new FoodCostTable,
             new ReceivablesTable, new PayablesTable, new SupplierPaymentsTable, new CashClosingTable, new CashLedgerTable, new IngredientWasteTable,
+            new ChartOfAccountsTable, new JournalEntriesTable, new GeneralLedgerTable, new TrialBalanceTable, new CashBankBookTable, new CashFlowTable,
+            new CustomerLedgerTable, new SupplierLedgerTable, new BooksCheckTable,
         ])->keyBy(fn (TableDefinition $d) => $d->key())->all();
     }
 

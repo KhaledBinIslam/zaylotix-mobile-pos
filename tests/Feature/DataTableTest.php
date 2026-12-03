@@ -26,7 +26,7 @@ class DataTableTest extends TestCase
 
     private $owner;
 
-    private array $features = ['reports', 'expenses', 'purchases', 'restaurant_tables', 'ingredient_tracking', 'online_business', 'hr_payroll', 'suppliers', 'accounts'];
+    private array $features = ['reports', 'expenses', 'purchases', 'restaurant_tables', 'ingredient_tracking', 'online_business', 'hr_payroll', 'suppliers', 'accounts', 'accounting_ledger'];
 
     private function boot(): void
     {

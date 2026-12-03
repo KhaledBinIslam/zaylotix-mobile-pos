@@ -93,6 +93,10 @@ class FeatureSeeder extends Seeder
             // accounts — money the shop is tracking
             ['key' => 'accounts', 'label_bn' => 'হিসাব-নিকাশ', 'label_en' => 'Accounts & balance sheet', 'category' => 'accounts', 'description' => 'Assets, liabilities, capital and net worth in one view.'],
             ['key' => 'expenses', 'label_bn' => 'খরচ ব্যবস্থাপনা', 'label_en' => 'Expense tracking', 'category' => 'accounts', 'description' => 'Record shop expenses (rent, salary, utilities) and their effect on cash/bank balance.'],
+            // opt-in per shop (granted to restaurants by default): the derived double-entry books — chart of accounts, journal,
+            // general ledger, trial balance, cash & bank book, cash flow, customer/supplier ledgers. A read-only view built from the
+            // shop's own records (see App\Support\Ledger); nothing is stored, nothing else changes.
+            ['key' => 'accounting_ledger', 'label_bn' => 'অ্যাকাউন্টিং বই (জার্নাল, লেজার, ট্রায়াল ব্যালান্স)', 'label_en' => 'Accounting books (journal, ledger, trial balance)', 'category' => 'accounts', 'description' => 'Chart of accounts, journal entries, general ledger, trial balance, cash & bank book, cash flow and customer / supplier ledgers — derived from the shop\'s own records, read-only.'],
             ['key' => 'partners', 'label_bn' => 'পার্টনার হিসাব', 'label_en' => 'Partner accounts', 'category' => 'accounts', 'description' => 'Multi-owner investment and profit-share tracking within one shop.'],
             // opt-in only — not granted by default to any business type, an
             // admin/owner turns it on specifically for a shop that has staff

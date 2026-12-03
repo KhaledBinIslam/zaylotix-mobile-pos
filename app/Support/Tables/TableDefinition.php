@@ -31,7 +31,7 @@ abstract class TableDefinition
         return ['bn' => '', 'en' => ''];
     }
 
-    /** sales | kitchen | purchase | people — where the hub lists it */
+    /** sales | accounts | books | kitchen | purchase | people — where the hub lists it */
     abstract public function group(): string;
 
     /**
@@ -46,6 +46,12 @@ abstract class TableDefinition
     public function note(): array
     {
         return ['bn' => '', 'en' => ''];
+    }
+
+    /** a how-to hint of this table's own (shown above it); null = the shared one for tables / statements */
+    public function how(): ?array
+    {
+        return null;
     }
 
     /** computed lines (see StatementTable) rather than a page of records */

@@ -104,7 +104,7 @@ class DataTableController extends Controller
             'def' => [
                 'key' => $def->key(), 'title' => $def->title(), 'description' => $def->description(),
                 'columns' => $columns->map(fn ($c) => collect($c)->except('sort')->put('sortable', ! empty($c['sort']))->all())->values(),
-                'filters' => $filters, 'showsDate' => $def->showsDateFilter(), 'statement' => false, 'singleBranch' => false, 'note' => $def->note(),
+                'filters' => $filters, 'showsDate' => $def->showsDateFilter(), 'statement' => false, 'singleBranch' => false, 'note' => $def->note(), 'how' => $def->how(),
             ],
             'rows' => $rows,
             'meta' => ['page' => $page->currentPage(), 'per_page' => $page->perPage(), 'total' => $page->total(), 'last_page' => $page->lastPage(), 'from' => $page->firstItem(), 'to' => $page->lastItem()],
@@ -161,7 +161,7 @@ class DataTableController extends Controller
             'def' => [
                 'key' => $def->key(), 'title' => $def->title(), 'description' => $def->description(),
                 'columns' => $columns->map(fn ($c) => collect($c)->except('sort')->put('sortable', false)->all())->values(),
-                'filters' => $filters, 'showsDate' => $def->showsDateFilter(), 'statement' => true, 'singleBranch' => $def->singleBranch(), 'note' => $def->note(),
+                'filters' => $filters, 'showsDate' => $def->showsDateFilter(), 'statement' => true, 'singleBranch' => $def->singleBranch(), 'note' => $def->note(), 'how' => $def->how(),
             ],
             'rows' => $rows,
             'meta' => ['page' => 1, 'per_page' => max($n, 1), 'total' => $n, 'last_page' => 1, 'from' => $n ? 1 : 0, 'to' => $n],

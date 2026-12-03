@@ -65,6 +65,7 @@ export const translations = {
     'dt.hubSub': { bn: 'সব হিসাব টেবিলে — খুঁজুন, ফিল্টার করুন, সাজান, Excel/CSV নিন, প্রিন্ট করুন', en: 'All records in tables: search, filter, sort, export to Excel/CSV and print' },
     'dt.group.sales': { bn: 'বিক্রি ও ডেলিভারি', en: 'Sales & delivery' },
     'dt.group.accounts': { bn: 'হিসাব ও আর্থিক রিপোর্ট', en: 'Accounts & financial reports' },
+    'dt.group.books': { bn: 'অ্যাকাউন্টিং বই (জার্নাল, লেজার)', en: 'Accounting books (journal, ledger)' },
     'dt.how': { bn: 'খুঁজুন, তারিখ ও ফিল্টার বেছে নিন, কলাম সাজান — তারপর Excel/CSV নিন বা প্রিন্ট করুন। সারির তীর চাপলে বিস্তারিত দেখা যায়।', en: 'Search, pick a date range and filters, sort a column — then download Excel/CSV or print. Tap the arrow on a row for details.' },
     'dt.howStatement': { bn: 'তারিখ বেছে নিন, হিসাব সাথে সাথে বদলে যাবে। Excel/CSV নিন বা প্রিন্ট করুন। সংখ্যাগুলো রিপোর্ট ও অ্যাকাউন্টস পেজের হিসাব থেকেই নেওয়া।', en: 'Pick a period and the statement updates. Download Excel/CSV or print. The figures come from the same numbers as the Reports and Accounts pages.' },
     'menu.how': { bn: 'খাবারে ট্যাপ করে ছবি, দাম, রান্নার সময়, সাইজ ও অ্যাড-অন ঠিক করুন। সুইচ দিয়ে আজকের জন্য আছে/শেষ করুন।', en: 'Tap a dish to set its photo, price, prep time, sizes and add-ons. Use the switch to mark it available or sold out for today.' },
