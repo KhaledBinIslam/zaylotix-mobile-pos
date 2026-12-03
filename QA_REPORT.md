@@ -635,3 +635,33 @@ Backup → `git pull` → `optimize:clear` (no migration, no front-end build in 
 - **Nothing else was touched:** in the four minutes around the run, 0 rows were created and 0 updated in any other shop (shops, products, variants, categories, units, users, suppliers, customers, sales, payments, expenses, serial counters); the feature catalog and the footwear business-type row were not modified. A coarser "last 3 hours" count had shown other shops' rows — those are ordinary work of paying shops, all earlier than the run (Liberty Bali entering articles 12:25–13:08; Baby Park & Liberty's own sales and customers 12:54–13:58).
 - Live: the login page and the asset manifest answer 200.
 - Rollback, if ever needed: `php artisan shop:setup-roxie --rollback` (allowed while the shop has no sale), or restore the backup above.
+
+## 17. Daily Khata: cash in hand, expense and cash taken out (2026-12-03) — built and tested locally; **not yet committed or deployed** (needs the owner's "commit gp go")
+
+### 17.1 The ask
+The clients want, inside the Daily Khata, how much cash is in the till, how much was spent, and how much was **withdrawn** (cash taken out) — made pleasant to use, fully working, nothing wrong, and in sync at once.
+
+### 17.2 What was built (no new table, no migration; one controller line reworded)
+- **"এখন ক্যাশে আছে" card** at the top: the shop's real cash balance (the same `shops.cash_balance` the Accounts page and the cash ledger show — summed over the chosen branches), with the bank / mobile-banking balance under it.
+- **Four cards** — sales, expense, **cash taken out (তোলা)**, net profit — and a **তোলা column** in the day table (– on a day with none). Expense and profit are the figures the khata always had.
+- **"টাকা তুললাম" button** → a sheet that writes through the cash ledger's own endpoint (so every other screen agrees at once): amount, quick amounts (500 / 1,000 / 2,000 / 5,000), a reason, a live **"cash left after this"** preview and a warning when it is more than the cash in hand. A **"খরচ লিখুন"** shortcut opens the expense screen.
+- **"কে কখন কত তুলেছেন" list** for the chosen period: who, the day, the reason, the branch when several are shown, the amount; partners marked.
+- **Live:** the screen refreshes just its two data blocks every 5 s (skipping a hidden tab and while the sheet is open), so what another device writes appears here by itself; a small "live — last updated hh:mm:ss" line says so. One refresh costs ~55 ms for a month on the 9,600-bill demo shop (~150 ms for a whole year).
+- **"Taken" means exactly:** a cash withdrawal written in the cash ledger + a partner's withdrawal paid from **cash**. Not counted: a deposit, a cash→bank move, a bank-paid partner withdrawal, an expense, a supplier or salary payment. It is the owner's own use, so it **does not reduce net profit** (stated on the screen).
+- Who sees it: the owner, and staff with the **accounts** permission, in a shop with the accounts feature (the Accounts page's own rule). Everyone else gets the khata exactly as before — no cash figure, no extra column. On production every shop (paying and demo) already has the accounts feature; one staff user has `reports` without `accounts` and keeps the old view.
+- The cash-ledger's success message was a bare English "Transaction recorded." — it now says what was written, in Bengali ("ক্যাশ থেকে … টাকা উত্তোলন হয়েছে।").
+
+### 17.3 Deliberately NOT built
+- **Day-end cash for a PAST day.** The app keeps only today's cash balance, not a daily snapshot, and deriving an old day by walking back through the records would be a guess for any shop that uses instalments, rentals or service tickets (not in the books yet). The exact way is a nightly snapshot of the cash balance — it needs the server cron (still pending) and the owner's decision. "Cash now", and every day's expense and cash taken, are exact.
+
+### 17.4 Verification
+- **PHP 2,241 passed (17,419 assertions), 0 failed** — the earlier 2,234 plus 7 new (`DailyKhataCashTest`): the khata's cash = the raw cash balance = the Accounts page = the cash ledger after a sale, cash and bank expenses, a withdrawal, a deposit, a cash→bank move and cash / bank partner withdrawals; withdrawals counted once, on their own day, only inside the range; another shop's cash and withdrawals (also by a forged branch id) never show; accounts permission and feature gating; all-branches sums; the two-prop live refresh carries the new figures. **Vitest 416 passed.**
+- **Real browser on MariaDB, two devices (`tests/QA/browser/khata-cash.js`, 19 checks PASS):** a deposit and an expense written on the laptop reached the phone's khata by themselves in 0.5 s and 4.1 s; the phone's own withdrawal updated the cash card in 0.3 s; the too-big amount previews a negative balance and warns; the list names who and why; the cash equals the cash ledger's; no sideways scroll; no console errors.
+- Local self-check sweep (MariaDB): Roxie shop — 114 pages tried, 61 opened, 0 problems; restaurant demo — 114 / 90 / 0; **0 FAIL, 0 SLOW**.
+- **Production, read-only (SELECT only):** every shop, paying or demo, has reports + accounts + expenses; nothing written.
+
+### 17.5 When approved
+Backup → `git pull` → `optimize:clear` (no migration; the front-end build is committed) → `zaylotix:self-check --sweep` → read-only check on production → live check of the page. Rollback: `git reset --hard dc4d3a98` (nothing in the database changes).
+
+### 17.6 Environment note
+During this work the **C: drive of the development computer filled up completely** (0 GB free) and the tools started failing; nothing was deleted by us (this project's temp files were ~60 MB). After space was freed, all commands ran with their temp folder on D: so the run would not fill C: again.

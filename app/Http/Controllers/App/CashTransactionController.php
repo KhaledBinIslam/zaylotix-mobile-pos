@@ -79,7 +79,8 @@ class CashTransactionController extends Controller
             Activity::log('cash.'.$data['type'], $this->describe($data['type'], $amount), $transaction, ['amount' => $amount]);
         });
 
-        return back()->with('success', 'Transaction recorded.');
+        // the screen toasts this text — say what was written, in Bengali like the rest of the app (it was a bare English "Transaction recorded.")
+        return back()->with('success', $this->describe($data['type'], (float) $data['amount']));
     }
 
     private function describe(string $type, float $amount): string

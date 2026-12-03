@@ -39,6 +39,43 @@ class Reports
         return (float) $q->whereDate('paid_date', '>=', $from)->whereDate('paid_date', '<=', $to)->sum(\Illuminate\Support\Facades\DB::raw('net_paid + advance_deduction'));
     }
 
+    /**
+     * Cash the owner or a partner took out of the till between two dates — the "তোলা" (withdrawn) figure of the Daily Khata.
+     * Exactly the money that left the CASH drawer for the owner's own use, read straight from the records that moved it:
+     *  - a cash withdrawal written in the cash ledger (cash_transactions, type withdraw), and
+     *  - a partner's withdrawal paid from cash (partner_transactions, type withdrawal, method cash).
+     * Not counted, because they are something else: an expense, a supplier or salary payment, a cash→bank transfer, and a partner's
+     * withdrawal paid from the bank.
+     *
+     * @param  array<int>  $shopIds  exactly these shops (the tenant scope is bypassed on purpose — an owner may look at all branches)
+     * @return array{total: float, by_day: array<string,float>, entries: list<array<string,mixed>>} entries = the newest $entryLimit, newest first
+     */
+    public static function cashTaken(array $shopIds, string $from, string $to, int $entryLimit = 30): array
+    {
+        $manual = \Illuminate\Support\Facades\DB::table('cash_transactions as t')->leftJoin('users as u', 'u.id', '=', 't.user_id')
+            ->whereIn('t.shop_id', $shopIds)->where('t.type', 'withdraw')
+            ->whereDate('t.date', '>=', $from)->whereDate('t.date', '<=', $to)
+            ->get(['t.id', 't.shop_id', 't.date', 't.amount', 't.note', 't.to_label', 'u.name as by_name'])
+            ->map(fn ($r) => ['date' => substr((string) $r->date, 0, 10), 'amount' => round((float) $r->amount, 2), 'by' => $r->by_name, 'note' => $r->note ?: $r->to_label,
+                'partner' => false, 'shop_id' => (int) $r->shop_id, 'sort' => 'a'.str_pad((string) $r->id, 12, '0', STR_PAD_LEFT)]);
+        $partners = \Illuminate\Support\Facades\DB::table('partner_transactions as t')->join('partners as p', 'p.id', '=', 't.partner_id')
+            ->whereIn('t.shop_id', $shopIds)->where('t.type', 'withdrawal')->where('t.method', 'cash')
+            ->whereDate('t.date', '>=', $from)->whereDate('t.date', '<=', $to)
+            ->get(['t.id', 't.shop_id', 't.date', 't.amount', 't.note', 'p.name as by_name'])
+            ->map(fn ($r) => ['date' => substr((string) $r->date, 0, 10), 'amount' => round((float) $r->amount, 2), 'by' => $r->by_name, 'note' => $r->note,
+                'partner' => true, 'shop_id' => (int) $r->shop_id, 'sort' => 'b'.str_pad((string) $r->id, 12, '0', STR_PAD_LEFT)]);
+
+        $all = $manual->concat($partners);
+        $byDay = $all->groupBy('date')->map(fn ($rows) => round((float) $rows->sum('amount'), 2))->all();
+
+        return [
+            'total' => round((float) $all->sum('amount'), 2),
+            'by_day' => $byDay,
+            // newest day first; inside a day the later entry first (a made-up sort key keeps manual and partner rows in a stable order)
+            'entries' => $all->sortByDesc(fn ($e) => $e['date'].$e['sort'])->take($entryLimit)->values()->map(fn ($e) => collect($e)->except('sort')->all())->all(),
+        ];
+    }
+
     public static function rangeStats(string $from, string $to): array
     {
         $inRange = fn ($query) => $query->whereDate('date', '>=', $from)->whereDate('date', '<=', $to);
