@@ -118,6 +118,28 @@ class ShoeQuickIsolationTest extends TestCase
             ->where('isHeadOffice', true)->has('branchList', 3));
     }
 
+    public function test_a_login_lands_on_the_button_dashboard_for_the_switch_shop_only(): void
+    {
+        // the login page quietly pre-loads POS, which leaves /app/pos as the intended URL — that must not skip this shop's dashboard
+        [$shoe, $ownerShoe] = $this->createShopWithOwner(userAttrs: ['password' => 'secret1234']);
+        $this->grantFeature($shoe, 'shoe_quick');
+        $this->withSession(['url.intended' => url('/app/pos')])->post('/login', ['login' => $ownerShoe->phone, 'password' => 'secret1234'])
+            ->assertRedirect(route('app.home'));
+        auth('web')->logout();
+
+        // a real deep link still wins
+        $this->withSession(['url.intended' => url('/app/shoe/stock')])->post('/login', ['login' => $ownerShoe->phone, 'password' => 'secret1234'])
+            ->assertRedirect(url('/app/shoe/stock'));
+        auth('web')->logout();
+
+        // every other shop keeps the sell-first landing, with or without the pre-loaded intended URL
+        [, $plain] = $this->createShopWithOwner(userAttrs: ['password' => 'secret1234']);
+        $this->withSession(['url.intended' => url('/app/pos')])->post('/login', ['login' => $plain->phone, 'password' => 'secret1234'])
+            ->assertRedirect(url('/app/pos'));
+        auth('web')->logout();
+        $this->post('/login', ['login' => $plain->phone, 'password' => 'secret1234'])->assertRedirect(route('app.pos'));
+    }
+
     public function test_nothing_of_the_new_work_is_wired_into_global_providers_or_observers(): void
     {
         // a global listener or observer would cost every shop; the New Valance work must live only behind the switch

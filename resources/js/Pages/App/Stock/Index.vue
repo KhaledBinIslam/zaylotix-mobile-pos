@@ -1246,6 +1246,11 @@ useKeyboardShortcuts({
             <div class="ava">👟</div><div class="mid"><b>নতুন আর্টিকেল</b><span>ম্যানুফ্যাকচার + কস্ট + রং×সাইজ গ্রিড — এক স্ক্রিনে</span></div><div class="end">›</div>
         </Link>
 
+        <!-- New Valance (shoe_quick) only: the same "new article" door, opening that shop's own one-screen Add product / Restock page -->
+        <Link v-if="features.includes('shoe_quick')" :href="route('app.shoe.add')" class="row" style="margin-bottom:12px" data-test="stock-new-article">
+            <div class="ava">👟</div><div class="mid"><b>{{ t('more.articleCreateTitle') }}</b><span>{{ t('more.articleCreateSub') }}</span></div><div class="end">›</div>
+        </Link>
+
         <!-- was previously only reachable as a side-effect of editing a
              specific product's unit dropdown ("or type a new unit") — a
              direct, standalone link here too, right where a shop owner is

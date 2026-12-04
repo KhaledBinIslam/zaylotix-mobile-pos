@@ -19,8 +19,8 @@ class ShoeProductService
     /** the colour chips every shop of this kind starts with (config of the setup command; the shop's own list lives in default_variant_colors) */
     public const DEFAULT_COLORS = ['Black', 'Brown', 'White', 'Beige', 'Gold', 'Rose', 'Red', 'Silver', 'Pink', 'Khaki', 'Mustard', 'Green', 'Purple', 'Blue'];
 
-    /** the short form shown on a chip; the stored value is always the full name */
-    public const SHORT = ['Black' => 'Blk', 'Brown' => 'Brw', 'Gold' => 'Gld', 'Silver' => 'Sil'];
+    /** no abbreviations: a chip shows the full colour name (Blk/Brw/Gld/Sil read like typos on the live site) */
+    public const SHORT = [];
 
     /** colours and sizes live on the business's MAIN shop, so both counters (and the head office) show the same chips */
     public static function rootShop(?Shop $shop = null): ?Shop

@@ -26,6 +26,12 @@ class DefaultLandingRoute
 {
     public static function for(User $user): string
     {
+        // New Valance (shoe_quick) only: its nine-button dashboard IS the home screen, so a login (or a counter switch) lands there, one tap from POS.
+        // Every other shop keeps the sell-first rule above, untouched.
+        if ($user->shop?->hasFeature('shoe_quick')) {
+            return 'app.home';
+        }
+
         return $user->hasPermission('pos') ? 'app.pos' : 'app.home';
     }
 }

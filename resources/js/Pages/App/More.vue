@@ -87,6 +87,11 @@ const quickLinks = computed(() => [
         icon: '👟', label: t('more.articleCreateTitle'), href: route('app.articles.create'),
     },
     {
+        // New Valance (shoe_quick) only: its own one-screen Add product / Restock page is the "new article" door
+        show: hasPerm('stock') && features.value.includes('shoe_quick'),
+        icon: '👟', label: t('more.articleCreateTitle'), href: route('app.shoe.add'),
+    },
+    {
         show: hasPerm('stock'),
         icon: '📦', label: t('nav.stock'), href: route('app.stock'),
     },
@@ -727,6 +732,9 @@ onMounted(() => {
                 worked out it was never there, so each one gets its own row.
             -->
             <Link v-if="hasPerm('stock') && features.includes('article_series')" :href="route('app.articles.create')" class="row">
+                <div class="ava">👟</div><div class="mid"><b>{{ t('more.articleCreateTitle') }}</b><span>{{ t('more.articleCreateSub') }}</span></div><div class="end">›</div>
+            </Link>
+            <Link v-if="hasPerm('stock') && features.includes('shoe_quick')" :href="route('app.shoe.add')" class="row" data-test="more-new-article">
                 <div class="ava">👟</div><div class="mid"><b>{{ t('more.articleCreateTitle') }}</b><span>{{ t('more.articleCreateSub') }}</span></div><div class="end">›</div>
             </Link>
             <Link v-if="hasPerm('stock') && features.includes('article_series')" :href="route('app.articles.sizeGroupSettings.edit')" class="row">

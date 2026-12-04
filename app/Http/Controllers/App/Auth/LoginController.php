@@ -35,6 +35,12 @@ class LoginController extends Controller
             return back()->withErrors(['login' => __('Your subscription is inactive. Please contact the admin.')]);
         }
 
+        // New Valance (shoe_quick) only: the login page quietly pre-loads the POS screen (app.js prefetchSellPage), which leaves "/app/pos" as the session's
+        // intended URL — so a login always jumped past the shop's button dashboard. That automatic one is dropped for this shop; a real deep link still works.
+        if ($user->shop->hasFeature('shoe_quick') && rtrim((string) parse_url((string) $request->session()->get('url.intended'), PHP_URL_PATH), '/') === '/app/pos') {
+            $request->session()->forget('url.intended');
+        }
+
         return redirect()->intended(route(DefaultLandingRoute::for($user)));
     }
 
