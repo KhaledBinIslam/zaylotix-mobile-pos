@@ -1,0 +1,22 @@
+// New Valance (shoe_quick) — dashboard, theme and shared words
+export default {
+    'shoe.home.addProduct': { bn: 'পণ্য যোগ', en: 'Add product' },
+    'shoe.home.pos': { bn: 'বিক্রি (POS)', en: 'POS' },
+    'shoe.home.exchange': { bn: 'এক্সচেঞ্জ', en: 'Exchange' },
+    'shoe.home.label': { bn: 'বারকোড লেবেল', en: 'Barcode label' },
+    'shoe.home.labelSettings': { bn: 'লেবেল ও প্রিন্টার সেটিং', en: 'Label & printer settings' },
+    'shoe.home.stock': { bn: 'স্টকে কী আছে', en: 'Available stock' },
+    'shoe.home.sales': { bn: 'বিক্রির হিসাব', en: 'Sales summary' },
+    'shoe.home.bill': { bn: 'বিল / রিসিপ্ট', en: 'Bill / receipt' },
+    'shoe.home.logout': { bn: 'লগআউট', en: 'Logout' },
+    'shoe.home.night': { bn: 'রাতের মোড', en: 'Night mode' },
+    'shoe.home.day': { bn: 'দিনের মোড', en: 'Day mode' },
+    'shoe.home.pickBranch': { bn: 'কাউন্টার বদলান', en: 'Switch counter' },
+    'shoe.home.headOffice': { bn: 'হেড অফিস', en: 'Head office' },
+    'shoe.common.save': { bn: 'সংরক্ষণ', en: 'Save' },
+    'shoe.common.today': { bn: 'আজ', en: 'Today' },
+    'shoe.common.yesterday': { bn: 'গতকাল', en: 'Yesterday' },
+    'shoe.common.week': { bn: 'এই সপ্তাহ', en: 'This week' },
+    'shoe.common.month': { bn: 'এই মাস', en: 'This month' },
+    'shoe.common.pairs': { bn: 'জোড়া', en: 'pairs' },
+};

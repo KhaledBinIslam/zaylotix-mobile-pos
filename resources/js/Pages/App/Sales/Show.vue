@@ -213,7 +213,7 @@ const justBilled = ref(false);
              now; the global .receipt/.rc-l/.rc-t/etc rules in app.css would
              otherwise collide with its own same-named sub-elements -->
         <div id="printable-memo" :style="memoStyle">
-            <ReceiptMemo :shop="shop" :sale="sale" :platform-logo-url="platformLogoUrl" />
+            <ReceiptMemo :shop="shop" :sale="sale" :platform-logo-url="platformLogoUrl" :show-saving="(page.props.features || []).includes('shoe_quick')" />
         </div>
         </div>
 

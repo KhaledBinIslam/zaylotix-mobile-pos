@@ -18,6 +18,19 @@ const isOwner = computed(() => page.props.auth?.user?.role === 'owner');
 const features = computed(() => page.props.features || []);
 const hasMemoWhatsapp = computed(() => features.value.includes('memo_whatsapp'));
 const shop = computed(() => page.props.shop || {});
+// New Valance (shoe_quick) only: the last bills as tappable rows and one-tap reason chips. Everything below that mentions shoeQuick is skipped for every other shop.
+const shoeQuick = computed(() => features.value.includes('shoe_quick'));
+const recentSales = ref([]);
+const reasonChips = computed(() => ['shoe.exchange.reasonSize', 'shoe.exchange.reasonColour', 'shoe.exchange.reasonDefect', 'shoe.exchange.reasonMind'].map((k) => t(k)));
+if (shoeQuick.value) {
+    import('../../../../css/newvalance-pos.css');
+    onMounted(async () => {
+        try {
+            const res = await fetch(route('app.returns.lookup') + '?recent=1', { headers: { Accept: 'application/json' } });
+            recentSales.value = (await res.json()).sales || [];
+        } catch { recentSales.value = []; }
+    });
+}
 
 const money = (n) => '৳' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
 
@@ -451,6 +464,15 @@ function sendMemoWA() {
 
             <div v-if="searchError" style="color:var(--rose);font-size:13px">{{ searchError }}</div>
 
+            <div v-if="shoeQuick && recentSales.length && !results.length && !selectedSale && !q" class="vm-recent" data-test="recent-bills">
+                <b>{{ t('shoe.exchange.recent') }}</b>
+                <div class="vm-note">{{ t('shoe.exchange.recentSub') }}</div>
+                <button v-for="sale in recentSales" :key="sale.id" type="button" class="vm-recent-row" :data-test="'recent-' + sale.invoice_no" @click="selectSale(sale)">
+                    <span><b>{{ sale.invoice_no }}</b> · {{ sale.shop_name || sale.origin_shop_name }}<br><small>{{ sale.date }} · {{ sale.customer?.name || 'ওয়াক-ইন' }}</small></span>
+                    <b>{{ money(sale.total) }}</b>
+                </button>
+            </div>
+
             <div v-if="results.length && !selectedSale">
                 <div v-for="sale in results" :key="sale.id" class="row" style="width:100%;text-align:left;cursor:pointer" @click="selectSale(sale)">
                     <div class="ava">🧾</div>
@@ -576,6 +598,9 @@ function sendMemoWA() {
 
                 <div class="field" style="margin-top:14px">
                     <label>{{ t('returns.reasonLabel') }} <span style="color:var(--dim);font-weight:400">{{ t('stock.optional') }}</span></label>
+                    <div v-if="shoeQuick" class="vm-reasons" data-test="reason-chips">
+                        <button v-for="r in reasonChips" :key="r" type="button" class="vm-chip" :class="{ on: returnReason === r }" @click="returnReason = r">{{ r }}</button>
+                    </div>
                     <input v-model="returnReason" :placeholder="t('returns.reasonPlaceholder')">
                 </div>
 

@@ -807,6 +807,9 @@ Route::middleware(['shop', 'subscription'])->prefix('app')->name('app.')->group(
         Route::post('suppliers/{supplier}/merge', [SupplierController::class, 'merge'])->name('suppliers.merge');
         Route::post('supplier-returns', [SupplierReturnController::class, 'store'])->name('supplierReturns.store');
     });
+
+    // New Valance (shoe_quick): every route of that account, behind its own feature middleware — see routes/shoe.php
+    require __DIR__.'/shoe.php';
 });
 
 /**

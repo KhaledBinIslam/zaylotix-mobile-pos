@@ -1,0 +1,143 @@
+/*
+ * New Valance (feature `shoe_quick`) — maroon + white, with a black + yellow night mode. THIS SHOP ONLY.
+ *
+ * Rule of this file: every rule begins with `.theme-newvalance`, `html.theme-newvalance` or `html[data-vmode=…] .theme-newvalance`. Nothing here is a
+ * bare selector, no global variable is redefined at :root, and no existing rule is changed — the colours are redefined only on the layout's own root
+ * element, which carries the class only when the shop has the `shoe_quick` switch (AppLayout.vue). With the class absent, none of this can match anything.
+ * tests/Feature/ShoeQuickIsolationTest.php + tests/QA/css-scope-check.js prove it on the compiled CSS.
+ *
+ * Contrast (WCAG AA, measured): maroon #7A1630 on white 10.9:1 · white on maroon 10.9:1 · ink #1F1416 on white 17:1 · muted #6B5A5E on white 6.4:1 ·
+ * night: white on black 21:1 · yellow #FFD400 on black 14.9:1 · black on yellow 14.9:1 · muted #C9C9C9 on black 12:1.
+ */
+
+/* ---------- palette (variables live ONLY on the layout root and its descendants) ---------- */
+.theme-newvalance {
+    --bg: #FFFFFF; --bg2: #F7F1F2; --panel: #FFFFFF; --panel2: #FBF6F7;
+    --ink: #1F1416; --tx: #1F1416; --mut: #6B5A5E; --dim: #6B5A5E;
+    --line: #EAD9DC; --line2: #D9BFC4;
+    --gold: #7A1630; --gold2: #5E0F24; --goldSoft: #F6E3E7;
+    --purple: #7A1630; --purpleSoft: #F6E3E7; --sky: #7A1630; --skySoft: #F6E3E7;
+    --vm-onprimary: #FFFFFF; --vm-header: #7A1630; --vm-header-ink: #FFFFFF; --vm-press: #000000; --vm-press-ink: #FFFFFF; --vm-tile-ink: #7A1630;
+    background: var(--bg);
+    color: var(--tx);
+    min-height: 100vh;
+}
+html[data-vmode="dark"] .theme-newvalance {
+    --bg: #000000; --bg2: #0B0B0B; --panel: #141414; --panel2: #1B1B1B;
+    --ink: #FFFFFF; --tx: #FFFFFF; --mut: #C9C9C9; --dim: #B5B5B5;
+    --line: #2B2B2B; --line2: #3F3F3F;
+    --gold: #FFD400; --gold2: #E6BF00; --goldSoft: #2A2400;
+    --purple: #FFD400; --purpleSoft: #2A2400; --sky: #FFD400; --skySoft: #2A2400;
+    --vm-onprimary: #000000; --vm-header: #000000; --vm-header-ink: #FFD400; --vm-press: #FFD400; --vm-press-ink: #000000; --vm-tile-ink: #FFD400;
+}
+/* the page behind the layout (overscroll, the strip under a short page) takes the same colour */
+html.theme-newvalance, html.theme-newvalance body { background: #FFFFFF; }
+html[data-vmode="dark"].theme-newvalance, html[data-vmode="dark"].theme-newvalance body { background: #000000; }
+
+/* ---------- the parts of the shell that carry hard-coded colours in the shared stylesheet ---------- */
+.theme-newvalance #phone { background: var(--bg); }
+.theme-newvalance #top { background: var(--vm-header); color: var(--vm-header-ink); box-shadow: none; border-bottom: 1px solid var(--line2); }
+.theme-newvalance #top .btitle b, .theme-newvalance #top .btitle span, .theme-newvalance #top .btitle-sub { color: var(--vm-header-ink); }
+.theme-newvalance #top .topbtn { background: rgba(255,255,255,.16); color: var(--vm-header-ink); border-color: rgba(255,255,255,.28); }
+html[data-vmode="dark"] .theme-newvalance #top .topbtn { background: #1B1B1B; border-color: #3F3F3F; }
+.theme-newvalance .brandbar { background: #1F1416; color: #EAD9DC; }
+.theme-newvalance .brandbar a { color: #FFFFFF; }
+.theme-newvalance #nav { background: var(--panel); border-top: 1px solid var(--line2); }
+.theme-newvalance #nav .tab { color: var(--mut); }
+.theme-newvalance #nav .tab.on { color: var(--gold); background: var(--goldSoft); }
+.theme-newvalance #nav .tab.sell .fab { background: var(--gold); color: var(--vm-onprimary); box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+.theme-newvalance .zx-side { background: #1F1416; }
+.theme-newvalance .zx-side .nav-item-on { background: var(--gold); color: var(--vm-onprimary); }
+.theme-newvalance #view { background: var(--bg); }
+
+/* ---------- buttons, cards, inputs: the shared classes, recoloured through the variables above ---------- */
+.theme-newvalance .btn { background: var(--gold); color: var(--vm-onprimary); border: 0; box-shadow: none; min-height: 48px; }
+.theme-newvalance .btn:active { background: var(--vm-press); color: var(--vm-press-ink); transform: none; }
+.theme-newvalance .btn.ghost { background: var(--panel); color: var(--gold); border: 2px solid var(--gold); }
+.theme-newvalance .btn.ghost:active { background: var(--vm-press); color: var(--vm-press-ink); border-color: var(--vm-press); }
+.theme-newvalance .btn:disabled { opacity: .5; }
+.theme-newvalance .card, .theme-newvalance .row { background: var(--panel); border-color: var(--line); box-shadow: none; }
+.theme-newvalance input, .theme-newvalance select, .theme-newvalance textarea { background: var(--panel); color: var(--tx); border-color: var(--line2); min-height: 46px; }
+.theme-newvalance input:focus, .theme-newvalance select:focus, .theme-newvalance textarea:focus { border-color: var(--gold); box-shadow: 0 0 0 3px var(--goldSoft); }
+.theme-newvalance .pgttl { color: var(--tx); }
+.theme-newvalance .pgttl::after { background: var(--gold); }
+.theme-newvalance .pgsub { color: var(--mut); }
+.theme-newvalance .seg { background: var(--panel); border-color: var(--line2); }
+.theme-newvalance .seg button.on, .theme-newvalance .seg a.on { background: var(--gold); color: var(--vm-onprimary); }
+.theme-newvalance .backbtn { color: var(--gold); }
+.theme-newvalance .pill { border-color: var(--line2); }
+.theme-newvalance #sheet { background: var(--bg); color: var(--tx); border-color: var(--line2); }
+.theme-newvalance a { color: var(--gold); }
+
+/* ---------- shared building blocks for the New Valance screens (chips, steppers, big buttons) ---------- */
+.theme-newvalance .vm-wrap { padding: 4px 2px 96px; }
+.theme-newvalance .vm-title { font-size: 20px; font-weight: 850; margin: 4px 0 2px; color: var(--tx); }
+.theme-newvalance .vm-sub { font-size: 13px; color: var(--mut); margin-bottom: 12px; }
+.theme-newvalance .vm-label { display: block; font-size: 13px; font-weight: 700; color: var(--mut); margin: 14px 0 6px; }
+.theme-newvalance .vm-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.theme-newvalance .vm-chip {
+    position: relative; min-width: 52px; min-height: 48px; padding: 0 14px; border-radius: 14px;
+    background: var(--panel); color: var(--tx); border: 2px solid var(--line2);
+    font-size: 15px; font-weight: 750; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    -webkit-tap-highlight-color: transparent; user-select: none;
+}
+.theme-newvalance .vm-chip:active { background: var(--vm-press); color: var(--vm-press-ink); border-color: var(--vm-press); }
+.theme-newvalance .vm-chip.on { background: var(--gold); color: var(--vm-onprimary); border-color: var(--gold); }
+.theme-newvalance .vm-chip.dim { opacity: .45; }
+.theme-newvalance .vm-chip .vm-badge {
+    position: absolute; top: -8px; right: -6px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 99px;
+    background: var(--vm-press); color: var(--vm-press-ink); font-size: 12px; font-weight: 800; display: flex; align-items: center; justify-content: center;
+}
+html[data-vmode="dark"] .theme-newvalance .vm-chip .vm-badge { background: #FFFFFF; color: #000000; }
+.theme-newvalance .vm-chip .vm-stock { position: absolute; bottom: -7px; left: 50%; transform: translateX(-50%); font-size: 10.5px; font-weight: 700; padding: 0 6px; border-radius: 99px; background: var(--line); color: var(--mut); white-space: nowrap; }
+.theme-newvalance .vm-chip.add { border-style: dashed; color: var(--gold); }
+.theme-newvalance .vm-stepper { display: inline-flex; align-items: center; gap: 0; border: 2px solid var(--line2); border-radius: 14px; overflow: hidden; background: var(--panel); }
+.theme-newvalance .vm-stepper button { width: 48px; height: 48px; font-size: 22px; font-weight: 800; color: var(--gold); background: transparent; }
+.theme-newvalance .vm-stepper button:active { background: var(--vm-press); color: var(--vm-press-ink); }
+.theme-newvalance .vm-stepper b { min-width: 44px; text-align: center; font-size: 17px; color: var(--tx); }
+.theme-newvalance .vm-bigbtn { width: 100%; min-height: 56px; border-radius: 16px; font-size: 17px; font-weight: 800; background: var(--gold); color: var(--vm-onprimary); display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; }
+.theme-newvalance .vm-bigbtn:active { background: var(--vm-press); color: var(--vm-press-ink); }
+.theme-newvalance .vm-bigbtn.ghost { background: var(--panel); color: var(--gold); border: 2px solid var(--gold); }
+.theme-newvalance .vm-bigbtn.ghost:active { background: var(--vm-press); color: var(--vm-press-ink); border-color: var(--vm-press); }
+.theme-newvalance .vm-sum { background: var(--goldSoft); color: var(--tx); border-radius: 14px; padding: 10px 12px; font-size: 14px; line-height: 1.55; }
+.theme-newvalance .vm-savebar { position: sticky; bottom: 0; z-index: 5; padding: 10px 0 12px; background: linear-gradient(to top, var(--bg) 70%, transparent); display: grid; gap: 8px; }
+.theme-newvalance .vm-note { font-size: 12.5px; color: var(--mut); }
+.theme-newvalance .vm-warn { background: #FDECEC; color: #8A1C1C; border-radius: 12px; padding: 10px 12px; font-size: 13.5px; }
+html[data-vmode="dark"] .theme-newvalance .vm-warn { background: #3A1010; color: #FFB4B4; }
+.theme-newvalance .vm-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.theme-newvalance .vm-table th, .theme-newvalance .vm-table td { padding: 9px 8px; border-bottom: 1px solid var(--line); text-align: right; }
+.theme-newvalance .vm-table th:first-child, .theme-newvalance .vm-table td:first-child { text-align: left; }
+.theme-newvalance .vm-table thead th { background: var(--goldSoft); color: var(--tx); font-weight: 800; }
+.theme-newvalance .vm-table tfoot td { font-weight: 850; background: var(--goldSoft); }
+
+/* ---------- the dashboard: nine big buttons and nothing else ---------- */
+html.vm-clean .theme-newvalance .brandbar, html.vm-clean .theme-newvalance #top, html.vm-clean .theme-newvalance #nav, html.vm-clean .theme-newvalance .zx-side { display: none !important; }
+html.vm-clean .theme-newvalance #view { padding-top: 14px; }
+.theme-newvalance .vm-home { max-width: 520px; margin: 0 auto; padding: 8px 4px 40px; }
+.theme-newvalance .vm-home-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 18px; }
+.theme-newvalance .vm-home-name { font-size: 24px; font-weight: 900; color: var(--gold); line-height: 1.15; letter-spacing: -.2px; }
+.theme-newvalance .vm-home-branch { font-size: 13px; color: var(--mut); margin-top: 2px; }
+.theme-newvalance .vm-mode { min-width: 48px; min-height: 48px; border-radius: 99px; border: 2px solid var(--line2); background: var(--panel); font-size: 20px; color: var(--tx); }
+.theme-newvalance .vm-mode:active { background: var(--vm-press); color: var(--vm-press-ink); }
+.theme-newvalance .vm-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.theme-newvalance .vm-tile {
+    min-height: 124px; border-radius: 22px; background: var(--panel); border: 2px solid var(--line2); color: var(--vm-tile-ink);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 12px 8px;
+    font-size: 16px; font-weight: 800; line-height: 1.25; text-align: center; text-decoration: none; cursor: pointer;
+    -webkit-tap-highlight-color: transparent; user-select: none;
+}
+.theme-newvalance .vm-tile svg { width: 40px; height: 40px; flex: 0 0 auto; }
+.theme-newvalance .vm-tile:active { background: var(--vm-press); color: var(--vm-press-ink); border-color: var(--vm-press); }
+/* dark mode: white labels, the icon and the border carry the yellow accent */
+html[data-vmode=dark] .theme-newvalance .vm-tile span { color: #FFFFFF; }
+html[data-vmode=dark] .theme-newvalance .vm-tile:active span { color: var(--vm-press-ink); }
+.theme-newvalance .vm-tile.wide { grid-column: 1 / -1; min-height: 76px; flex-direction: row; }
+.theme-newvalance .vm-tile.wide svg { width: 30px; height: 30px; }
+.theme-newvalance .vm-pick { background: var(--goldSoft); border-radius: 16px; padding: 12px; margin-bottom: 14px; font-size: 13.5px; color: var(--tx); }
+.theme-newvalance .vm-pick .vm-chips { margin-top: 8px; }
+
+@media (min-width: 1024px) {
+    .theme-newvalance .vm-home { padding-top: 28px; }
+    .theme-newvalance .vm-grid { gap: 18px; }
+}
+@media (prefers-reduced-motion: reduce) { .theme-newvalance * { transition: none !important; animation: none !important; } }

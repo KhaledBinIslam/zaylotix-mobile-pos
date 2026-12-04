@@ -684,6 +684,12 @@ class PosController extends Controller
             $isWholesale = $shop->hasFeature('wholesale_pricing') && ($data['sale_type'] ?? 'retail') === 'wholesale';
             $tiersOn = $isWholesale && $shop->hasFeature('wholesale_tiers');
 
+            // New Valance (feature shoe_quick) only: a late-entered sale's date, and the shared (pooled) stock locked BEFORE the sufficiency
+            // check below, so two counters selling the last pair of one colour x size cannot both pass it. Both are null for every other shop.
+            $shoeQuick = $shop->hasFeature('shoe_quick');
+            $soldAt = $shoeQuick ? self::shoeSoldAt($data, $userId) : null;
+            $pooledStock = $shoeQuick ? self::shoeLockPooledStock($productIds, collect($data['items'])->pluck('product_variant_id')->filter()->unique()) : null;
+
             $products = $productsQuery()->whereIn('id', $productIds)
                 ->withCount('variants')
                 ->when($tiersOn, fn ($query) => $query->with('priceTiers'))
@@ -813,6 +819,18 @@ class PosController extends Controller
             // same idea, one level down — a cart can carry two lines of the
             // same variant too (rare, but the same oversell trap applies)
             $variantStockRemaining = $productVariants->map(fn ($v) => $v->stock);
+            if ($pooledStock) { // shoe_quick: the pooled figure read under the pool lock replaces this counter's own (possibly stale) row
+                foreach ($pooledStock['variants'] as $vid => $pooled) {
+                    if ($variantStockRemaining->has($vid)) {
+                        $variantStockRemaining[$vid] = $pooled;
+                    }
+                }
+                foreach ($pooledStock['products'] as $pid => $pooled) {
+                    if ($stockRemaining->has($pid)) {
+                        $stockRemaining[$pid] = $pooled;
+                    }
+                }
+            }
 
             // computed once, up front — needed here (not just later at
             // deduction time) so an expired-batch shortfall rejects the
@@ -1205,8 +1223,8 @@ class PosController extends Controller
                 'customer_id' => $customer?->id,
                 'user_id' => $userId,
                 'invoice_no' => $invoiceNo,
-                'date' => now()->toDateString(),
-                'time' => now()->toTimeString(),
+                'date' => ($soldAt ?? now())->toDateString(),
+                'time' => ($soldAt ?? now())->toTimeString(),
                 'subtotal' => $subtotal,
                 'discount' => $discount,
                 'is_complimentary' => $isComplimentary,
@@ -1231,6 +1249,15 @@ class PosController extends Controller
                 'points_redeemed' => $redeemPoints ?: null,
                 'client_uuid' => $data['client_uuid'] ?? null,
             ]);
+
+            if ($soldAt) { // New Valance only: a late-entered sale leaves its own line in the activity log (who typed it in, for which day)
+                \App\Models\ActivityLog::create([
+                    'shop_id' => $shopId, 'user_id' => $userId, 'action' => 'sale.late_entry',
+                    'subject_type' => Sale::class, 'subject_id' => $sale->id,
+                    'description' => "দেরিতে লেখা বিক্রি {$invoiceNo} — তারিখ ".$soldAt->format('Y-m-d H:i'),
+                    'meta' => ['sold_at' => $soldAt->toDateTimeString(), 'entered_at' => now()->toDateTimeString()],
+                ]);
+            }
 
             if ($quotation) {
                 $quotation->update(['status' => 'converted', 'sale_id' => $sale->id]);
@@ -1384,6 +1411,59 @@ class PosController extends Controller
             // the cashier. Safe to retry: everything in here is rolled back
             // together, and the client_uuid idempotency check re-runs first.
         }, 3);
+    }
+
+    /**
+     * New Valance (shoe_quick) — the date/time a LATE-ENTERED sale is booked on ("a sale made at the counter that was never entered"). Only read for a shop
+     * with the switch; for every other shop performCheckout never calls this and a stray sold_at in the payload is simply never looked at.
+     * Never in the future; an owner may go back any distance, anyone else at most 35 days. The drawer money is booked now (it is in the till today).
+     */
+    private static function shoeSoldAt(array $data, ?int $userId): ?\Illuminate\Support\Carbon
+    {
+        if (empty($data['sold_at'])) {
+            return null;
+        }
+        try {
+            $at = \Illuminate\Support\Carbon::parse($data['sold_at']);
+        } catch (\Throwable $e) {
+            abort(422, 'বিক্রির তারিখ/সময় ঠিক নেই।');
+        }
+        abort_if($at->isFuture(), 422, 'ভবিষ্যতের তারিখে বিক্রি লেখা যায় না।');
+        $isOwner = $userId && \App\Models\User::withoutGlobalScopes()->whereKey($userId)->value('role') === 'owner';
+        abort_if(! $isOwner && $at->lt(now()->subDays(35)->startOfDay()), 422, '৩৫ দিনের পুরনো বিক্রি শুধু মালিক লিখতে পারেন।');
+
+        return $at;
+    }
+
+    /**
+     * New Valance (shoe_quick) — lock every member of each cart variant's / plain product's stock pool (all counters' rows of the same article, id order)
+     * and return the pooled figure read UNDER that lock. Done before this counter's own rows are locked, in the same global order applyStockDelta uses,
+     * so two counters cannot deadlock each other and the second one sees the first one's sale. [] for a variant/product with no pool (single member).
+     *
+     * @return array{products: array<int,float>, variants: array<int,float>}
+     */
+    private static function shoeLockPooledStock(\Illuminate\Support\Collection $productIds, \Illuminate\Support\Collection $variantIds): array
+    {
+        $out = ['products' => [], 'variants' => []];
+        foreach ([[Product::class, $productIds, 'products'], [ProductVariant::class, $variantIds, 'variants']] as [$model, $ids, $key]) {
+            if ($ids->isEmpty()) {
+                continue;
+            }
+            $rows = $model::whereIn('id', $ids)->get();
+            $members = $rows->flatMap(fn ($r) => $r->stockPoolMemberIds())->unique()->sort()->values();
+            if ($members->count() <= $rows->count()) {
+                continue; // nothing pooled
+            }
+            $locked = $model::withoutGlobalScopes()->whereIn('id', $members)->orderBy('id')->lockForUpdate()->get(['id', 'stock'])->keyBy('id');
+            foreach ($rows as $r) {
+                $memberIds = $r->stockPoolMemberIds();
+                if ($memberIds->count() > 1) {
+                    $out[$key][$r->id] = (float) $locked->get($memberIds->sort()->first())->stock; // applyStockDelta reads the lowest id's row
+                }
+            }
+        }
+
+        return $out;
     }
 
     public function barcode(string $barcode)

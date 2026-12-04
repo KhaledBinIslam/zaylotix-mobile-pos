@@ -17,10 +17,14 @@ import { buildOfflineSaleSnapshot } from '@/support/offlineSaleSnapshot';
 import { buildReceiptWhatsAppText, whatsAppUrlFor } from '@/support/receiptMessage';
 import { canDiscardEntry as canDiscardQueuedEntry, classifyOfflineFailure } from '@/support/offlineQueue';
 import { ICONS } from '@/support/navIcons';
+// New Valance (shoe_quick): a per-shop palette scoped to .theme-newvalance — inert unless the shop has the switch (see the file's own header)
+import '../../css/newvalance.css';
+import { useShoeQuick } from '@/composables/useShoeQuick';
 
 const props = defineProps({ active: { type: String, default: 'home' } });
 
 const page = usePage();
+const { shoeQuick } = useShoeQuick();
 const offlineSync = useOfflineSync();
 // Phase 40 — "নতুন সংস্করণ এসেছে" banner for a tab that sits open across a
 // deploy (docs/CUSTOMIZATION_AUDIT.md কারণ ৩); refresh stays the USER's
@@ -473,7 +477,7 @@ const mobileNavSlots = computed(() => {
 </script>
 
 <template>
-    <div class="lg:flex lg:min-h-screen lg:bg-[var(--bg2)]">
+    <div class="lg:flex lg:min-h-screen lg:bg-[var(--bg2)]" :class="{ 'theme-newvalance': shoeQuick }">
         <!-- desktop sidebar (web view) — hidden on phone/APK widths, where the
              bottom tab bar below is used instead -->
         <aside class="zx-side hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 lg:sticky lg:top-0 lg:h-screen">

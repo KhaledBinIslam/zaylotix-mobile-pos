@@ -26,6 +26,12 @@ class HomeController extends Controller
             return redirect()->route('app.onboarding');
         }
 
+        // New Valance: the button-only dashboard of a shoe-counter shop (feature `shoe_quick`). Returned before any of the retail queries below,
+        // and only for a shop that has the switch — every other shop falls straight through to the code it always ran.
+        if ($shop?->hasFeature('shoe_quick')) {
+            return app(\App\Http\Controllers\App\Shoe\ShoeDashboardController::class)->index();
+        }
+
         $today = now()->toDateString();
         $weekAgo = now()->subDays(6)->toDateString();
         $monthAgo = now()->subDays(29)->toDateString();

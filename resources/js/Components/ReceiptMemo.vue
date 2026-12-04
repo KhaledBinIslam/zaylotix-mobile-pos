@@ -14,6 +14,8 @@ const props = defineProps({
     platformLogoUrl: { type: String, default: null },
     idSuffix: { type: String, default: '' }, // keeps DOM ids unique when more than one instance renders at once (e.g. the settings preview)
     showBarcodeAndQr: { type: Boolean, default: true },
+    // New Valance (shoe_quick) only: adds a "Total saving" line (all line discounts + the bill discount). Off by default, so every other shop's memo is unchanged.
+    showSaving: { type: Boolean, default: false },
 });
 
 // Khaled's explicit ask: the printed/shared memo is ALWAYS English,
@@ -24,6 +26,7 @@ const props = defineProps({
 const money = (n) => '৳' + Math.round(n).toLocaleString('en-IN');
 
 const settings = computed(() => props.shop?.memo_settings || {});
+const totalSaving = computed(() => (props.sale.items || []).reduce((n, l) => n + (Number(l.discount) || 0), 0) + (Number(props.sale.discount) || 0));
 const tableOrder = computed(() => props.sale.tableOrder || props.sale.table_order);
 const shopDisplayName = computed(() => props.shop?.name_en || props.shop?.name || 'Zaylotix POS');
 
@@ -107,6 +110,7 @@ watch(() => [props.sale.id, props.sale.invoice_no, settings.value.show_shop_qr, 
         </div>
         <div class="rm-subtotal"><span>Subtotal</span><span>{{ money(sale.subtotal) }}</span></div>
         <div v-if="sale.discount > 0" class="rc-l"><span>Discount{{ sale.coupon_code ? ` (${sale.coupon_code})` : '' }}</span><b>− {{ money(sale.discount) }}</b></div>
+        <div v-if="showSaving && totalSaving > 0" class="rc-l"><span>Total saving</span><b>{{ money(totalSaving) }}</b></div>
         <div v-if="sale.service_charge > 0" class="rc-l"><span>Service Charge</span><b>+ {{ money(sale.service_charge) }}</b></div>
         <div v-if="sale.vat > 0" class="rc-l"><span>VAT<template v-if="settings.show_vat_inclusive_note"> (included in price)</template></span><b>{{ money(sale.vat) }}</b></div>
         <div class="rc-t"><span>Total</span><span>{{ money(sale.total) }}</span></div>

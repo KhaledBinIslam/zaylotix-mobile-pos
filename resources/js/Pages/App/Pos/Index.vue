@@ -31,6 +31,7 @@ import { scanBoxSize } from '@/support/scanBoxSize';
 import { canBluetoothPrintMemo } from '@/support/bluetoothMemoPrint';
 import { useMemoBluetooth } from '@/composables/useMemoBluetooth';
 import MemoBluetoothNote from '@/Components/MemoBluetoothNote.vue';
+import { clampSold, isAboveMrp, lateEntryPresets, quickSoldOptions, soldFromLineDiscount } from '@/support/shoeSoldAmount';
 
 const props = defineProps({
     products: Array,
@@ -54,6 +55,19 @@ const paperClass = computed(() => 'paper-' + (shop.value?.memo_settings?.paper_w
 // owner-only, same reasoning as void-sale being owner-only elsewhere
 const isOwner = computed(() => page.props.auth?.user?.role === 'owner');
 const features = computed(() => page.props.features || []);
+// New Valance (shoe_quick) only — see support/shoeSoldAmount.js. For every other shop shoeQuick is false and each branch below is skipped.
+const shoeQuick = computed(() => features.value.includes('shoe_quick'));
+const lateMode = computed(() => shoeQuick.value && /[?&]late=1(&|$)/.test(page.url || ''));
+const soldAt = ref(''); // 'YYYY-MM-DDTHH:mm' from the late-entry chips / picker
+const latePresets = computed(() => lateEntryPresets());
+const lateChips = computed(() => [
+    ['yesterdayNoon', 'shoe.late.yesterdayNoon'],
+    ['yesterdayEvening', 'shoe.late.yesterdayEvening'],
+    ['twoDaysAgo', 'shoe.late.twoDaysAgo'],
+    ['now', 'shoe.late.now'],
+]);
+const lateWhenLabel = computed(() => (soldAt.value ? soldAt.value.replace('T', '  ') : ''));
+if (shoeQuick.value) import('../../../../css/newvalance-pos.css'); // the shoe shop's own rules (all scoped under .theme-newvalance) — never downloaded by any other shop
 const platformLogoUrl = computed(() => page.props.platformLogoUrl);
 const { hasPerm } = usePermissions();
 const hasUnitConversion = computed(() => features.value.includes('unit_conversion'));
@@ -136,6 +150,12 @@ const receiptOpen = ref(false);
 const lastSale = ref(null);
 
 const payMode = ref('cash');
+// New Valance: the counter's last payment method is remembered per user on this device (cash / bKash / Nagad only — never credit or free)
+const PAY_KEY = () => 'valance_paymode_u' + (page.props.auth?.user?.id ?? 0);
+if (shoeQuick.value) {
+    try { const m = localStorage.getItem(PAY_KEY()); if (['cash', 'bkash', 'nagad'].includes(m)) payMode.value = m; } catch { /* storage off: stays cash */ }
+    watch(payMode, (m) => { if (['cash', 'bkash', 'nagad'].includes(m)) { try { localStorage.setItem(PAY_KEY(), m); } catch { /* not remembered */ } } });
+}
 const saleType = ref('retail'); // 'retail' | 'wholesale' — whole-cart toggle, see PosController::performCheckout
 const splitMode = ref(false);
 const splitAmounts = ref({ cash: '', bkash: '', nagad: '' });
@@ -550,7 +570,9 @@ async function addToCart(productId, productUnitId = null, { silent, productVaria
 }
 
 function inc(line, d) {
+    const per = shoeQuick.value ? perPieceDiscount(line) : 0;
     line.qty += d;
+    if (shoeQuick.value && line.qty > 0) line.discount = Math.round(per * line.qty * 100) / 100; // shoe shop: the discount is per PAIR, so it follows the quantity
     if (line.qty <= 0) cart.value = cart.value.filter((l) => l !== line);
 }
 // reported: the only way to drop a line was decrementing it to zero one tap
@@ -565,7 +587,9 @@ function removeLine(line) {
 function setQty(line, value) {
     const n = Math.floor(Number(value)) || 0;
     if (n <= 0) { cart.value = cart.value.filter((l) => l !== line); return; }
+    const per = shoeQuick.value ? perPieceDiscount(line) : 0;
     line.qty = n;
+    if (shoeQuick.value) line.discount = Math.round(per * n * 100) / 100;
 }
 
 // --- weight/volume quick-entry — a loose product's base-unit line is a
@@ -757,6 +781,23 @@ function setPerPieceDiscount(l, value) {
             other.discount = Math.round(perUnit * other.qty * 100) / 100;
         }
     });
+}
+
+// New Valance (shoe_quick): the cashier types what the customer actually paid per pair; the discount is MRP minus that, saved as the normal line discount.
+function mrpPer(l) { return l.qty > 0 ? lineRaw(l) / l.qty : 0; }
+function soldPer(l) { return soldFromLineDiscount(mrpPer(l), l.discount, l.qty); }
+function stepSold(l, d) { setPerPieceDiscount(l, mrpPer(l) - clampSold(mrpPer(l), soldPer(l) + d)); } // ± buttons never go past the price, so they never need a confirmation
+async function setSold(l, value, el = null) {
+    const mrp = mrpPer(l);
+    let sold = value === '' || value == null ? mrp : Number(value);
+    if (!Number.isFinite(sold)) sold = mrp;
+    if (isAboveMrp(mrp, sold)) {
+        const ok = await confirmAsync(t('shoe.pos.aboveMrp', { mrp: money(mrp), sold: money(sold) }));
+        if (ok) toast(t('shoe.pos.aboveMrpKept'));
+        sold = ok ? mrp : soldPer(l); // yes -> sold at the price; no -> back to what it was
+    }
+    setPerPieceDiscount(l, mrp - clampSold(mrp, sold));
+    if (el) el.value = soldPer(l); // show the value that was really kept
 }
 
 const subtotal = computed(() => cart.value.reduce((s, l) => s + lineTotal(l), 0));
@@ -1022,6 +1063,8 @@ function buildCheckoutPayload() {
         customer_name: selectedParty.value?.name || customerName.value,
         prescription_note: cartNeedsPrescription.value ? prescriptionNote.value : '',
         sale_type: saleType.value,
+        // shoe shop, missed-sale entry only: the day/time it really happened (the server books the sale on it)
+        ...(lateMode.value && soldAt.value ? { sold_at: soldAt.value.replace('T', ' ') } : {}),
     };
 }
 
@@ -1062,6 +1105,10 @@ async function submitCheckout() {
     // other way submitCheckout() could fire (e.g. a keyboard Enter).
     if (cartNeedsPrescription.value && !prescriptionConfirmed.value) {
         errorMsg.value = t('pos.prescriptionConfirmRequired');
+        return;
+    }
+    if (lateMode.value && !soldAt.value) { // shoe shop, missed-sale entry: the day must be chosen on purpose, never guessed
+        errorMsg.value = t('shoe.late.when');
         return;
     }
     // Same "বাকি রাখতে হলে কাস্টমারের ফোন নম্বর দিন" rule PosController::
@@ -1802,6 +1849,17 @@ useKeyboardShortcuts({
         <div class="pgttl">{{ t('pos.title') }}</div>
         <div class="pgsub">{{ t('pos.subtitleTap') }}{{ canScan ? t('pos.subtitleScan') : '' }}</div>
         <HowToHint screen-key="pos" />
+        <div v-if="lateMode" class="vm-late" data-test="late-banner">
+            <div class="vm-late-title">🕘 {{ t('shoe.late.banner') }}</div>
+            <div class="vm-late-sub">{{ t('shoe.late.sub') }}</div>
+            <div class="vm-sold-quick">
+                <button v-for="[k, label] in lateChips" :key="k" type="button" :class="{ on: soldAt === latePresets[k] }" :data-test="'late-' + k" @click="soldAt = latePresets[k]">{{ t(label) }}</button>
+            </div>
+            <input v-model="soldAt" type="datetime-local" :max="latePresets.now" data-test="late-input" :aria-label="t('shoe.late.pick')">
+            <div v-if="lateWhenLabel" class="vm-late-when" data-test="late-when">{{ t('shoe.late.when') }}: {{ lateWhenLabel }}</div>
+            <div class="vm-note" style="margin-top:6px">{{ t('shoe.late.cashNote') }}</div>
+            <a :href="route('app.pos')" class="vm-note" style="display:inline-block;margin-top:8px;text-decoration:underline">{{ t('shoe.late.exit') }}</a>
+        </div>
         <div class="hidden lg:block" style="font-size:11.5px;color:var(--dim);margin-bottom:10px">{{ t('pos.shortcutsHint') }}</div>
 
         <div class="lg:flex lg:gap-6 lg:items-start">
@@ -2119,9 +2177,21 @@ useKeyboardShortcuts({
                             </template>
                             <button type="button" class="qbtn ghost" style="width:30px;height:30px;color:var(--rose)" :title="t('common.delete')" @click="removeLine(l)">✕</button>
                         </div>
-                        <div class="cart-line-discount">
+                        <div v-if="!shoeQuick" class="cart-line-discount">
                             <span>{{ t('pos.itemDiscountPerPiece') }}</span>
                             <input :value="perPieceDiscount(l)" type="number" inputmode="numeric" placeholder="0" min="0" @input="setPerPieceDiscount(l, $event.target.value)">
+                        </div>
+                        <div v-else class="vm-sold" :data-test="'sold-' + l.product_id + (l.product_variant_id ? '-' + l.product_variant_id : '')">
+                            <div class="vm-sold-row">
+                                <b>{{ t('shoe.pos.soldTitle') }}</b>
+                                <button type="button" class="vm-sold-step" data-test="sold-minus" :aria-label="t('shoe.pos.minus')" @click="stepSold(l, -10)">−</button>
+                                <input class="vm-sold-input" type="number" inputmode="numeric" :value="soldPer(l)" min="0" data-test="sold-input" @change="setSold(l, $event.target.value, $event.target)">
+                                <button type="button" class="vm-sold-step" data-test="sold-plus" :aria-label="t('shoe.pos.plus')" @click="stepSold(l, 10)">＋</button>
+                            </div>
+                            <div class="vm-sold-quick">
+                                <button v-for="o in quickSoldOptions(mrpPer(l))" :key="o" type="button" :class="{ on: o === soldPer(l) }" data-test="sold-quick" @click="setSold(l, o)">{{ o === mrpPer(l) ? t('shoe.pos.mrp') + ' ' + money(o) : money(o) }}</button>
+                            </div>
+                            <div class="vm-sold-off" data-test="sold-off">{{ perPieceDiscount(l) > 0 ? t('shoe.pos.discountGiven') + ' ' + money(perPieceDiscount(l)) + ' × ' + l.qty + ' = ' + money(l.discount) : t('shoe.pos.noDiscount') }}</div>
                         </div>
                         <div v-if="hasSerialTracking && !l.product_variant_id && !l.product_unit_id" class="cart-line-discount" style="align-items:flex-start">
                             <span style="padding-top:10px">{{ t('pos.imei') }}</span>
@@ -2334,7 +2404,7 @@ useKeyboardShortcuts({
                     <div v-if="errorMsg" role="alert" class="card" style="background:var(--roseSoft);color:var(--rose);margin-bottom:10px;font-size:13px">{{ errorMsg }}</div>
                     <div class="card" style="margin-bottom:10px">
                         <div style="display:flex;justify-content:space-between;padding:3px 0;color:var(--mut);font-size:13.5px"><span>{{ t('pos.subtotal') }}</span><b>{{ money(grossSubtotal) }}</b></div>
-                        <div style="display:flex;justify-content:space-between;padding:3px 0;color:var(--mut);font-size:13.5px"><span>{{ t('pos.overallDiscount') }}</span><b>− {{ money(totalDiscount) }}</b></div>
+                        <div style="display:flex;justify-content:space-between;padding:3px 0;color:var(--mut);font-size:13.5px"><span>{{ t(shoeQuick ? 'shoe.pos.totalSaving' : 'pos.overallDiscount') }}</span><b data-test="total-saving">− {{ money(totalDiscount) }}</b></div>
                         <div v-if="serviceCharge > 0" style="display:flex;justify-content:space-between;padding:3px 0;color:var(--mut);font-size:13.5px"><span>{{ t('pos.serviceCharge') }}</span><b>+ {{ money(serviceCharge) }}</b></div>
                     </div>
 
@@ -2441,7 +2511,7 @@ useKeyboardShortcuts({
             <div v-if="lastSale" class="no-print shsub" style="text-align:center">{{ lastSale.invoice_no }} • {{ money(lastSale.total) }}</div>
 
             <div v-if="lastSale" id="printable-memo" :class="paperClass">
-                <ReceiptMemo :shop="shop" :sale="lastSale" :platform-logo-url="platformLogoUrl" id-suffix="-pos" />
+                <ReceiptMemo :shop="shop" :sale="lastSale" :platform-logo-url="platformLogoUrl" id-suffix="-pos" :show-saving="shoeQuick" />
             </div>
 
             <div class="no-print btnrow" style="margin-top:16px">

@@ -29,6 +29,8 @@ const props = defineProps({
     // Stock's per-variant 🏷 button (direct print for just that size)
     openForVariant: { type: Number, default: null },
     suppliers: { type: Array, default: null }, // null = suppliers feature off, filter hidden
+    // New Valance (shoe_quick) only — "print labels for what I just added": [{ variant_id, copies }]. The server sends this key to that shop alone.
+    shoeSel: { type: Array, default: null },
 });
 const { t } = useI18n();
 const { toast } = useToast();
@@ -51,6 +53,20 @@ const q = ref(new URLSearchParams(window.location.search).get('q') || '');
  * still his to adjust.
  */
 onMounted(() => {
+    if (props.shoeSel?.length) {
+        // New Valance: tick exactly the pairs that were just added, one label per pair; show their article(s) and stop here
+        const names = new Set();
+        props.shoeSel.forEach((s) => {
+            const p = props.products.find((x) => (x.variants || []).some((v) => v.id === s.variant_id));
+            const v = p?.variants.find((x) => x.id === s.variant_id);
+            if (!p || !v) return;
+            expanded.value[p.id] = true;
+            names.add(p.name);
+            if (v.barcode) selected.value['v:' + v.id] = s.copies;
+        });
+        if (names.size === 1) q.value = [...names][0];
+        return;
+    }
     if (!props.openFor) return;
 
     const product = props.products.find((p) => p.id === props.openFor);

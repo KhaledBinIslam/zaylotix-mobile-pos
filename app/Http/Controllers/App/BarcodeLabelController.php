@@ -39,7 +39,7 @@ class BarcodeLabelController extends Controller
         // keeps seeing it exactly as before.
         $includeSize = $shop?->barcodeIncludeSize() ?? false;
 
-        return Inertia::render('App/BarcodeLabels/Index', [
+        $props = [
             // never the raw model, see Shop::toArrayForUser() — carries
             // label_settings (already defaults-merged) alongside shop.name/logo_url
             'shop' => Tenancy::shop()?->toArrayForUser(Auth::guard('web')->user()),
@@ -145,7 +145,50 @@ class BarcodeLabelController extends Controller
             'suppliers' => $shop?->hasFeature('suppliers')
                 ? \App\Models\Supplier::pickerList()
                 : null,
-        ]);
+        ];
+
+        // New Valance (shoe_quick): "Print labels for what I just added" arrives with ?sel=<variantId>:<copies>,… — the key is added ONLY for that shop
+        // and only when the link carries it, so every other shop's props are exactly what they always were.
+        if ($request->filled('sel') && $shop?->hasFeature('shoe_quick')) {
+            $sel = $this->shoeSelection((string) $request->query('sel'));
+            if ($sel) {
+                $props['shoeSel'] = $sel;
+            }
+        }
+
+        return Inertia::render('App/BarcodeLabels/Index', $props);
+    }
+
+    /**
+     * "12:3,13:2" -> [['variant_id' => 12, 'copies' => 3], …], only variants that belong to THIS shop (a foreign id is dropped, never trusted).
+     *
+     * @return list<array{variant_id: int, copies: int}>
+     */
+    private function shoeSelection(string $raw): array
+    {
+        $want = [];
+        foreach (explode(',', $raw) as $part) {
+            [$id, $copies] = array_pad(explode(':', trim($part), 2), 2, '1');
+            if ((int) $id > 0) {
+                $want[(int) $id] = max(1, min(500, (int) $copies));
+            }
+            if (count($want) >= 400) {
+                break;
+            }
+        }
+        if (! $want) {
+            return [];
+        }
+
+        $mine = ProductVariant::whereIn('id', array_keys($want))->pluck('id')->all(); // tenant-scoped
+        $out = [];
+        foreach ($want as $id => $copies) {
+            if (in_array($id, $mine, true)) {
+                $out[] = ['variant_id' => $id, 'copies' => $copies];
+            }
+        }
+
+        return $out;
     }
 
     /**

@@ -158,6 +158,9 @@ class CheckoutRequest extends FormRequest
             // build (before this uuid existed) still checks out fine; just
             // without replay protection until it reloads.
             'client_uuid' => ['nullable', 'uuid'],
+            // New Valance (shoe_quick) only: the date/time a LATE-ENTERED sale is booked on ("Y-m-d H:i"). Absent in every normal checkout; for a shop
+            // without the switch PosController::performCheckout never reads it, so sending it changes nothing there.
+            'sold_at' => ['nullable', 'date'],
         ];
     }
 }

@@ -232,6 +232,17 @@ class ReturnController extends Controller
 
         $q = trim((string) $request->get('q', ''));
         if ($q === '') {
+            // New Valance (shoe_quick) only: "recent=1" lists the business's last live bills so the counter can tap one instead of typing an invoice
+            // number. Every other shop (and every request without recent=1) gets the same empty answer as before.
+            if ($request->boolean('recent') && $shop->hasFeature('shoe_quick')) {
+                $recent = Sale::withoutGlobalScopes()->live()
+                    ->whereIn('shop_id', $businessShopIds)
+                    ->with(['customer', 'payments', 'items' => fn ($q) => $q->withoutGlobalScopes()])
+                    ->latest('id')->limit(10)->get();
+
+                return response()->json(['sales' => $recent->map(fn (Sale $sale) => $this->presentSale($sale, $shop))->values(), 'recent' => true]);
+            }
+
             return response()->json(['sales' => []]);
         }
 

@@ -2826,3 +2826,6 @@ export const translations = {
     'supplierReport.everNote': { bn: '"সব সময়"-এ মোট এসেছে = এখন স্টকে যা আছে + এ পর্যন্ত যা বিক্রি হয়েছে (কেনা দামে)। মাল ঢোকার সরাসরি রেকর্ড ৪ নভেম্বরের আগের নেই, তাই এভাবে হিসাব।', en: '"All time" total received = what is on the shelf now + everything sold so far (at cost). Direct intake records only exist from 4 Nov, so it is derived this way.' },
     'supplierReport.recordedPart': { bn: 'এর মধ্যে সরাসরি রেকর্ড করা: {qty} পিস, {amount}', en: 'of which recorded directly: {qty} pcs, {amount}' },
 };
+
+// New Valance (shoe_quick): its strings live in i18n/shoe/*.js (one file per area) and are merged here — purely additive, no existing key is touched.
+Object.assign(translations, ...Object.values(import.meta.glob('./i18n/shoe/*.js', { eager: true })).map((m) => m.default));

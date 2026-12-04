@@ -673,3 +673,56 @@ During this work the **C: drive of the development computer filled up completely
 - Honest note on the verification: the first run showed 3 "FAIL" lines that were mistakes in the verification script, not in the app — the first request of a fresh PHP process answered 409 (Inertia's asset version is only primed by that first request), and a `?? 'x'` check treated a correct `null` as missing. Both were fixed in the script and the two affected checks (Baby Park & Liberty's khata, the staff user) were re-run: all OK.
 - **For the owner:** SEAMAN's recorded cash balance is **negative (−2,09,220)** — the app deliberately lets cash go below zero instead of hiding a shortfall (an expense or purchase paid from cash with no opening cash or deposit written). The new card shows that real number in red with a plain "check whether a deposit or a sale has not been written yet" hint; the Accounts page already showed the same figure. Nothing was changed in their data. Nobody has written a withdrawal yet (taken = 0 everywhere this month), as expected for a new feature.
 - Rollback, if ever needed: `git reset --hard dc4d3a98` on the server (nothing in the database changed), or restore the backup above.
+
+## 18. New Valance: a brand-new shoe-shop account with its own button dashboard (2026-12-04) — built and tested, **NOT committed, NOT pushed, NOT deployed** (waiting for the owner's words "commit gp go")
+
+### 18.1 The ask
+A new paying client, "New Valance" (shoe counters: a head office plus two counters on ONE shared stock). Nine big buttons only, a quick "add product / restock" screen, a POS where the cashier types what the customer actually paid and the discount is computed, exchange, labels (shop-name text, never a cost), stock and sales reports with CSV/PDF, late bill entry and reprint, a 3-month old-stock auto-void, a maroon+white theme with a black-pressed button and a dark mode, and as little typing as possible. **Hard rule: every other shop must be completely unaffected.**
+
+### 18.2 How "no effect on other shops" is built in
+- One feature switch, `shoe_quick` (new row in `FeatureSeeder`). Everything new — routes (`routes/shoe*.php`, all under `feature:shoe_quick`, so a shop without it gets 403), the dashboard component, the pages, the translations, the styles — is behind it.
+- Migrations are additive only: two new tables `shoe_voided_stock` and `shoe_restock_logs`. No existing table or column was touched.
+- A separate dashboard component (`App/Shoe/Dashboard`); `HomeController` got one gated `return` placed before any of its old queries.
+- Shared files were only edited additively and gated: `PosController`, `CheckoutRequest`, `Pos/Index.vue`, `ReceiptMemo.vue`, `ReturnController`, `Returns/Index.vue`, `BarcodeLabelController`, `BarcodeLabels/Index.vue`, `AppLayout.vue`, `i18n.js`, `routes/web.php` (one `require` line).
+- Every new CSS rule starts with `.theme-newvalance` (a class on the layout root that only a `shoe_quick` shop has); the page-specific CSS files are imported dynamically so other shops never download them.
+- The two new models wear the same tenant scope as every other shop-owned model (the existing `P3TenantIsolationTest` caught them when they did not, and passed after the fix); the business-wide reads (head office + both counters) skip the scope explicitly.
+
+### 18.3 What the owner sees (button by button)
+Add product · POS · Exchange · Barcode label · Label + thermal printer settings · Available stock · Sales summary · Generate bill / receipt · Logout. A shop-name header, a day/night button, and (owner only) a small "switch counter" row (head office, Counter 1, Counter 2). Nothing else on the page. Everything else of the app stays in "More".
+- **Add product:** name (suggestions, "copy from existing"), MRP, cost (only with the accounts permission), category chips, 14 colour chips, size chips (quick ranges Ladies 36–41 / Gents 39–45 / Baby 18–30, 16–50 under "more sizes"), a per-cell pair count, a live summary, one Save, barcodes for every colour × size, "Add another (copy this)". **Restock** is the same screen: find the article by scan or name, the chips show the stock already there, "Same as last time", an optional supplier + how it was paid, one Save, and a labels button that opens the label page with exactly the received pairs ticked.
+- **POS:** per cart line "the customer paid (per pair)" with −/+ 10 and quick-amount chips; the discount = MRP − paid is computed and stored as the ordinary line discount; typing more than the MRP asks first (and the line stays at the MRP). The receipt gets a "total saving" line.
+- **Exchange:** the existing return flow, now with the last 10 bills as tappable rows and one-tap reasons.
+- **Available stock:** pairs / articles / retail value (cost value only with accounts), search by name or scan, category / status / colour / size filters, CSV + PDF.
+- **Sales summary:** Today / Yesterday / This week / This month / any date range, net sales = the existing report's figure exactly (a test ties them), tables by counter, day, payment method and article (item, pairs, sale, profit with permission), CSV + PDF.
+- **Generate bill:** the bills list (search by invoice / phone / name, date presets, this counter / all counters) with reprint, and "missed sale" = the POS in late mode (choose the day, the sale is dated that day, cash is booked on the entry day, an activity-log row is written).
+- **Old stock:** a colour × size with no sale, stock-in, exchange or restock for 3 months is voided (the pairs leave the live stock; the row, barcode, a void record with date and reason, and an activity-log entry stay; the owner — or stock+accounts — can undo). A warning list shows 14 days before. It runs by itself once a day when anyone opens the stock page; `php artisan shoe:void-old-stock` (`--dry`, `--shop=ID`) is the optional cron backup.
+
+### 18.4 Decisions I took (the owner can reverse any)
+- The main shop is the head office (cannot sell); the owner's login lands on Counter 1 and can switch. Bill numbers run on one business-wide sequence. Exchange works within one counter (the 2026-11-27 rule is kept).
+- A sale typed above the MRP is kept at the MRP after confirmation (the server stores only discounts ≥ 0).
+- Late-entry cash is booked on the entry day (the money is in the drawer now). Anyone except the owner can go back at most 35 days.
+- Account type is `paid` (a demo account is never pooled). `article_series` is NOT granted (it writes the cost into a barcode); all barcodes are plain ZV codes.
+- Size ranges and the 14 colour names are the brief's; the Ladies/Gents/Baby ranges are a sample to confirm with the client.
+- Day/night mode is remembered per user on the device.
+
+### 18.5 Verification
+- **PHP:** **2,310 passed (18,275 assertions), 0 failed** (baseline before the work: 2,241 passed; +69 new tests; no existing test was edited). **Vitest: 424 passed** (416 + 8 new).
+- New tests: `SetupNewValanceShopTest`, `ShoeQuickIsolationTest`, `ShoeProductTest`, `ShoePosTest`, `ShoeStockReportTest`, `ShoeSalesSummaryTest`, `ShoeOldStockTest`, and the golden scripted day `OtherShopScriptedDayTest`.
+- **Real browser, local MariaDB (QA database), phone 390 + laptop 1366** — four reusable scripts in `tests/QA/browser/`: `shoe-dashboard.js` (order of the nine buttons, two columns, ≥ 48 px targets, contrast 10.6:1 light / 12.9:1 dark, pressed button black, dark mode remembered, counter switch shares one stock), `shoe-product.js` (new article = name + price only, 7 taps; **restock 3 colours × 4 sizes = 10 taps, 0 keystrokes**; "Same as last time" = 2 taps; the label link carries exactly the received pairs), `shoe-pos.js` (discount, confirmation above MRP, receipt saving line, bills search, late entry, exchange helpers, no sideways scroll), `shoe-reports.js` (stock + sales + old stock, CSV/PDF downloads, net sales = headline). All ALL OK, no console errors. The browser run found two real bugs the PHP tests could not see (colour/size chips threw on every tap; "Same as last time" could repeat a stale pattern) — both fixed.
+- **Local self-check sweep (MariaDB):** New Valance, the restaurant demo and Roxie — 120 pages each, **0 FAIL, 0 SLOW**.
+
+### 18.6 Isolation evidence (the other shops are unchanged)
+1. Full PHP suite and Vitest before and after (above) — no existing test was edited to pass.
+2. **Scripted day on other shops, old code vs new code:** `OtherShopScriptedDayTest` replays a fixed day (sales, returns, expense, restock) and compares the raw database to a golden file taken before the work — identical.
+3. **Second-shop test:** New Valance trades (sell, restock, void) while an ordinary shop's cash, stock, prices, bill counter and sale count are asserted unchanged.
+4. **Screenshots, dashboard / POS / More / Khata of Roxie and the restaurant demo at 390 and 1366, old code vs new code, back to back: 16 of 16 pixel-identical** (the footer's build hash is masked — it changes with every build). One honest note: in one later run 4 restaurant-phone screenshots differed by ~200 anti-aliased pixels; two runs of the SAME new code differed in exactly those four, while the old code vs a fresh new run was 16/16 identical again — rendering noise, not the code.
+5. **Compiled CSS:** `tests/QA/css-scope-check.js` — 1,519 old rules, all still present and unchanged (0 changed or missing); the 153 added rules are all inside `.theme-newvalance`; 0 violations.
+6. **Page data and query counts:** `tests/QA/isolation-props.php` (frozen clock) — for Roxie and the restaurant demo, 12 main pages each: status, **query count** and a hash of the page props, old code vs new code: **24 of 24 identical**. (The only thing that differs is the build's asset version, which is excluded.)
+7. Production read-only before/after comparison of the paid shops' key figures: to be done at deploy time (see 18.8).
+
+### 18.7 Deliberately not built / for later
+- The cron line is optional (the void also runs lazily): `0 3 * * * php /home/<user>/domains/<domain>/pos_app/artisan shoe:void-old-stock >> /dev/null 2>&1`.
+- Cross-counter exchange stays refused (the owner's earlier decision). The label page does not show a "N labels pre-ticked" banner (the rows are simply ticked).
+
+### 18.8 When approved ("commit gp go")
+Stage only this batch → commit → push; on production: `zaylotix:backup` → `git pull` → `migrate --force` (2 new tables) → `optimize:clear` → `php artisan shop:setup-newvalance "<names>" --password=<chosen>` → `zaylotix:self-check --sweep` for the new shop and every paid shop → read-only SELECT comparison of the paid shops' key figures (with a warm-up request first), 45 s between SSH connections.
