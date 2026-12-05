@@ -387,10 +387,15 @@ const justBilled = ref(false);
        copy fills the real paper width instead */
     #printable-memo .receipt-memo { width: auto !important; margin: 0 !important; border: none !important; }
 
+    /* A thermal printer prints narrower than its roll (a Rongta "80mm" prints 72.1mm) and the browser hands over the PAGE the driver defines.
+       A fixed 80mm/58mm memo, pushed right by the screen's 18px page padding, ran past that page and lost its right edge (prices cut off —
+       seen on Liberty's Chrome preview). So: no screen padding around a thermal receipt, and the memo fills the page up to the roll's
+       printable width instead of a fixed width. */
+    #view:has(.paper-58), #view:has(.paper-80) { padding: 0 !important; }
     .paper-58 { page: thermal58; }
-    .paper-58 #printable-memo, .paper-58 #printable-kot-recap { width: 58mm; }
+    .paper-58 #printable-memo, .paper-58 #printable-kot-recap { box-sizing: border-box; width: 100%; max-width: 58mm; }
     .paper-80 { page: thermal80; }
-    .paper-80 #printable-memo, .paper-80 #printable-kot-recap { width: 80mm; }
+    .paper-80 #printable-memo, .paper-80 #printable-kot-recap { box-sizing: border-box; width: 100%; max-width: 72mm; }
     .paper-a4 { page: a4memo; }
     .paper-a4 #printable-memo, .paper-a4 #printable-kot-recap { width: 180mm; }
 
