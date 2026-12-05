@@ -1247,7 +1247,7 @@ useKeyboardShortcuts({
         </Link>
 
         <!-- New Valance (shoe_quick) only: the same "new article" door, opening that shop's own one-screen Add product / Restock page -->
-        <Link v-if="features.includes('shoe_quick')" :href="route('app.shoe.add')" class="row" style="margin-bottom:12px" data-test="stock-new-article">
+        <Link v-if="features.includes('shoe_quick') && !page.props.shop?.parent_shop_id" :href="route('app.shoe.add')" class="row" style="margin-bottom:12px" data-test="stock-new-article">
             <div class="ava">👟</div><div class="mid"><b>{{ t('more.articleCreateTitle') }}</b><span>{{ t('more.articleCreateSub') }}</span></div><div class="end">›</div>
         </Link>
 

@@ -34,6 +34,7 @@ class ShoeDashboardController extends Controller
             'shopName' => $shop?->parent_shop_id ? ($shop->parentShop?->name ?? $shop->name) : $shop?->name,
             'branchName' => $shop?->parent_shop_id || $shop?->is_head_office ? $shop->name : null,
             'isHeadOffice' => (bool) $shop?->is_head_office,
+            'isCounter' => (bool) $shop?->parent_shop_id,
             'branchList' => collect($this->branches($user, $shop)),
         ]);
     }

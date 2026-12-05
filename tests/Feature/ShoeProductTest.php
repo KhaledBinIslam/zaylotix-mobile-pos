@@ -105,6 +105,25 @@ class ShoeProductTest extends TestCase
         }
     }
 
+    public function test_stock_bought_at_the_head_office_alone_reaches_both_counters_and_a_restock_there_tops_up_all(): void
+    {
+        // the owner buys stock in one place only: the head office. Both counters must then show it and sell from it, with no stock work of their own.
+        $this->at($this->main)->postJson(route('app.shoe.products.store'), $this->newBody())->assertOk()->assertJsonPath('pairs', 6);
+
+        foreach ([$this->b1, $this->b2, $this->main] as $shop) {
+            $this->assertNotNull($this->copyIn($shop, 'Lady Heel'), "the article exists at {$shop->name}");
+            $this->assertSame(2, (int) $this->variantAt($shop, 'Lady Heel', 'Black', '36')?->stock, "same stock figure at {$shop->name}");
+            $this->assertSame(3, (int) $this->variantAt($shop, 'Lady Heel', 'Brown', '36')?->stock);
+        }
+        $this->assertSame($this->variantAt($this->b1, 'Lady Heel', 'Black', '36')->barcode, $this->variantAt($this->b2, 'Lady Heel', 'Black', '36')->barcode, 'one barcode for the same pair at both counters');
+
+        $atMain = $this->copyIn($this->main, 'Lady Heel');
+        $this->at($this->main)->postJson(route('app.shoe.products.restock', $atMain->id), ['cells' => [['color' => 'Black', 'size' => '36', 'qty' => 5]]])->assertOk();
+        foreach ([$this->b1, $this->b2, $this->main] as $shop) {
+            $this->assertSame(7, (int) $this->variantAt($shop, 'Lady Heel', 'Black', '36')?->stock, "2 + 5 at {$shop->name}");
+        }
+    }
+
     public function test_a_restock_from_the_other_counter_tops_up_every_copy_and_never_duplicates(): void
     {
         $this->at($this->b1)->postJson(route('app.shoe.products.store'), $this->newBody())->assertOk();

@@ -15,6 +15,7 @@ const props = defineProps({
     shopName: String,
     branchName: { type: String, default: null },
     isHeadOffice: { type: Boolean, default: false },
+    isCounter: { type: Boolean, default: false },
     branchList: { type: Array, default: () => [] },
 });
 const { t } = useI18n();
@@ -39,12 +40,13 @@ const ICON = {
 
 // permission = the same grant the screen itself requires; the owner passes all. A button a cashier could not open is simply not shown.
 const tiles = computed(() => [
-    { key: 'add', label: t('shoe.home.addProduct'), icon: 'add', href: route('app.shoe.add'), show: hasPerm('stock') },
+    // stock is bought in one place (the head office), so a counter shows no Add product / Stock button — only selling, exchange, bills and reports
+    { key: 'add', label: t('shoe.home.addProduct'), icon: 'add', href: route('app.shoe.add'), show: hasPerm('stock') && !props.isCounter },
     { key: 'pos', label: t('shoe.home.pos'), icon: 'pos', href: route('app.pos'), show: hasPerm('pos') && !props.isHeadOffice },
     { key: 'exchange', label: t('shoe.home.exchange'), icon: 'exchange', href: route('app.returns.index'), show: hasPerm('returns') },
     { key: 'label', label: t('shoe.home.label'), icon: 'label', href: route('app.barcodeLabels.index'), show: hasPerm('barcode_labels') },
     { key: 'labelSettings', label: t('shoe.home.labelSettings'), icon: 'printer', href: route('app.settings.receiptLabel'), show: hasPerm('settings') },
-    { key: 'stock', label: t('shoe.home.stock'), icon: 'stock', href: route('app.shoe.stock'), show: hasPerm('stock') },
+    { key: 'stock', label: t('shoe.home.stock'), icon: 'stock', href: route('app.shoe.stock'), show: hasPerm('stock') && !props.isCounter },
     { key: 'sales', label: t('shoe.home.sales'), icon: 'sales', href: route('app.shoe.sales'), show: hasPerm('reports') || hasPerm('sales_history') },
     { key: 'bill', label: t('shoe.home.bill'), icon: 'bill', href: route('app.shoe.bills'), show: hasPerm('sales_history') || hasPerm('pos') },
 ].filter((x) => x.show));

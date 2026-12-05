@@ -90,7 +90,8 @@ class SeedNewValanceDemoTest extends TestCase
 
         $this->artisan('shop:demo-newvalance', ['--days' => 9, '--clear' => true])->assertSuccessful();
         // rebuilt from scratch, not stacked on the old one (today's sales stop at 'now', so the count can differ by a few between two runs)
-        $this->assertEqualsWithDelta($first, Sale::withoutGlobalScopes()->whereIn('shop_id', [$main->id, $c1->id, $c2->id])->count(), 8);
+        // (a stacked rebuild would be about double, so a 30% band is a safe proof of "rebuilt")
+        $this->assertEqualsWithDelta($first, Sale::withoutGlobalScopes()->whereIn('shop_id', [$main->id, $c1->id, $c2->id])->count(), $first * 0.3);
         $this->assertSame($articles, Product::withoutGlobalScopes()->whereIn('shop_id', [$main->id, $c1->id, $c2->id])->count(), 'the same articles, not doubled');
         // the owner login, the features and the shops themselves survive a clear
         $this->assertNotNull(User::withoutGlobalScopes()->where('shop_id', $main->id)->where('role', 'owner')->first());

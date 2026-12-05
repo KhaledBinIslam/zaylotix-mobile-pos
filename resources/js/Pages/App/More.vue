@@ -88,7 +88,8 @@ const quickLinks = computed(() => [
     },
     {
         // New Valance (shoe_quick) only: its own one-screen Add product / Restock page is the "new article" door
-        show: hasPerm('stock') && features.value.includes('shoe_quick'),
+        // stock is bought in one place (the head office): a counter has no stock work, so the door is not shown there
+        show: hasPerm('stock') && features.value.includes('shoe_quick') && !page.props.shop?.parent_shop_id,
         icon: '👟', label: t('more.articleCreateTitle'), href: route('app.shoe.add'),
     },
     {
@@ -734,7 +735,7 @@ onMounted(() => {
             <Link v-if="hasPerm('stock') && features.includes('article_series')" :href="route('app.articles.create')" class="row">
                 <div class="ava">👟</div><div class="mid"><b>{{ t('more.articleCreateTitle') }}</b><span>{{ t('more.articleCreateSub') }}</span></div><div class="end">›</div>
             </Link>
-            <Link v-if="hasPerm('stock') && features.includes('shoe_quick')" :href="route('app.shoe.add')" class="row" data-test="more-new-article">
+            <Link v-if="hasPerm('stock') && features.includes('shoe_quick') && !page.props.shop?.parent_shop_id" :href="route('app.shoe.add')" class="row" data-test="more-new-article">
                 <div class="ava">👟</div><div class="mid"><b>{{ t('more.articleCreateTitle') }}</b><span>{{ t('more.articleCreateSub') }}</span></div><div class="end">›</div>
             </Link>
             <Link v-if="hasPerm('stock') && features.includes('article_series')" :href="route('app.articles.sizeGroupSettings.edit')" class="row">

@@ -111,11 +111,11 @@ class ShoeQuickIsolationTest extends TestCase
         $this->assertSame($b1->id, session('active_branch_id'));
 
         $this->asOwner($owner)->withSession(['active_branch_id' => $b1->id])->get('/app/home')->assertOk()->assertInertia(fn ($page) => $page
-            ->component('App/Shoe/Dashboard')->where('isHeadOffice', false)->where('branchName', 'Counter One')->has('branchList', 3));
+            ->component('App/Shoe/Dashboard')->where('isHeadOffice', false)->where('isCounter', true)->where('branchName', 'Counter One')->has('branchList', 3));
 
         // choosing the head office by hand sticks (no bounce) and shows the two counters to pick from
         $this->asOwner($owner)->withSession(['active_branch_id' => $main->id])->get('/app/home')->assertOk()->assertInertia(fn ($page) => $page
-            ->where('isHeadOffice', true)->has('branchList', 3));
+            ->where('isHeadOffice', true)->where('isCounter', false)->has('branchList', 3));
     }
 
     public function test_a_login_lands_on_the_button_dashboard_for_the_switch_shop_only(): void
