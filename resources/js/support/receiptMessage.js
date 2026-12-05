@@ -15,7 +15,8 @@ export function buildReceiptWhatsAppText(shop, sale) {
     const shopName = shop?.name_en || shop?.name || 'Zaylotix POS';
 
     const headerLines = [`*${shopName}*`];
-    if (shop?.phone) headerLines.push(`📞 ${shop.phone}${shop?.area ? ' • ' + shop.area : ''}`);
+    const realPhone = shop?.phone && !String(shop.phone).startsWith('PENDING-') ? shop.phone : ''; // "PENDING-xxxx" is a placeholder for a shop with no number of its own, never printed
+    if (realPhone) headerLines.push(`📞 ${realPhone}${shop?.area ? ' • ' + shop.area : ''}`);
     if (settings.show_email && shop?.email) headerLines.push(`✉ ${shop.email}`);
     if (settings.show_website && shop?.website) headerLines.push(`🌐 ${shop.website}`);
     if (settings.show_bin && shop?.bin_no && sale.vat > 0) headerLines.push(`BIN: ${shop.bin_no}`);

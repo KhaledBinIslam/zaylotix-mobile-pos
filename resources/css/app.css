@@ -707,6 +707,12 @@ body {
 @media print {
     aside, .brandbar, #top, #nav, .backbtn, #scrim, .notif-dropdown, .grab { display: none !important; }
     .no-print { display: none !important; }
+    /* the shared top banners (subscription-ending, offline, new-version, pending-sync, open-shift) are screen notices, never part of a receipt.
+       Left visible they printed alone on a first page — and because the memo sits on its own named thermal @page, it was then pushed onto a
+       second page (Liberty's receipts printed an orange "subscription ends in 5 days" sheet followed by the memo). */
+    .expiry-banner { display: none !important; }
+    /* the phone-frame is a screen device: no full-screen minimum height (it made a blank page after the receipt) and no side lines */
+    #phone { min-height: 0 !important; border: none !important; box-shadow: none !important; }
 }
 
 .howto { background: var(--greenSoft); border: 1px solid var(--line2); border-radius: 12px; padding: 10px 14px; margin-bottom: 14px; cursor: pointer; }

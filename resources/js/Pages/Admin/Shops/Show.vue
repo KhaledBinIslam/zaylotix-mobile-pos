@@ -5,7 +5,7 @@ import AdminLayout from '@/Layouts/AdminLayout.vue';
 
 const props = defineProps({
     shop: Object, productCount: Number, customerCount: Number, totalDue: Number,
-    recentSales: Array, products: Array, customers: Array,
+    recentSales: Array, products: Array, customers: Array, branches: { type: Array, default: () => [] },
 });
 
 const money = (n) => '৳' + Math.round(n).toLocaleString('en-IN');
@@ -76,6 +76,17 @@ function sendNotification() {
             </div>
         </div>
 
+        <div v-if="branches.length" class="bg-white border rounded-xl p-5 mb-6" data-test="admin-branches">
+            <div class="font-bold mb-1">Counters / branches <span class="text-xs font-normal text-gray-400">— this head office has no sales of its own; each counter's sales, cash and bank are here</span></div>
+            <Link v-for="b in branches" :key="b.id" :href="route('admin.shops.show', b.id)" class="flex justify-between items-center py-3 border-b last:border-0 text-sm hover:bg-gray-50">
+                <div>
+                    <div class="font-medium">{{ b.name }} <span class="text-xs text-gray-400">#{{ b.id }}</span></div>
+                    <div class="text-xs text-gray-500">{{ b.sales }} sales • {{ money(b.sales_total) }} • last {{ b.last_sale ? String(b.last_sale).slice(0, 10) : '—' }}</div>
+                </div>
+                <div class="text-right text-xs text-gray-600">cash {{ money(b.cash) }}<br>bank {{ money(b.bank) }}</div>
+            </Link>
+        </div>
+
         <div class="bg-white border rounded-xl p-5 mb-6">
             <div class="font-bold mb-3">Recent sales <span class="text-xs font-normal text-gray-400">— delete reverses stock/balance/due automatically</span></div>
             <div v-for="s in recentSales" :key="s.id" class="flex justify-between items-center py-2 border-b last:border-0 text-sm">
@@ -88,7 +99,7 @@ function sendNotification() {
                     <button class="text-rose-600 hover:text-rose-800 text-xs font-semibold" @click="deleteSale(s)">🗑 Delete</button>
                 </div>
             </div>
-            <div v-if="!recentSales.length" class="text-sm text-gray-400">No sales yet.</div>
+            <div v-if="!recentSales.length" class="text-sm text-gray-400">{{ branches.length ? 'No sales at the head office itself — see the counters above.' : 'No sales yet.' }}</div>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-6">

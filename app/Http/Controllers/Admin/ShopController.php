@@ -311,6 +311,18 @@ class ShopController extends Controller
             'recentSales' => \App\Models\Sale::with('customer')->latest('id')->limit(20)->get(),
             'products' => \App\Models\Product::orderBy('name')->get(['id', 'name', 'stock', 'price']),
             'customers' => \App\Models\Customer::orderBy('name')->get(['id', 'name', 'phone', 'due']),
+            // a head office rings no sales of its own: its counters (branches) are listed here so this page is not a dead end
+            'branches' => Shop::withoutGlobalScopes()->where('parent_shop_id', $shop->id)->orderBy('id')->get(['id', 'name', 'area', 'cash_balance', 'bank_balance'])
+                ->map(fn ($b) => [
+                    'id' => $b->id,
+                    'name' => $b->name,
+                    'area' => $b->area,
+                    'cash' => (float) $b->cash_balance,
+                    'bank' => (float) $b->bank_balance,
+                    'sales' => \App\Models\Sale::withoutGlobalScopes()->where('shop_id', $b->id)->whereNull('voided_at')->count(),
+                    'sales_total' => (float) \App\Models\Sale::withoutGlobalScopes()->where('shop_id', $b->id)->whereNull('voided_at')->sum('total'),
+                    'last_sale' => \App\Models\Sale::withoutGlobalScopes()->where('shop_id', $b->id)->max('created_at'),
+                ])->values(),
         ];
 
         Tenancy::clear();

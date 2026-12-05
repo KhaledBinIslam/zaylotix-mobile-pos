@@ -40,6 +40,8 @@ html[data-vmode="dark"].theme-newvalance, html[data-vmode="dark"].theme-newvalan
 .theme-newvalance #top .btitle b, .theme-newvalance #top .btitle span, .theme-newvalance #top .btitle-sub { color: var(--vm-header-ink); }
 .theme-newvalance #top .topbtn { background: rgba(255,255,255,.16); color: var(--vm-header-ink); border-color: rgba(255,255,255,.28); }
 html[data-vmode="dark"] .theme-newvalance #top .topbtn { background: #1B1B1B; border-color: #3F3F3F; }
+.theme-newvalance #top .vm-monogram { width: 32px; height: 32px; flex: 0 0 auto; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 17px; background: #fff; color: var(--vm-header, #7A1530); }
+html[data-vmode="dark"] .theme-newvalance #top .vm-monogram { background: #FFD400; color: #000; }
 .theme-newvalance .brandbar { background: #1F1416; color: #EAD9DC; }
 .theme-newvalance .brandbar a { color: #FFFFFF; }
 .theme-newvalance #nav { background: var(--panel); border-top: 1px solid var(--line2); }

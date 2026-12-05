@@ -1982,7 +1982,7 @@ useKeyboardShortcuts({
                                     @click="selectColor(p, g.color)"
                                 >
                                     <img v-if="g.photoUrl" :src="g.photoUrl" style="width:26px;height:26px;border-radius:6px;object-fit:cover">
-                                    <div v-else style="width:26px;height:26px;border-radius:6px;background:var(--panel2)"></div>
+                                    <div v-else-if="!features.includes('shoe_quick')" style="width:26px;height:26px;border-radius:6px;background:var(--panel2)"></div>
                                     <span style="padding-right:4px">{{ g.color }}</span>
                                 </button>
                             </div>

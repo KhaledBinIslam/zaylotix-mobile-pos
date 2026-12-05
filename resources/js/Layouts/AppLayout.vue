@@ -464,8 +464,12 @@ const { navGroups: sidebarGroups, mobileSellHref, mobileSellActive } = useNavIte
 // a dead tab.
 const MOBILE_NAV_CANDIDATE_KEYS = ['stock', 'due', 'sales', 'customerList', 'reports', 'quotations', 'purchaseHistory', 'suppliers', 'promotions', 'accounts', 'expenses', 'onlineOrders', 'channels', 'couriers', 'ads', 'onlineProfit'];
 const mobileNavCandidates = computed(() => sidebarGroups.value.flatMap((g) => g.items).filter((i) => MOBILE_NAV_CANDIDATE_KEYS.includes(i.key)));
+// New Valance (shoe_quick) only: stock is bought at the head office, so a counter's bottom bar has no Stock tab (its second tab is the sales list instead)
+const shoeCounter = computed(() => shoeQuick.value && !!shop.value?.parent_shop_id);
+// ...and the app shows THE SHOP'S OWN name, not the platform's (the head office is the first entry of the owner's branch list)
+const shoeBrand = computed(() => (shoeQuick.value ? (branches.value?.[0]?.name || shop.value?.name || '') : ''));
 const mobileNavSlots = computed(() => {
-    const picked = shop.value?.mobile_nav_items || ['stock', 'due'];
+    const picked = shoeCounter.value ? ['sales', 'due'] : (shop.value?.mobile_nav_items || ['stock', 'due']);
     return picked
         .map((key) => mobileNavCandidates.value.find((i) => i.key === key))
         .filter((i) => i && i.show)
@@ -490,7 +494,7 @@ const mobileNavSlots = computed(() => {
                 <img v-else-if="platformLogoUrl" :src="platformLogoUrl" class="w-[34px] h-[34px] object-contain rounded-lg shrink-0">
                 <ZaylotixMark v-else :size="34" />
                 <div>
-                    <div class="font-extrabold text-base leading-tight zx-side-brand">Zaylotix POS</div>
+                    <div class="font-extrabold text-base leading-tight zx-side-brand">{{ shoeQuick ? shoeBrand : 'Zaylotix POS' }}</div>
                     <div class="text-[12px] zx-side-dim leading-tight" v-if="shop">{{ shop.name }}</div>
                 </div>
             </div>
@@ -552,7 +556,7 @@ const mobileNavSlots = computed(() => {
              alongside the sidebar on desktop -->
         <div class="lg:flex-1 lg:flex lg:justify-center lg:py-6">
             <div id="phone">
-                <div class="brandbar lg:hidden">
+                <div v-if="!shoeQuick" class="brandbar lg:hidden">
                     A <a href="https://zaylotix.com/" target="_blank" rel="noopener">Zaylotix →</a> product
                     <template v-if="shop?.support_contact_name">&nbsp;•&nbsp; {{ shop.support_contact_name }}</template>
                     <template v-if="shop?.support_contact_phone">&nbsp;•&nbsp; <a :href="'tel:' + shop.support_contact_phone">{{ shop.support_contact_phone }}</a></template>
@@ -565,10 +569,11 @@ const mobileNavSlots = computed(() => {
                          together these free up noticeably more width for the shop name/branch
                          picker next to them on a narrow phone. -->
                     <img v-if="shop?.logo_url" :src="shop.logo_url" style="width:32px;height:32px;object-fit:contain;border-radius:var(--radius-sm);flex:0 0 auto">
+                    <span v-else-if="shoeQuick" class="vm-monogram" aria-hidden="true">{{ (shoeBrand || '?').trim().charAt(0).toUpperCase() }}</span>
                     <img v-else-if="platformLogoUrl" :src="platformLogoUrl" style="width:32px;height:32px;object-fit:contain;border-radius:var(--radius-sm);flex:0 0 auto">
                     <ZaylotixMark v-else :size="32" />
                     <div class="btitle">
-                        <b style="font-size:15.5px;display:block;line-height:1.15">Zaylotix POS</b>
+                        <b style="font-size:15.5px;display:block;line-height:1.15">{{ shoeQuick ? shoeBrand : 'Zaylotix POS' }}</b>
                         <span style="font-size:11px" class="btitle-sub" v-if="shop && !branches">{{ shop.name }} • {{ shop.area }}</span>
                         <select v-if="branches" :value="shop?.id" style="font-size:11px;margin:2px 0 0;padding:2px 6px;height:auto" @change="switchBranch">
                             <option v-for="b in branches" :key="b.id" :value="b.id">🏬 {{ b.name }}{{ b.area ? ' — ' + b.area : '' }}</option>

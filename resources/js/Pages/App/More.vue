@@ -491,7 +491,7 @@ onMounted(() => {
     <Head :title="t('more.title')" />
     <AppLayout active="more">
         <div class="pgttl">{{ t('more.title') }}</div>
-        <div class="pgsub">{{ shop?.name }} • {{ shop?.phone }}</div>
+        <div class="pgsub">{{ shop?.name }}<template v-if="shop?.phone && !(features.includes('shoe_quick') && String(shop.phone).startsWith('PENDING-'))"> • {{ shop.phone }}</template></div>
 
         <FeatureSearch />
 

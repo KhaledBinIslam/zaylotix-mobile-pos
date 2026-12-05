@@ -29,6 +29,8 @@ const settings = computed(() => props.shop?.memo_settings || {});
 const totalSaving = computed(() => (props.sale.items || []).reduce((n, l) => n + (Number(l.discount) || 0), 0) + (Number(props.sale.discount) || 0));
 const tableOrder = computed(() => props.sale.tableOrder || props.sale.table_order);
 const shopDisplayName = computed(() => props.shop?.name_en || props.shop?.name || 'Zaylotix POS');
+// a counter with no number of its own carries a "PENDING-xxxx" placeholder in shops.phone: never print that on a customer's receipt
+const realPhone = computed(() => (props.shop?.phone && !String(props.shop.phone).startsWith('PENDING-') ? props.shop.phone : ''));
 
 const dueRemainder = computed(() => {
     const tendered = (props.sale.payments || []).reduce((sum, p) => sum + Number(p.amount), 0);
@@ -84,7 +86,7 @@ watch(() => [props.sale.id, props.sale.invoice_no, settings.value.show_shop_qr, 
         <img v-if="shop?.logo_url && settings.show_logo !== false" :src="shop.logo_url" class="rm-logo">
         <h3>{{ shopDisplayName }}</h3>
         <div class="rc-sub">
-            📞 {{ shop?.phone }}<template v-if="shop?.area"> • {{ shop.area }}</template>
+            <template v-if="realPhone">📞 {{ realPhone }}</template><template v-if="shop?.area"><template v-if="realPhone"> • </template>{{ shop.area }}</template>
             <template v-if="settings.show_email && shop?.email"><br>✉ {{ shop.email }}</template>
             <template v-if="settings.show_website && shop?.website"><br>🌐 {{ shop.website }}</template>
             <template v-if="settings.show_bin && shop?.bin_no && sale.vat > 0"><br>BIN: {{ shop.bin_no }}</template>

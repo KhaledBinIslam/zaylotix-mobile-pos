@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import { usePage } from '@inertiajs/vue3';
 import { useI18n } from '@/composables/useI18n';
 
@@ -23,6 +23,18 @@ const resolvedText = computed(() => {
 // know to tap first isn't really a guide, it's a secret; tapping the
 // header still lets them collapse it out of the way once they know it by heart
 const open = ref(true);
+
+// New Valance (shoe_quick) only: a hint shows open the FIRST time a screen is seen on this device, then stays folded to its one-line header so it stops taking
+// a third of the screen on every visit (tap it to open again). Every other shop keeps the always-open behaviour above, untouched.
+const shoeQuick = computed(() => (page.props.features || []).includes('shoe_quick'));
+const seenKey = computed(() => 'valance_hint_seen_' + (props.screenKey || (props.text || '').slice(0, 40)));
+onMounted(() => {
+    if (!shoeQuick.value || typeof localStorage === 'undefined') return;
+    try {
+        if (localStorage.getItem(seenKey.value)) open.value = false;
+        else localStorage.setItem(seenKey.value, '1');
+    } catch { /* private mode: leave it open */ }
+});
 </script>
 
 <template>
