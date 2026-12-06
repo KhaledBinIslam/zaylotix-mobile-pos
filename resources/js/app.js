@@ -16,6 +16,7 @@ import { reportClientError } from './support/reportClientError';
 import { navErrorMessage, invalidResponseMessage } from './support/navErrorMessage';
 import AppErrorBoundary from './Components/AppErrorBoundary.vue';
 import { startSessionKeepAlive } from './support/sessionKeepAlive';
+import { installCameraKeeper, isIOSDevice } from './support/cameraKeeper';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
@@ -42,6 +43,15 @@ function removeBootSplash() {
 // settled before anything renders — see useInApp.js for the 3-signal
 // detection this performs.
 isInApp();
+
+// iPhone/iPad only: keep one camera capture warm between scans so Safari stops asking for permission on every 📷 (see support/cameraKeeper.js)
+installCameraKeeper();
+
+// iPhone/iPad have no native barcode engine: fetch the fast WebAssembly one in the background once the app is open, so the first 📷 tap does not wait
+// for the download (support/scannerLibrary.js). Nothing happens on Android or a laptop-with-its-own-engine, and a failure just means the old decoder.
+if (isIOSDevice() && typeof window !== 'undefined' && window.location.pathname.startsWith('/app')) {
+    setTimeout(() => { import('./support/scannerLibrary').then((m) => m.warmScannerEngine()).catch(() => {}); }, 3000);
+}
 
 // A plain Inertia form submission (router.post/useForm().post, used all over
 // this app — e.g. Restaurant Order.vue's "বিল করুন") had no feedback at all

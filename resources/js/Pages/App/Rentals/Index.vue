@@ -2,6 +2,7 @@
 import { Head, Link } from '@inertiajs/vue3';
 import { scanBoxSize } from '@/support/scanBoxSize';
 import { scannerFormats, scannerOptions } from '@/support/scannerConfig';
+import { loadScannerLibrary } from '@/support/scannerLibrary';
 import { ref, computed, onBeforeUnmount } from 'vue';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import Sheet from '@/Components/Sheet.vue';
@@ -124,7 +125,7 @@ async function openScanner() {
     scannerOpen.value = true;
     scanHint.value = t('rental.scanHint');
     try {
-        const { Html5Qrcode, Html5QrcodeSupportedFormats } = await import('html5-qrcode');
+        const { Html5Qrcode, Html5QrcodeSupportedFormats } = await loadScannerLibrary();
         html5Qrcode = new Html5Qrcode('rental-reader', { verbose: false, formatsToSupport: scannerFormats(Html5QrcodeSupportedFormats) });
         await html5Qrcode.start(
             { facingMode: 'environment' },

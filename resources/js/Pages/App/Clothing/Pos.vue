@@ -2,6 +2,7 @@
 import { Head, router, usePage } from '@inertiajs/vue3';
 import { ref, computed, watch, onMounted } from 'vue';
 import { scannerFormats, scannerOptions } from '@/support/scannerConfig';
+import { loadScannerLibrary } from '@/support/scannerLibrary';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import Sheet from '@/Components/Sheet.vue';
 import HowToHint from '@/Components/HowToHint.vue';
@@ -703,7 +704,7 @@ async function openScanner() {
     scannerOpen.value = true;
     scanHint.value = t('pos.scanHintDefault');
     try {
-        const { Html5Qrcode, Html5QrcodeSupportedFormats } = await import('html5-qrcode');
+        const { Html5Qrcode, Html5QrcodeSupportedFormats } = await loadScannerLibrary();
         html5Qrcode = new Html5Qrcode('clothing-reader', {
             verbose: false,
             formatsToSupport: scannerFormats(Html5QrcodeSupportedFormats),

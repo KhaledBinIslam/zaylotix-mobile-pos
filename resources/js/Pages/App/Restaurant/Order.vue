@@ -2,6 +2,7 @@
 import { Head, router, useForm, usePage } from '@inertiajs/vue3';
 import { scanBoxSize } from '@/support/scanBoxSize';
 import { scannerFormats, scannerOptions } from '@/support/scannerConfig';
+import { loadScannerLibrary } from '@/support/scannerLibrary';
 import { ref, reactive, computed, watch, onMounted, onBeforeUnmount } from 'vue';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import Sheet from '@/Components/Sheet.vue';
@@ -116,7 +117,7 @@ async function openScanner() {
         // POS's exact setup (support/scannerConfig.js): CODE_128 stickers in
         // the format list, 720p frames — without it this scanner opened the
         // camera but never read a label (Baby Park, 2026-11-24)
-        const { Html5Qrcode, Html5QrcodeSupportedFormats } = await import('html5-qrcode');
+        const { Html5Qrcode, Html5QrcodeSupportedFormats } = await loadScannerLibrary();
         html5Qrcode = new Html5Qrcode('reader', { verbose: false, formatsToSupport: scannerFormats(Html5QrcodeSupportedFormats) });
         await html5Qrcode.start(
             { facingMode: 'environment' },

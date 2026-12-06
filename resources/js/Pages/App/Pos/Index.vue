@@ -4,6 +4,7 @@ import { ref, reactive, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { cameraErrorKey } from '@/support/cameraError';
 import { reportClientError } from '@/support/reportClientError';
 import { scannerFormats, scannerOptions } from '@/support/scannerConfig';
+import { loadScannerLibrary } from '@/support/scannerLibrary';
 import { formatSize } from '@/support/sizeDisplay';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import Sheet from '@/Components/Sheet.vue';
@@ -1552,7 +1553,7 @@ async function doOpenScanner() {
     scanHint.value = t('pos.scanHintDefault');
 
     try {
-        const { Html5Qrcode, Html5QrcodeSupportedFormats } = await import('html5-qrcode');
+        const { Html5Qrcode, Html5QrcodeSupportedFormats } = await loadScannerLibrary();
         html5Qrcode = new Html5Qrcode('reader', {
             verbose: false,
             formatsToSupport: scannerFormats(Html5QrcodeSupportedFormats),

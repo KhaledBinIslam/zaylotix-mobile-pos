@@ -4,6 +4,7 @@ import { useI18n } from '@/composables/useI18n';
 import { cameraErrorKey } from '@/support/cameraError';
 import { scanBoxSize } from '@/support/scanBoxSize';
 import { scannerFormats, scannerOptions } from '@/support/scannerConfig';
+import { loadScannerLibrary } from '@/support/scannerLibrary';
 
 /**
  * Standalone camera barcode scanner overlay — same html5-qrcode wiring and
@@ -32,7 +33,7 @@ async function open() {
         // things that file's note names as what made decoding fail — so
         // the Exchange and Online Order scanners opened the camera but
         // never read a label while POS's did (Baby Park, 2026-11-24).
-        const { Html5Qrcode, Html5QrcodeSupportedFormats } = await import('html5-qrcode');
+        const { Html5Qrcode, Html5QrcodeSupportedFormats } = await loadScannerLibrary();
         html5Qrcode = new Html5Qrcode('reader', {
             verbose: false,
             formatsToSupport: scannerFormats(Html5QrcodeSupportedFormats),

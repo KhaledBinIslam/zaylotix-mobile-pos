@@ -855,6 +855,9 @@ input[type="checkbox"], input[type="radio"] { width: 18px; height: 18px; accent-
    child of #scanwrap whose id ends in "reader"; the readers inside a Sheet draw the library's own shading and need none of this. Centred (not pinned to the top): the library centres its scan
    box inside the picture, so the picture's centre must be the screen's centre — where .scan-frame is drawn. */
 #scanwrap > [id$="reader"] { position: absolute; flex: none; left: 0; top: 0; width: 200%; height: 200%; transform: scale(.5); transform-origin: 0 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+/* The same, THREE times larger, for the fast WebAssembly decoder (support/scannerLibrary.js asks the camera for 1080p and adds .scan-ss3): at 2x the 1080p picture
+   was squeezed back down to the 720p-class size the decoder got before and a small / far label stayed unreadable. scanBoxSize() works the factor out from the layout. */
+#scanwrap.scan-ss3 > [id$="reader"] { width: 300%; height: 300%; transform: scale(.333333); }
 /* fill, not cover: the library maps the box onto the camera's pixels as if the picture filled the element exactly */
 #scanwrap video { object-fit: fill !important; }
 /* our own frame (.scan-frame) is the guide; the library's grey surround is laid out for a picture pinned to the top-left */

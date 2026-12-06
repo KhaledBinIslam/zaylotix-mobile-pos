@@ -16,6 +16,7 @@
  */
 import { ref } from 'vue';
 import { scannerFormats, scannerOptions } from '@/support/scannerConfig';
+import { loadScannerLibrary } from '@/support/scannerLibrary';
 import Sheet from './Sheet.vue';
 import { useI18n } from '@/composables/useI18n';
 import { useToast } from '@/composables/useToast';
@@ -39,7 +40,7 @@ function close() {
 async function startBarcodeScan() {
     mode.value = 'barcode';
     try {
-        const { Html5Qrcode, Html5QrcodeSupportedFormats } = await import('html5-qrcode');
+        const { Html5Qrcode, Html5QrcodeSupportedFormats } = await loadScannerLibrary();
 
         html5Qrcode = new Html5Qrcode('smart-scan-reader', {
             verbose: false,
