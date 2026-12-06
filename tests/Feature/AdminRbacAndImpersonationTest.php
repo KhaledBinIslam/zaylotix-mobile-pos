@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Models\Admin;
 use App\Models\AdminActivityLog;
 use App\Models\BusinessType;
+use App\Models\Shop;
+use App\Support\Tenancy;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\CreatesShops;
 use Tests\TestCase;
@@ -97,6 +99,40 @@ class AdminRbacAndImpersonationTest extends TestCase
         $this->assertAuthenticatedAs($owner, 'web');
         $this->assertAuthenticatedAs($admin, 'admin'); // admin guard session untouched
         $this->assertDatabaseHas('admin_activity_logs', ['action' => 'impersonate.start']);
+    }
+
+    /** New Valance: the counters have no login of their own, so "View as" on one used to say "no owner found" and nothing happened (2026-12-06) */
+    public function test_view_as_on_a_counter_logs_in_as_the_head_office_owner_and_opens_that_counter(): void
+    {
+        $admin = Admin::create(['name' => 'Support', 'email' => 'imp4@test.com', 'password' => 'password', 'role' => 'support']);
+        [$main, $owner] = $this->createShopWithOwner(['is_head_office' => true]);
+        $mk = fn (string $n) => Shop::create(['parent_shop_id' => $main->id, 'name' => $n, 'phone' => '019'.random_int(10000000, 99999999), 'sales_mode' => 'both', 'lang' => 'bn', 'plan' => 'trial', 'status' => 'active', 'subscription_start' => now()->toDateString(), 'subscription_expiry' => now()->addMonth()->toDateString(), 'invoice_counter' => 1000, 'onboarded_at' => now()]);
+        $b1 = $mk('Branch 1');
+        $b2 = $mk('Branch 2');
+
+        $this->actingAs($admin, 'admin')->post("/admin/shops/{$b2->id}/impersonate")->assertRedirect(route('app.home'));
+        $this->assertAuthenticatedAs($owner, 'web');
+        $this->assertSame($b2->id, Tenancy::id());
+        // and its home page opens on that counter (New Valance's dashboard), not the head office
+        $this->grantFeature($main, 'shoe_quick');
+        $this->grantFeature($b2, 'shoe_quick');
+        $this->get('/app/home')->assertOk()->assertInertia(fn ($page) => $page->component('App/Shoe/Dashboard')->where('branchName', 'Branch 2')->where('isCounter', true));
+
+        // the next impersonation starts clean: view as Branch 1, then as the head office itself — no leftover counter
+        $this->actingAs($admin, 'admin')->post("/admin/shops/{$b1->id}/impersonate");
+        $this->assertSame($b1->id, Tenancy::id());
+        $this->actingAs($admin, 'admin')->post("/admin/shops/{$main->id}/impersonate");
+        $this->assertSame($main->id, Tenancy::id());
+    }
+
+    public function test_view_as_on_a_shop_with_no_owner_and_no_head_office_still_reports_the_problem(): void
+    {
+        $admin = Admin::create(['name' => 'Support', 'email' => 'imp5@test.com', 'password' => 'password', 'role' => 'support']);
+        [$shop, $owner] = $this->createShopWithOwner();
+        $owner->delete();
+
+        $this->actingAs($admin, 'admin')->post("/admin/shops/{$shop->id}/impersonate")->assertSessionHasErrors('shop');
+        $this->assertGuest('web');
     }
 
     public function test_stopping_impersonation_logs_out_the_web_guard_and_keeps_the_admin_session(): void

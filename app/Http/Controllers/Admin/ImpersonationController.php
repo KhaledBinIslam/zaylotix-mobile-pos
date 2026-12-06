@@ -21,6 +21,14 @@ class ImpersonationController extends Controller
     {
         $owner = $shop->users()->where('role', 'owner')->first();
 
+        // A counter / branch (New Valance Branch 1, 2) has no login of its own: its business is run by the HEAD OFFICE's owner, who switches between
+        // the counters. "View as" on a counter therefore logs in as that owner and opens the counter, exactly as if they had picked it in the header.
+        $branchToOpen = null;
+        if (! $owner && $shop->parent_shop_id) {
+            $owner = Shop::withoutGlobalScopes()->find($shop->parent_shop_id)?->users()->where('role', 'owner')->first();
+            $branchToOpen = $owner ? $shop->id : null;
+        }
+
         if (! $owner) {
             return back()->withErrors(['shop' => 'এই দোকানের কোনো owner ইউজার পাওয়া যায়নি।']);
         }
@@ -30,6 +38,11 @@ class ImpersonationController extends Controller
 
         $request->session()->put('impersonating_admin_id', $admin->id);
         Auth::guard('web')->login($owner);
+        // never carry a counter chosen in an earlier impersonation over to the next shop
+        $request->session()->forget('active_branch_id');
+        if ($branchToOpen) {
+            $request->session()->put('active_branch_id', $branchToOpen);
+        }
         $request->session()->regenerate();
 
         return redirect()->route('app.home');
@@ -50,7 +63,7 @@ class ImpersonationController extends Controller
         // "logged out again and again" (2026-11-24). Only this admin
         // browser's impersonation session has to end.
         Auth::guard('web')->logoutCurrentDevice();
-        $request->session()->forget('impersonating_admin_id');
+        $request->session()->forget(['impersonating_admin_id', 'active_branch_id']);
         $request->session()->regenerate();
 
         if ($shop) {
