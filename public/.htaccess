@@ -23,3 +23,8 @@
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteRule ^ index.php [L]
 </IfModule>
+
+# The camera scanner's WebAssembly engine (support/scannerLibrary.js): browsers compile a .wasm while it downloads only when it is served as application/wasm
+<IfModule mod_mime.c>
+    AddType application/wasm .wasm
+</IfModule>
