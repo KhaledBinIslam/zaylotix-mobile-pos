@@ -871,3 +871,6 @@ The owner: "product restock jate ekdom easy hoi — 42 size, black color, 2 ta r
 - **Measured (`shoe-product.js`, phone 390, local QA database):** restock of one size+colour with 2 pairs = 5 taps counting every step (open Restock, pick article, tap box, tap box, Save) and 0 keystrokes; 3 colours x 4 sizes (one new colour, one new size) = 17 taps, 0 keystrokes, 12 pairs; "Same as last time" = 2 taps. A new article still types only name + price (18 keystrokes).
 - **Proof:** `shoe-product.js` ALL OK (updated for the new flow; it writes to the QA database only), PHP `Shoe|Valance` 78 passed, Vitest 437 passed, CSS scope check 0 violations. The 1-box screenshot was looked at.
 - **Not changed / not tested:** finding the article still needs a search or a tap on the "recent" list (a scan of the barcode also works); an article with many colours x sizes makes a wide grid that scrolls sideways on a phone — not tried with 8+ sizes on a real phone.
+
+### 19.19 The deploy of 19.18 (2026-12-07, on the owner's words "commit gp go")
+- Commit `bb87d93c`; production: backup `zaylotix-pos-2026-12-07_115422.sql` (before the pull) → pull → nothing to migrate → `optimize:clear`. Front-end only. The new `AddProduct-Bu2BmloL.js` answers 200 live; login 200. Not opened live as the New Valance owner (no password here).
