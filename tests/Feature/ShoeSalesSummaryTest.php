@@ -61,6 +61,38 @@ class ShoeSalesSummaryTest extends TestCase
         $this->assertSame(['Counter 1', 'Counter 2'], collect($d['counters'])->sortBy('name')->pluck('name')->values()->all());
     }
 
+    public function test_the_home_cards_today_figures_equal_the_summary_pages_today_and_follow_the_branch(): void
+    {
+        [$run, $ox] = $this->stock();
+        $today = now()->toDateString();
+        $this->nvSell($this->c1, $run['Black|40'], 2, 1475, $today);
+        $this->nvSell($this->c2, $run['Black|41'], 1, 1475, $today);
+        $this->nvSell($this->c2, $ox['Tan|42'], 3, 2000, now()->subDay()->toDateString()); // yesterday: not on today's card
+
+        // the same numbers as the summary page's "today" totals
+        $summary = $this->data($this->nvAs($this->owner)->get('/app/shoe/sales?preset=today'))['data']['totals'];
+        $h = SalesSummary::headline([$this->main->id, $this->c1->id, $this->c2->id], $today, $today);
+        $this->assertSame($summary['bills'], $h['bills']);
+        $this->assertSame($summary['pairs_sold'], $h['pairs_sold']);
+        $this->assertSame($summary['pairs_returned'], $h['pairs_returned']);
+        $this->assertEquals($summary['net'], $h['net']);
+        $this->assertSame(2, $h['bills']);
+        $this->assertSame(3, $h['pairs_sold']);
+
+        // what the home page hands to the card: the head office = the whole business, a counter (even for the owner) = that counter only
+        $home = $this->data($this->nvAs($this->owner)->withSession(['active_branch_id' => $this->main->id])->get('/app/home'));
+        $this->assertSame('all', $home['today']['scope']);
+        $this->assertSame(2, $home['today']['bills']);
+        $onC1 = $this->data($this->nvAs($this->owner)->withSession(['active_branch_id' => $this->c1->id])->get('/app/home'));
+        $this->assertSame('this', $onC1['today']['scope']);
+        $this->assertSame(1, $onC1['today']['bills']);
+        $this->assertSame(2, $onC1['today']['pairs_sold']);
+
+        // a cashier who may not open the sales summary gets no figures at all
+        $noReports = $this->nvStaff($this->c1, ['pos']);
+        $this->assertNull($this->data($this->nvAs($noReports)->get('/app/home'))['today']);
+    }
+
     public function test_a_bill_discount_vat_and_a_return_are_shown_as_their_own_rows_and_still_add_up(): void
     {
         [$run] = $this->stock();

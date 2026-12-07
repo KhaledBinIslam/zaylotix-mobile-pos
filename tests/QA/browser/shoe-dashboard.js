@@ -1,8 +1,8 @@
 // node shoe-dashboard.js --phone=01900777001 --password=<pw> [--shots=dir] — LOCAL QA only, READS only.
 // New Valance dashboard + theme as the owner sees them on a phone (390) and a laptop (1366):
-//   - a welcome band with the shop + counter name, then one card per everyday job in the agreed order (no numbers, no charts)
-//   - two columns of cards on the phone, four on the laptop; every card at least 48px; the shell is visible (phone: top bar + bottom bar, laptop: sidebar with the same jobs)
-//   - maroon + white theme; a pressed white button turns black; dark mode = black page + yellow accents + white text, remembered after a reload
+//   - a welcome band with the shop + counter name, today's sales card, then one round-icon card per everyday job in the agreed order
+//   - three columns of cards on the phone, four on the laptop; every card at least 48px; the shell is visible (phone: top bar + bottom bar, laptop: sidebar with the same jobs)
+//   - neutral black/white theme (no maroon, no yellow); a pressed card turns light grey; dark mode = #111 page + white text, remembered after a reload
 //   - WCAG AA contrast (>= 4.5:1) for the button text and the header in both modes
 //   - the owner of the head office lands on Counter 1 and can still pick the head office / the other counter
 const fs = require('fs');
@@ -42,14 +42,28 @@ const rgb = (s) => (s.match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3).map(Number);
         ok(JSON.stringify(order) === JSON.stringify(['tile-pos', 'tile-history', 'tile-exchange', 'tile-bill', 'tile-due', 'tile-sales', 'tile-label', 'tile-labelSettings']), `${label}: the counter's eight cards in the agreed order (${order.join(',')})`);
         ok(!order.includes('tile-logout'), `${label}: logout is in the header / sidebar, not a card`);
         ok((await page.locator('[data-test=shoe-shop-name]').innerText()).trim().length > 0, `${label}: shop name header`);
-        const body = await page.locator('[data-test=shoe-dashboard]').innerText();
-        ok(!/৳|\d{3,}/.test(body.replace(/New Valance|Branch \d|কাউন্টার \d/g, '')), `${label}: no money or counts on the dashboard`);
+        ok((await page.locator('[data-test=shoe-today]').count()) === 1 && /^৳/.test((await page.locator('[data-test=shoe-today-net]').innerText()).trim()) && /^\d+$/.test((await page.locator('[data-test=shoe-today-bills]').innerText()).trim()), `${label}: today's sales card shows the amount and the counts`);
+        ok(!/৳|\d/.test(await page.locator('.vm-grid').innerText()), `${label}: the action cards carry no numbers`);
+        const colourful = await page.evaluate(() => {
+            const bad = [];
+            document.querySelectorAll('.vm-home *').forEach((e) => {
+                const c = getComputedStyle(e);
+                for (const v of [c.color, c.backgroundColor, c.borderTopColor]) {
+                    const m = v.match(/[\d.]+/g);
+                    if (!m || (m[3] !== undefined && +m[3] === 0)) continue;
+                    const [r, g, b] = m.map(Number);
+                    if (Math.max(r, g, b) - Math.min(r, g, b) > 24) bad.push(e.className + ' ' + v);
+                }
+            });
+            return bad.slice(0, 3);
+        });
+        ok(colourful.length === 0, `${label}: the home screen uses only neutral greys, black and white ${colourful.join(' | ')}`);
 
         const boxes = await page.locator('.vm-tile').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) }; }));
         ok(boxes.every((b) => b.h >= 48 && b.w >= 48), `${label}: every button is at least 48px (min ${Math.min(...boxes.map((b) => b.h))}px tall)`);
         if (w < 500) {
             const cols = new Set(boxes.slice(0, 8).map((b) => b.x)).size;
-            ok(cols === 2, `${label}: two columns on the phone (${cols})`);
+            ok(cols === 3, `${label}: three columns on the phone (${cols})`);
             const sw = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
             ok(sw[0] <= sw[1] + 1, `${label}: no sideways scroll`);
         }
@@ -80,7 +94,7 @@ const rgb = (s) => (s.match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3).map(Number);
         await page.waitForTimeout(250);
         const pressed = rgb(await t1.evaluate((e) => getComputedStyle(e).backgroundColor));
         await page.mouse.up({});
-        ok(pressed.every((v) => v < 40), `${label}: a pressed button turns black (rgb ${pressed.join(',')})`);
+        ok(pressed.every((v) => v >= 225 && v < 252) && new Set(pressed).size === 1, `${label}: a pressed card turns light grey (rgb ${pressed.join(',')})`);
         await page.goto(BASE + '/app/home', { waitUntil: 'networkidle' });
 
         // dark mode: toggle, remembered after a reload

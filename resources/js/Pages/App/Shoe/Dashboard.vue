@@ -3,14 +3,12 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import { useI18n } from '@/composables/useI18n';
-import { useShoeQuick } from '@/composables/useShoeQuick';
 import { useShoeNav, SHOE_CARD_ICONS } from '@/composables/useShoeNav';
 
 /**
- * New Valance (shoe_quick) — the home screen: a welcome band with the shop's and the counter's name, the owner's counter switch, and one card per
- * everyday job (the same list the laptop sidebar shows — composables/useShoeNav.js). No numbers or charts yet: the area is kept clean on purpose until the
- * owner says what he wants to see there. Returned by HomeController only for a shop with the switch; every other shop's Home page and props are untouched.
- * The shell's header (phone), bottom bar (phone) and sidebar (laptop) are all visible here, like on every other screen of the shop.
+ * New Valance (shoe_quick) — the home screen: a short welcome with the shop's and the counter's name, today's headline (bills, pairs, net sales — the sales
+ * summary's own "today" figures), the owner's counter switch, and one card per everyday job (the same list the laptop sidebar shows — composables/useShoeNav.js). Returned by HomeController only for a shop with the switch; every other shop's Home page and props are untouched.
+ * The shell's header (with the day/night button), bottom bar (phone) and sidebar (laptop) are all visible here, like on every other screen of the shop.
  */
 const props = defineProps({
     shopName: String,
@@ -18,12 +16,13 @@ const props = defineProps({
     isHeadOffice: { type: Boolean, default: false },
     isCounter: { type: Boolean, default: false },
     branchList: { type: Array, default: () => [] },
+    today: { type: Object, default: null },
 });
 const { t, lang } = useI18n();
-const { mode, toggleMode } = useShoeQuick();
 const { items } = useShoeNav();
 
-const today = computed(() => new Date().toLocaleDateString(lang.value === 'bn' ? 'bn-BD' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' }));
+const money = (n) => '৳' + Math.round(Number(n) || 0).toLocaleString('en-IN');
+const dateText = computed(() => new Date().toLocaleDateString(lang.value === 'bn' ? 'bn-BD' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' }));
 
 function pickBranch(id) {
     router.post(route('app.branches.switch', id));
@@ -34,14 +33,27 @@ function pickBranch(id) {
     <Head :title="shopName" />
     <AppLayout active="home">
         <div class="vm-home" data-test="shoe-dashboard">
-            <section class="vm-hero">
-                <div class="vm-hero-text">
-                    <div class="vm-hero-hi">{{ t('shoe.home.welcome') }}</div>
-                    <div class="vm-home-name" data-test="shoe-shop-name">{{ shopName }}</div>
-                    <div v-if="branchName" class="vm-home-branch">{{ isHeadOffice ? t('shoe.home.headOffice') + ' · ' : '' }}{{ branchName }}</div>
-                    <div class="vm-hero-date">{{ today }}</div>
+            <section class="vm-welcome">
+                <div class="vm-hero-hi">{{ t('shoe.home.welcome') }}</div>
+                <div class="vm-home-name" data-test="shoe-shop-name">{{ shopName }}</div>
+                <div class="vm-welcome-meta">
+                    <span v-if="branchName" class="vm-home-branch">{{ isHeadOffice ? t('shoe.home.headOffice') + ' · ' : '' }}{{ branchName }}</span>
+                    <span class="vm-hero-date">{{ dateText }}</span>
                 </div>
-                <button type="button" class="vm-mode" data-test="shoe-mode" :aria-label="mode === 'dark' ? t('shoe.home.day') : t('shoe.home.night')" @click="toggleMode">{{ mode === 'dark' ? '☀' : '☾' }}</button>
+            </section>
+
+            <!-- today's headline, the same figures as the "আজ" button of the sales summary (this branch; the head office shows every counter together) -->
+            <section v-if="today" class="vm-today" data-test="shoe-today">
+                <div class="vm-today-top">
+                    <span class="vm-today-label">{{ t('shoe.home.todaySales') }}<small v-if="today.scope === 'all' && branchList.length > 1"> · {{ t('shoe.home.allCounters') }}</small></span>
+                    <Link :href="route('app.shoe.sales')" class="vm-today-link">{{ t('shoe.home.viewDetails') }} ›</Link>
+                </div>
+                <div class="vm-today-amount" data-test="shoe-today-net">{{ money(today.net) }}</div>
+                <div class="vm-today-stats">
+                    <div><b data-test="shoe-today-bills">{{ today.bills }}</b><span>{{ t('shoe.home.bills') }}</span></div>
+                    <div><b data-test="shoe-today-pairs">{{ today.pairs_sold }}</b><span>{{ t('shoe.home.pairsSold') }}</span></div>
+                    <div><b>{{ today.pairs_returned }}</b><span>{{ t('shoe.home.pairsReturned') }}</span></div>
+                </div>
             </section>
 
             <!-- the owner's switch row (head office + counters) -->

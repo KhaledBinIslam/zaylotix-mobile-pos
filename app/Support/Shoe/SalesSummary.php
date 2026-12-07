@@ -33,6 +33,29 @@ final class SalesSummary
         return $all ? OldStock::shopIds(OldStock::rootOf($current)) : [(int) $current->id];
     }
 
+    /**
+     * The four headline figures only (the home screen's "today" card) — the SAME expressions as the first block of build(), so the home card and the
+     * sales summary page can never disagree (ShoeSalesSummaryTest checks it), without build()'s per-counter / per-day / per-article queries.
+     *
+     * @return array{bills:int, pairs_sold:int, pairs_returned:int, net:float}
+     */
+    public static function headline(array $shopIds, string $from, string $to): array
+    {
+        $stats = Reports::combinedRangeStats($shopIds, $from, $to);
+        $qty = DB::table('sales as s')->whereIn('s.shop_id', $shopIds)->whereNull('s.voided_at')->where('s.counted_in_reports', true)
+            ->whereDate('s.date', '>=', $from)->whereDate('s.date', '<=', $to)
+            ->join('sale_items as i', 'i.sale_id', '=', 's.id')->sum('i.qty');
+        $returned = SalesReturn::withoutGlobalScopes()->onLiveBills()->whereIn('returns.shop_id', $shopIds)
+            ->whereDate('returns.date', '>=', $from)->whereDate('returns.date', '<=', $to)->sum('qty');
+
+        return [
+            'bills' => (int) $stats['count'],
+            'pairs_sold' => (int) round((float) $qty),
+            'pairs_returned' => (int) round((float) $returned),
+            'net' => round((float) $stats['salesAmt'], 2),
+        ];
+    }
+
     /** a named range, or a custom from/to; always from <= to, never in the future's absurd past */
     public static function range(?string $preset, ?string $from, ?string $to, ?Carbon $now = null): array
     {

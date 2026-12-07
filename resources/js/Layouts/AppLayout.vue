@@ -25,7 +25,7 @@ import { useShoeQuick } from '@/composables/useShoeQuick';
 const props = defineProps({ active: { type: String, default: 'home' } });
 
 const page = usePage();
-const { shoeQuick } = useShoeQuick();
+const { shoeQuick, mode: shoeMode, toggleMode: toggleShoeMode } = useShoeQuick();
 const offlineSync = useOfflineSync();
 // Phase 40 — "নতুন সংস্করণ এসেছে" banner for a tab that sits open across a
 // deploy (docs/CUSTOMIZATION_AUDIT.md কারণ ৩); refresh stays the USER's
@@ -599,10 +599,14 @@ const mobileNavSlots = computed(() => {
                             <option v-for="b in branches" :key="b.id" :value="b.id">🏬 {{ b.name }}{{ b.area ? ' — ' + b.area : '' }}</option>
                         </select>
                     </div>
+                    <!-- New Valance only: the day / night switch sits in the header of every screen of the shop -->
+                    <button v-if="shoeQuick" type="button" class="topbtn" style="margin-left:auto" data-test="shoe-mode" :aria-label="shoeMode === 'dark' ? t('shoe.home.day') : t('shoe.home.night')" @click="toggleShoeMode">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px"><template v-if="shoeMode === 'dark'"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></template><path v-else d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+                    </button>
                     <button
                         v-if="isOwner"
                         class="topbtn"
-                        style="margin-left:auto;position:relative;font-size:16px"
+                        :style="`${shoeQuick ? 'margin-left:6px' : 'margin-left:auto'};position:relative;font-size:16px`"
                         @click="toggleNotifications"
                     >
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px" v-html="ICONS.bell"></svg>
@@ -610,7 +614,7 @@ const mobileNavSlots = computed(() => {
                     </button>
                     <button
                         class="topbtn"
-                        :style="`${isOwner ? 'margin-left:6px' : 'margin-left:auto'};font-size:12.5px`"
+                        :style="`${isOwner || shoeQuick ? 'margin-left:6px' : 'margin-left:auto'};font-size:12.5px`"
                         :title="lang === 'bn' ? 'English' : 'বাংলা'"
                         @click="toggleLang"
                     >

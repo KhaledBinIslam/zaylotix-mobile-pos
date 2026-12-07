@@ -4,6 +4,7 @@ namespace App\Http\Controllers\App\Shoe;
 
 use App\Http\Controllers\Controller;
 use App\Models\Shop;
+use App\Support\Shoe\SalesSummary;
 use App\Support\Tenancy;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
@@ -36,7 +37,24 @@ class ShoeDashboardController extends Controller
             'isHeadOffice' => (bool) $shop?->is_head_office,
             'isCounter' => (bool) $shop?->parent_shop_id,
             'branchList' => collect($this->branches($user, $shop)),
+            'today' => $this->today($user, $shop),
         ]);
+    }
+
+    /**
+     * Today's headline figures for the home card — the same numbers the "আজ" button of the sales summary shows, for the same people: a counter's own staff see
+     * their counter, and so does the owner while on a counter (the home screen is per branch); the head office shows the whole business (counter by counter is on the summary page). null when the user may not open
+     * the sales summary (needs reports or sales_history), so no one is shown a figure they could not open.
+     */
+    private function today($user, ?Shop $shop): ?array
+    {
+        if (! $user || ! $shop || ! ($user->hasPermission('reports') || $user->hasPermission('sales_history'))) {
+            return null;
+        }
+        $all = $shop->parent_shop_id === null;
+        $day = now()->toDateString();
+
+        return SalesSummary::headline(SalesSummary::shopIds($shop, $all), $day, $day) + ['scope' => $all ? 'all' : 'this'];
     }
 
     /** the head office and the counters of this business, for the owner's switch row (the shell header, which also has the picker, is hidden on this page) */
