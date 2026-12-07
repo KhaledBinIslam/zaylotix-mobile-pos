@@ -1,6 +1,7 @@
 // New Valance (shoe_quick) — available stock, sales summary, exports, old-stock void
 export default {
     // ---- available stock ----
+    'shoe.stock.addArticle': { bn: 'আর্টিকেল যোগ করুন', en: 'Add article' },
     'shoe.stock.title': { bn: 'স্টকে কী আছে', en: 'Available stock' },
     'shoe.stock.sub': { bn: 'দুই কাউন্টারের মিলিত স্টক — যা এখন শেলফে আছে।', en: 'The combined stock of both counters — what is on the shelf now.' },
     'shoe.stock.howTo': { bn: 'রং বা সাইজে চাপ দিয়ে ছাঁকুন, নাম বা বারকোড লিখে খুঁজুন। নিচের CSV/PDF বাটনে এই তালিকাই ডাউনলোড হবে।', en: 'Tap a colour or size to filter, type a name or barcode to search. The CSV/PDF buttons download this same list.' },

@@ -2,7 +2,7 @@
 // New Valance dashboard + theme as the owner sees them on a phone (390) and a laptop (1366):
 //   - a welcome band with the shop + counter name, today's sales card, then one round-icon card per everyday job in the agreed order
 //   - three columns of cards on the phone, four on the laptop; every card at least 48px; the shell is visible (phone: top bar + bottom bar, laptop: sidebar with the same jobs)
-//   - neutral black/white theme (no maroon, no yellow); a pressed card turns light grey; dark mode = #111 page + white text, remembered after a reload
+//   - neutral black/white theme (no maroon, no yellow); a pressed card turns a soft maroon tint (light theme: white + maroon accent); dark mode = #111 page + white text, remembered after a reload
 //   - WCAG AA contrast (>= 4.5:1) for the button text and the header in both modes
 //   - the owner of the head office lands on Counter 1 and can still pick the head office / the other counter
 const fs = require('fs');
@@ -52,12 +52,12 @@ const rgb = (s) => (s.match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3).map(Number);
                     const m = v.match(/[\d.]+/g);
                     if (!m || (m[3] !== undefined && +m[3] === 0)) continue;
                     const [r, g, b] = m.map(Number);
-                    if (Math.max(r, g, b) - Math.min(r, g, b) > 24) bad.push(e.className + ' ' + v);
+                    if (Math.max(r, g, b) - Math.min(r, g, b) > 24 && !(r >= g + 20 && r >= b + 20 && Math.abs(g - b) <= 40)) bad.push(e.className + ' ' + v); // maroon family is the light theme's accent
                 }
             });
             return bad.slice(0, 3);
         });
-        ok(colourful.length === 0, `${label}: the home screen uses only neutral greys, black and white ${colourful.join(' | ')}`);
+        ok(colourful.length === 0, `${label}: the home screen uses only greys, black, white and the maroon accent ${colourful.join(' | ')}`);
 
         const boxes = await page.locator('.vm-tile').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) }; }));
         ok(boxes.every((b) => b.h >= 48 && b.w >= 48), `${label}: every button is at least 48px (min ${Math.min(...boxes.map((b) => b.h))}px tall)`);
@@ -94,7 +94,7 @@ const rgb = (s) => (s.match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3).map(Number);
         await page.waitForTimeout(250);
         const pressed = rgb(await t1.evaluate((e) => getComputedStyle(e).backgroundColor));
         await page.mouse.up({});
-        ok(pressed.every((v) => v >= 225 && v < 252) && new Set(pressed).size === 1, `${label}: a pressed card turns light grey (rgb ${pressed.join(',')})`);
+        ok(pressed[0] >= 225 && pressed[0] < 255 && pressed[1] < pressed[0] - 5 && pressed.join() !== '255,255,255', `${label}: a pressed card turns soft maroon-tinted (rgb ${pressed.join(',')})`);
         await page.goto(BASE + '/app/home', { waitUntil: 'networkidle' });
 
         // dark mode: toggle, remembered after a reload

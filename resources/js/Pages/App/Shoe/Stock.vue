@@ -49,6 +49,7 @@ const sizeClass = (s) => (s.stock <= 0 ? 'dim' : '');
             <Link :href="route('app.home')" class="vm-note" style="display:inline-block;margin-bottom:4px">{{ t('shoe.stock.back') }}</Link>
             <div class="vm-title">{{ t('shoe.stock.title') }}</div>
             <div class="vm-sub">{{ t('shoe.stock.sub') }}</div>
+            <Link :href="route('app.shoe.add')" class="vm-bigbtn" style="display:flex;align-items:center;justify-content:center;text-decoration:none;margin-bottom:12px" data-test="stock-add-article">+ {{ t('shoe.stock.addArticle') }}</Link>
             <HowToHint :text="t('shoe.stock.howTo')" />
 
             <Link v-if="oldStockWarning.count > 0" :href="route('app.shoe.oldStock')" class="vm-warn" style="display:block;margin-bottom:10px" data-test="stock-old-warning">

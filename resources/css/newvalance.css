@@ -17,11 +17,11 @@
     --bg: #FFFFFF; --bg2: #F5F5F5; --panel: #FFFFFF; --panel2: #F0F0F0; --vm-page: #F5F5F5;
     --ink: #171717; --tx: #171717; --mut: #666666; --dim: #666666;
     --line: #E5E5E5; --line2: #D4D4D4;
-    --gold: #171717; --gold2: #000000; --goldSoft: #F5F5F5;
-    --purple: #171717; --purpleSoft: #F5F5F5; --sky: #171717; --skySoft: #F5F5F5;
-    --green: #171717; --green2: #404040; --greenSoft: #F0F0F0; --mint: #171717;
+    --gold: #7A1630; --gold2: #5E0F24; --goldSoft: #F6E3E7;
+    --purple: #7A1630; --purpleSoft: #F6E3E7; --sky: #7A1630; --skySoft: #F6E3E7;
+    --green: #7A1630; --green2: #5E0F24; --greenSoft: #F6E3E7; --mint: #7A1630;
     --vm-onprimary: #FFFFFF; --vm-header: #FFFFFF; --vm-header-ink: #171717;
-    --vm-press: #EDEDED; --vm-press-ink: #171717; --vm-btn-press: #404040; --vm-tile-ink: #171717; --vm-focus: rgba(23, 23, 23, .12);
+    --vm-press: #F6E3E7; --vm-press-ink: #5E0F24; --vm-btn-press: #5E0F24; --vm-tile-ink: #7A1630; --vm-focus: rgba(122, 22, 48, .16);
     background: var(--vm-page);
     color: var(--tx);
     min-height: 100vh;
@@ -207,3 +207,11 @@ html[data-vmode="dark"] .theme-newvalance .vm-warn { background: #3A1010; color:
 .theme-newvalance .pcard .qbadge { background: var(--gold); color: var(--vm-onprimary); }
 .theme-newvalance #nav .tab.sell .fab { color: var(--vm-onprimary); }
 .theme-newvalance .grand-total-bar { background: var(--gold); color: var(--vm-onprimary); }
+
+/* ---------- light theme only: white with a maroon accent (night mode stays black/white) ---------- */
+html:not([data-vmode="dark"]) .theme-newvalance #top .vm-monogram, html:not([data-vmode="dark"]) .theme-newvalance .vm-side-monogram { background: #7A1630; color: #FFFFFF; }
+html:not([data-vmode="dark"]) .theme-newvalance .zx-side .nav-item-on { background: #F6E3E7; color: #5E0F24; }
+html:not([data-vmode="dark"]) .theme-newvalance .vm-ico { background: #F6E3E7; color: #7A1630; }
+html:not([data-vmode="dark"]) .theme-newvalance #nav .tab.on { color: #7A1630; background: #F6E3E7; }
+html:not([data-vmode="dark"]) .theme-newvalance .vm-today-link { color: #7A1630; }
+html:not([data-vmode="dark"]) .theme-newvalance .brandbar { background: #5E0F24; color: #F6E3E7; }

@@ -1,6 +1,6 @@
 // New Valance (shoe_quick) — Add product / Restock
 export default {
-    'shoe.add.title': { bn: 'পণ্য / আর্টিকেল যোগ', en: 'Add product / article' },
+    'shoe.add.title': { bn: 'আর্টিকেল যোগ', en: 'Add article' },
     'shoe.add.howTo': { bn: 'নতুন জুতা: নাম আর দাম লিখুন, রং ও সাইজ ট্যাপ করুন, সংরক্ষণ চাপুন। আগের জুতার মাল এলে "রিস্টক" চাপুন — লেখার দরকার নেই।', en: 'New shoe: type the name and price, tap colours and sizes, press Save. For more stock of an old shoe press "Restock" — no typing needed.' },
     'shoe.add.modeNew': { bn: 'নতুন আর্টিকেল', en: 'New article' },
     'shoe.add.modeRestock': { bn: 'রিস্টক', en: 'Restock' },

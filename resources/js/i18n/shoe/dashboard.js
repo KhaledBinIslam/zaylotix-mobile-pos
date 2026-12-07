@@ -1,6 +1,6 @@
 // New Valance (shoe_quick) — dashboard, theme and shared words
 export default {
-    'shoe.home.addProduct': { bn: 'পণ্য / আর্টিকেল যোগ', en: 'Add product / article' },
+    'shoe.home.addProduct': { bn: 'আর্টিকেল যোগ', en: 'Add article' },
     'shoe.home.pos': { bn: 'বিক্রি (POS)', en: 'POS' },
     'shoe.home.exchange': { bn: 'এক্সচেঞ্জ', en: 'Exchange' },
     'shoe.home.label': { bn: 'বারকোড লেবেল', en: 'Barcode label' },
