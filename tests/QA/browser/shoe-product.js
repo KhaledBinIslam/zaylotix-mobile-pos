@@ -1,7 +1,7 @@
 // node shoe-product.js [--phone=01900777001 --password=<the New Valance password>] [--shots=dir] — LOCAL QA only: it WRITES to the QA database (one new article, two restocks).
 // New Valance "Add product + Restock" the way the owner uses it, on a phone-sized screen, with the effort MEASURED:
 //   - a NEW article: only the name and the price are typed (everything else is a tap);
-//   - a RESTOCK of a known article (3 colours x 4 sizes): at most 20 taps and ZERO typing;
+//   - a RESTOCK of one size+colour (2 pairs): at most 5 taps, ZERO typing; a RESTOCK of 3 colours x 4 sizes: at most 20 taps and ZERO typing;
 //   - "Same as last time": the whole restock is a handful of taps;
 //   - the success card prints exactly those pairs' labels (the label page opens with the rows ticked);
 //   - "Add another (copy this)" keeps colours, sizes and price and empties the name.
@@ -72,13 +72,32 @@ const ok = (c, m) => { log.push((c ? 'ok   ' : 'FAIL ') + m); if (!c) bad.push(m
     ok((await page.locator('[data-test=inp-price]').inputValue()) === '1475', 'copy-this: the price is kept');
     ok(await page.locator('[data-test="color-Black"].on').count() === 1 && await page.locator('[data-test=size-36].on').count() === 1, 'copy-this: colours and sizes stay selected');
 
-    // ── 4. RESTOCK of a known article: 3 colours x 4 sizes, no typing ──
+    // ── 4a. the everyday RESTOCK: "size 37, Black, 2 pairs" — pick the article, tap the box twice, save. No typing, no chip to select ──
     await page.goto(BASE + '/app/shoe/add', { waitUntil: 'networkidle' });
     reset();
     await tap('[data-test=mode-restock]');
     await tap(`[data-test^=pick-]:has-text("${NAME}")`);
-    for (const c of ['Black', 'Brown', 'White']) await tap(`[data-test="color-${c}"]`);
-    for (const s of ['36', '37', '38', '39']) await tap(`[data-test=size-${s}]`);
+    await page.waitForSelector('[data-test="cell-Black-37"]', { timeout: 10000 }).catch(() => {});
+    ok(await page.locator('[data-test="cell-Black-37"]').count() === 1, "restock opens with the article's own colour x size boxes already on the screen");
+    ok((await page.locator('[data-test="cell-Black-37"]').first().innerText()).trim().startsWith('0') && await page.locator('[data-test=btn-save]').isDisabled(), 'nothing is added until a box is tapped (every box 0, Save off)');
+    await tap('[data-test="cell-Black-37"]');
+    await tap('[data-test="cell-Black-37"]');
+    await shot('4a_restock_one_box');
+    await tap('[data-test=btn-save]');
+    await page.waitForSelector('[data-test=done]', { timeout: 15000 });
+    const line4a = await page.locator('[data-test=done-line]').innerText();
+    ok(/— 2 জোড়া/.test(line4a), 'restock of one size and colour: exactly 2 pairs saved (' + line4a + ')');
+    ok(taps <= 5 && keys === 0, `restock of one size and colour took ${taps} taps, ${keys} keystrokes (limit 5 taps, 0 keystrokes)`);
+    log.push(`info restock 1 box x 2 pairs: ${taps} taps, ${keys} keystrokes`);
+
+    // ── 4b. a bigger RESTOCK: 3 colours x 4 sizes (one new colour and one new size), no typing ──
+    await page.goto(BASE + '/app/shoe/add', { waitUntil: 'networkidle' });
+    reset();
+    await tap('[data-test=mode-restock]');
+    await tap(`[data-test^=pick-]:has-text("${NAME}")`);
+    await tap('[data-test="color-White"]');
+    await tap('[data-test=size-39]');
+    for (const c of ['Black', 'Brown', 'White']) for (const sz of ['36', '37', '38', '39']) await tap(`[data-test="cell-${c}-${sz}"]`);
     await shot('4_restock_ready');
     await tap('[data-test=btn-save]');
     await page.waitForSelector('[data-test=done]', { timeout: 15000 });

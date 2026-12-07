@@ -95,16 +95,26 @@ watch(categoryId, (id) => {
 
 // ── the grid: selected colours x selected sizes, one number each ──
 const key = (c, s) => c + '|' + s;
-const cells = computed(() => colorsSel.value.flatMap((c) => sizesSel.value.map((s) => ({ color: c, size: s, qty: key(c, s) in over ? over[key(c, s)] : each.value }))));
+// a NEW article's cells start at "each" (default 1); a RESTOCK's cells start at 0 — the owner taps exactly the boxes that came in, one tap = one pair
+const defQty = () => (mode.value === 'restock' ? 0 : each.value);
+const cells = computed(() => colorsSel.value.flatMap((c) => sizesSel.value.map((s) => ({ color: c, size: s, qty: key(c, s) in over ? over[key(c, s)] : defQty() }))));
 const pairs = computed(() => cells.value.reduce((n, c) => n + c.qty, 0));
 watch(each, () => Object.keys(over).forEach((k) => delete over[k]));
 // `arr` is the already-unwrapped reactive array (the template passes colorsSel / sizesSel, not their refs)
 const toggle = (arr, v) => { const i = arr.indexOf(v); if (i >= 0) arr.splice(i, 1); else arr.push(v); };
-const qtyOf = (c, s) => (key(c, s) in over ? over[key(c, s)] : each.value);
+const qtyOf = (c, s) => (key(c, s) in over ? over[key(c, s)] : defQty());
 const bump = (c, s, by) => { over[key(c, s)] = Math.max(0, qtyOf(c, s) + by); };
 const haveColor = (c) => Object.values(target.value?.grid?.[c] || {}).reduce((a, b) => a + b, 0);
 const haveSize = (s) => Object.values(target.value?.grid || {}).reduce((a, m) => a + (m[s] || 0), 0);
 const haveCell = (c, s) => target.value?.grid?.[c]?.[s];
+
+// restock: open with the article's own colours and sizes already on the grid — no chip to tap, nothing to type, just tap the boxes that came in
+function preselect(d) {
+    const grid = d?.grid || {};
+    colorsSel.value = Object.keys(grid);
+    sizesSel.value = [...new Set(Object.values(grid).flatMap((m) => Object.keys(m)))].sort((a, b) => Number(a) - Number(b) || a.localeCompare(b));
+    Object.keys(over).forEach((k) => delete over[k]);
+}
 
 // ── restock: pick an article ──
 let timer = null;
@@ -141,6 +151,7 @@ async function pick(card) {
     results.value = null;
     q.value = '';
     result.value = null;
+    preselect(d);
 }
 function sameAsLast() {
     const last = target.value?.last;
@@ -262,10 +273,7 @@ async function restockThis() {
     const card = result.value.product;
     // fetch the fresh pattern FIRST and leave the success card up meanwhile: the old `target` still holds the pattern from before this save, and a
     // quick "Same as last time" tap on it would repeat the wrong one
-    await pick(card);
-    colorsSel.value = [];
-    sizesSel.value = [];
-    Object.keys(over).forEach((k) => delete over[k]);
+    await pick(card); // pick() puts the article's colours and sizes on the grid with every box at 0
 }
 async function restockExisting() {
     const card = existing.value;
@@ -282,6 +290,7 @@ async function restockSimilar(card) {
 // opened with ?product=ID: the server already sent that article's pattern
 if (props.pre) {
     target.value = props.pre;
+    preselect(props.pre);
     price.value = String(props.pre.price || '');
     if (props.lastSupplierId && props.suppliers.some((s) => s.id === props.lastSupplierId)) supplierId.value = props.lastSupplierId;
     categoryId.value = props.pre.category_id || null;
@@ -378,6 +387,8 @@ if (props.pre) {
 
                 <!-- colours & sizes (new product, or an article picked for restock) -->
                 <template v-if="mode === 'new' || target">
+                    <!-- one column so a RESTOCK can put the boxes straight under the article card (order: -1) and keep the colour / size chips below as "another colour / size" -->
+                    <div style="display: flex; flex-direction: column">
                     <label class="vm-label">{{ t('shoe.add.colors') }}</label>
                     <div class="vm-chips" style="padding-bottom: 8px">
                         <button v-for="c in colorList" :key="c.name" type="button" class="vm-chip" :class="{ on: colorsSel.includes(c.name) }" :data-test="'color-' + c.name" @click="toggle(colorsSel, c.name)">
@@ -401,15 +412,16 @@ if (props.pre) {
                         </button>
                     </div>
 
-                    <template v-if="colorsSel.length && sizesSel.length">
-                        <label class="vm-label">{{ t('shoe.add.each') }}</label>
-                        <div class="vm-stepper">
+                    <div v-if="colorsSel.length && sizesSel.length" :style="mode === 'restock' ? 'order: -1' : ''" data-test="grid-block">
+                        <label v-if="mode === 'new'" class="vm-label">{{ t('shoe.add.each') }}</label>
+                        <div v-if="mode === 'new'" class="vm-stepper">
                             <button type="button" data-test="each-minus" @click="each = Math.max(1, each - 1)">−</button>
                             <b data-test="each-val">{{ each }}</b>
                             <button type="button" data-test="each-plus" @click="each = each + 1">+</button>
                         </div>
 
                         <label class="vm-label">{{ t('shoe.add.grid') }}</label>
+                        <div v-if="mode === 'restock'" class="vm-note" style="margin-bottom: 6px" data-test="restock-tap-hint">{{ t('shoe.add.tapHint') }}</div>
                         <div class="vm-matrix">
                             <table>
                                 <thead>
@@ -429,7 +441,7 @@ if (props.pre) {
                                 </tbody>
                             </table>
                         </div>
-                    </template>
+                    </div>
 
                     <template v-if="suppliers.length">
                         <label class="vm-label">{{ t('shoe.add.supplier') }}</label>
@@ -443,6 +455,8 @@ if (props.pre) {
                             </div>
                         </template>
                     </template>
+
+                    </div>
 
                     <div v-if="error" class="vm-err" data-test="error">
                         {{ error }}
