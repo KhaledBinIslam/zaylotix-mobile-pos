@@ -1,7 +1,7 @@
 // node shoe-dashboard.js --phone=01900777001 --password=<pw> [--shots=dir] — LOCAL QA only, READS only.
 // New Valance dashboard + theme as the owner sees them on a phone (390) and a laptop (1366):
-//   - exactly the nine buttons in the agreed order, a shop-name header, nothing else (no numbers, no charts)
-//   - two columns on the phone, every button at least 48px tall
+//   - a welcome band with the shop + counter name, then one card per everyday job in the agreed order (no numbers, no charts)
+//   - two columns of cards on the phone, four on the laptop; every card at least 48px; the shell is visible (phone: top bar + bottom bar, laptop: sidebar with the same jobs)
 //   - maroon + white theme; a pressed white button turns black; dark mode = black page + yellow accents + white text, remembered after a reload
 //   - WCAG AA contrast (>= 4.5:1) for the button text and the header in both modes
 //   - the owner of the head office lands on Counter 1 and can still pick the head office / the other counter
@@ -38,7 +38,9 @@ const rgb = (s) => (s.match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3).map(Number);
         ok(/branch|কাউন্টার|Counter/i.test(await page.locator('.vm-home-branch').innerText().catch(() => '')) || (await page.locator('.vm-home-branch').count()) === 0, `${label}: the owner lands on a counter (not the head office)`);
 
         const order = await page.locator('.vm-tile').evaluateAll((els) => els.map((e) => e.dataset.test));
-        ok(JSON.stringify(order) === JSON.stringify(['tile-add', 'tile-pos', 'tile-exchange', 'tile-label', 'tile-labelSettings', 'tile-stock', 'tile-sales', 'tile-bill', 'tile-logout']), `${label}: nine buttons in the agreed order (${order.join(',')})`);
+        // the counter (where the owner lands) has no add/stock cards: stock is bought at the head office only
+        ok(JSON.stringify(order) === JSON.stringify(['tile-pos', 'tile-history', 'tile-exchange', 'tile-bill', 'tile-due', 'tile-sales', 'tile-label', 'tile-labelSettings']), `${label}: the counter's eight cards in the agreed order (${order.join(',')})`);
+        ok(!order.includes('tile-logout'), `${label}: logout is in the header / sidebar, not a card`);
         ok((await page.locator('[data-test=shoe-shop-name]').innerText()).trim().length > 0, `${label}: shop name header`);
         const body = await page.locator('[data-test=shoe-dashboard]').innerText();
         ok(!/৳|\d{3,}/.test(body.replace(/New Valance|Branch \d|কাউন্টার \d/g, '')), `${label}: no money or counts on the dashboard`);
@@ -51,7 +53,14 @@ const rgb = (s) => (s.match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3).map(Number);
             const sw = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
             ok(sw[0] <= sw[1] + 1, `${label}: no sideways scroll`);
         }
-        ok(await page.locator('#top, .zx-side, nav').evaluateAll((e) => e.every((x) => x.offsetParent === null || getComputedStyle(x).display === 'none')).catch(() => true), `${label}: the shell header and bottom bar are hidden on the dashboard`);
+        if (w < 500) {
+            ok(await page.locator('#top').isVisible() && await page.locator('#nav').isVisible(), `${label}: the phone's top bar and bottom bar are visible on the home screen`);
+        } else {
+            const side = await page.locator('.zx-side a').evaluateAll((e) => e.map((x) => x.innerText.trim()).filter(Boolean));
+            ok(await page.locator('.zx-side').isVisible() && side.length >= 6, `${label}: the laptop sidebar is visible with the shop's jobs (${side.slice(0, 7).join(' | ')} …)`);
+            const rows = new Set(boxes.slice(0, 4).map((b) => b.y)).size;
+            ok(rows === 1, `${label}: four cards in a row on the laptop`);
+        }
 
         // light theme: maroon + white, AA contrast
         const lightBg = rgb(await page.evaluate(() => getComputedStyle(document.querySelector('.vm-home')).backgroundColor || getComputedStyle(document.body).backgroundColor));
@@ -64,6 +73,7 @@ const rgb = (s) => (s.match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3).map(Number);
 
         // pressed: a white button turns black while held
         const t1 = page.locator('.vm-tile').nth(5);
+        await t1.scrollIntoViewIfNeeded();
         const bb = await t1.boundingBox();
         await page.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2);
         await page.mouse.down();

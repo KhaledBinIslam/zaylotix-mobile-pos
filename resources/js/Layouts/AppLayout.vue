@@ -13,6 +13,7 @@ import { useVersionCheck } from '@/composables/useVersionCheck';
 import { usePermissions } from '@/composables/usePermissions';
 import { reportClientError } from '@/support/reportClientError';
 import { useNavItems } from '@/composables/useNavItems';
+import { useShoeNav } from '@/composables/useShoeNav';
 import { buildOfflineSaleSnapshot } from '@/support/offlineSaleSnapshot';
 import { buildReceiptWhatsAppText, whatsAppUrlFor } from '@/support/receiptMessage';
 import { canDiscardEntry as canDiscardQueuedEntry, classifyOfflineFailure } from '@/support/offlineQueue';
@@ -468,6 +469,24 @@ const mobileNavCandidates = computed(() => sidebarGroups.value.flatMap((g) => g.
 const shoeCounter = computed(() => shoeQuick.value && !!shop.value?.parent_shop_id);
 // ...and the app shows THE SHOP'S OWN name, not the platform's (the head office is the first entry of the owner's branch list)
 const shoeBrand = computed(() => (shoeQuick.value ? (branches.value?.[0]?.name || shop.value?.name || '') : ''));
+// New Valance (shoe_quick) only: the laptop sidebar leads with the shop's own everyday jobs (the same list the dashboard shows as cards — useShoeNav),
+// followed by the head office's purchase/damage/count entries and the usual Accounts + Settings groups; the generic selling/inventory items this shop never
+// uses (units, price update, promotions …) are left out. Any other shop gets exactly the list it always had.
+const { groups: shoeGroups } = useShoeNav();
+const SHOE_HEAD_OFFICE_EXTRAS = ['purchase', 'purchaseHistory', 'suppliers', 'damage', 'count'];
+const sidebarList = computed(() => {
+    if (!shoeQuick.value) return sidebarGroups.value;
+    const curated = shoeGroups.value.map((g) => ({ label: g.label, items: g.items.map((x) => ({ key: x.key, label: x.label, href: x.href, icon: x.side, on: x.on, show: true })) }));
+    if (!shoeCounter.value) {
+        const extras = sidebarGroups.value.flatMap((g) => g.items).filter((i) => SHOE_HEAD_OFFICE_EXTRAS.includes(i.key) && i.show);
+        const stockGroup = curated.find((g) => g.items.some((i) => ['stock', 'add', 'label'].includes(i.key)));
+        if (stockGroup) stockGroup.items.push(...extras);
+        else if (extras.length) curated.push({ label: t('shoe.nav.stock'), items: extras });
+    }
+    const keepAsIs = sidebarGroups.value.filter((g) => !g.items.some((i) => ['sell', 'stock'].includes(i.key)));
+
+    return [...curated, ...keepAsIs];
+});
 const mobileNavSlots = computed(() => {
     const picked = shoeCounter.value ? ['sales', 'due'] : (shop.value?.mobile_nav_items || ['stock', 'due']);
     return picked
@@ -491,6 +510,7 @@ const mobileNavSlots = computed(() => {
                      place a shop is "branded" in daily use, unlike receipts/
                      labels which always show the shop's logo regardless -->
                 <img v-if="shop?.logo_url" :src="shop.logo_url" class="w-[34px] h-[34px] object-contain rounded-lg shrink-0">
+                <span v-else-if="shoeQuick" class="vm-side-monogram" aria-hidden="true">{{ (shoeBrand || '?').trim().charAt(0).toUpperCase() }}</span>
                 <img v-else-if="platformLogoUrl" :src="platformLogoUrl" class="w-[34px] h-[34px] object-contain rounded-lg shrink-0">
                 <ZaylotixMark v-else :size="34" />
                 <div>
@@ -514,7 +534,7 @@ const mobileNavSlots = computed(() => {
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5 shrink-0" v-html="ICONS.home"></svg> {{ t('nav.home') }}
                 </Link>
 
-                <div v-for="group in sidebarGroups" :key="group.label">
+                <div v-for="group in sidebarList" :key="group.label">
                     <template v-if="group.items.some(i => i.show)">
                         <div class="px-3 pt-1 pb-1 text-[12px] font-bold uppercase tracking-wide zx-side-label">{{ group.label }}</div>
                         <Link
@@ -542,9 +562,9 @@ const mobileNavSlots = computed(() => {
                 </button>
             </div>
 
-            <div class="p-4 border-t zx-side-sep text-center text-[12px] zx-side-dim">
-                A <a href="https://zaylotix.com/" target="_blank" class="font-semibold zx-side-brand">Zaylotix</a> product
-                <template v-if="shop?.support_contact_name || shop?.support_contact_phone"><br>
+            <div v-if="!shoeQuick || shop?.support_contact_name || shop?.support_contact_phone" class="p-4 border-t zx-side-sep text-center text-[12px] zx-side-dim">
+                <template v-if="!shoeQuick">A <a href="https://zaylotix.com/" target="_blank" class="font-semibold zx-side-brand">Zaylotix</a> product</template>
+                <template v-if="shop?.support_contact_name || shop?.support_contact_phone"><br v-if="!shoeQuick">
                     {{ t('more.supportContact') }}:
                     <span v-if="shop?.support_contact_name" class="font-semibold zx-side-item">{{ shop.support_contact_name }}</span>
                     <a v-if="shop?.support_contact_phone" :href="'tel:' + shop.support_contact_phone" class="font-semibold zx-side-item">{{ shop.support_contact_phone }}</a>
