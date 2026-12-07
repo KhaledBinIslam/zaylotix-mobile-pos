@@ -38,8 +38,8 @@ const rgb = (s) => (s.match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3).map(Number);
         ok(/branch|কাউন্টার|Counter/i.test(await page.locator('.vm-home-branch').innerText().catch(() => '')) || (await page.locator('.vm-home-branch').count()) === 0, `${label}: the owner lands on a counter (not the head office)`);
 
         const order = await page.locator('.vm-tile').evaluateAll((els) => els.map((e) => e.dataset.test));
-        // the counter (where the owner lands) has no add/stock cards: stock is bought at the head office only
-        ok(JSON.stringify(order) === JSON.stringify(['tile-pos', 'tile-history', 'tile-exchange', 'tile-bill', 'tile-due', 'tile-sales', 'tile-label', 'tile-labelSettings']), `${label}: the counter's eight cards in the agreed order (${order.join(',')})`);
+        // the counter (where the owner lands) has the stock card (view only) but no add-article card: articles are added at the head office
+        ok(JSON.stringify(order) === JSON.stringify(['tile-pos', 'tile-history', 'tile-exchange', 'tile-bill', 'tile-due', 'tile-sales', 'tile-stock', 'tile-label', 'tile-labelSettings']), `${label}: the counter's nine cards in the agreed order (${order.join(',')})`);
         ok(!order.includes('tile-logout'), `${label}: logout is in the header / sidebar, not a card`);
         ok((await page.locator('[data-test=shoe-shop-name]').innerText()).trim().length > 0, `${label}: shop name header`);
         ok((await page.locator('[data-test=shoe-today]').count()) === 1 && /^৳/.test((await page.locator('[data-test=shoe-today-net]').innerText()).trim()) && /^\d+$/.test((await page.locator('[data-test=shoe-today-bills]').innerText()).trim()), `${label}: today's sales card shows the amount and the counts`);

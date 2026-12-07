@@ -45,6 +45,20 @@ class ShoeStockReportTest extends TestCase
         $this->assertSame(['40', '41'], collect($runner['colors'][0]['sizes'])->pluck('size')->all());
     }
 
+    public function test_a_counter_can_look_at_the_shared_stock_but_is_not_offered_add_article(): void
+    {
+        $this->seedStock();
+        $clerk = $this->nvStaff($this->c1, ['stock']);
+
+        $onCounter = $this->props($this->nvAs($clerk)->get('/app/shoe/stock')->assertOk());
+        $onHead = $this->props($this->nvAs($this->owner)->get('/app/shoe/stock')->assertOk());
+        $this->assertFalse($onCounter['canAdd']);
+        $this->assertTrue($onHead['canAdd']);
+        $this->assertSame($onHead['summary']['pairs'], $onCounter['summary']['pairs'], 'the counter sees the same pooled stock');
+        $this->assertSame($onHead['summary']['articles'], $onCounter['summary']['articles']);
+        $this->assertGreaterThan(0, $onCounter['summary']['pairs']);
+    }
+
     public function test_a_user_without_the_accounts_grant_gets_no_cost_anywhere_in_the_page_or_the_exports(): void
     {
         $this->seedStock();

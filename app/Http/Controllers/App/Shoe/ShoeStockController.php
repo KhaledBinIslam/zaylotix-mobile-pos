@@ -43,6 +43,7 @@ class ShoeStockController extends Controller
             'articles' => $page,
             'facets' => StockReport::facets($root),
             'withCost' => $withCost,
+            'canAdd' => $shop?->parent_shop_id === null, // a counter looks at the shared stock; articles are added at the head office
             'oldStockWarning' => $warn + ['days' => OldStock::WARN_DAYS, 'months' => OldStock::MONTHS],
             'exportQuery' => array_filter($f, fn ($v) => $v !== '' && $v !== null),
         ]);

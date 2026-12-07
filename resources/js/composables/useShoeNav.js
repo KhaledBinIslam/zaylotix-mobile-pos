@@ -8,7 +8,7 @@ import { usePermissions } from '@/composables/usePermissions';
  * as a menu: one definition, so a button can never be on one and missing from the other. Each item is gated by the same permission the screen itself
  * requires (the owner passes all), so a cashier never sees a button that would only end in "no access".
  *
- * Stock is bought in one place — the head office — so a counter has no "add article" / "stock" entry, and the head office has no POS (it never rings a sale).
+ * Stock is bought in one place — the head office — so a counter has no "add article" entry (it can still look at the one shared stock), and the head office has no POS (it never rings a sale).
  * `path` is how the sidebar knows which entry is the current page: the shoe pages all tell the shell `active="home"`, so the address is the reliable signal.
  * `card` is the icon drawn on a dashboard card, `side` the key of the shell's own small icon set (AppLayout ICONS).
  */
@@ -43,9 +43,9 @@ export function useShoeNav() {
         { key: 'bill', group: 'sell', label: t('shoe.home.bill'), sub: t('shoe.sub.bill'), card: 'bill', side: 'invoice', href: route('app.shoe.bills'), on: onPath('/app/shoe/bills'), show: hasPerm('sales_history') || hasPerm('pos') },
         { key: 'due', group: 'sell', label: t('shoe.home.due'), sub: t('shoe.sub.due'), card: 'due', side: 'users', href: route('app.customers'), on: onPath('/app/customers'), show: hasPerm('customers') },
         { key: 'sales', group: 'sell', label: t('shoe.home.sales'), sub: t('shoe.sub.sales'), card: 'sales', side: 'barChart', href: route('app.shoe.sales'), on: onPath('/app/shoe/sales'), show: hasPerm('reports') || hasPerm('sales_history') },
-        // ---- stock and labels (stock work happens at the head office only)
+        // ---- stock and labels (adding articles happens at the head office only; every branch can LOOK at the one shared stock)
         { key: 'add', group: 'stock', label: t('shoe.home.addProduct'), sub: t('shoe.sub.add'), card: 'add', side: 'box', href: route('app.shoe.add'), on: onPath('/app/shoe/add'), show: hasPerm('stock') && !isCounter.value },
-        { key: 'stock', group: 'stock', label: t('shoe.home.stock'), sub: t('shoe.sub.stock'), card: 'stock', side: 'box', href: route('app.shoe.stock'), on: onPath('/app/shoe/stock'), show: hasPerm('stock') && !isCounter.value },
+        { key: 'stock', group: 'stock', label: t('shoe.home.stock'), sub: t('shoe.sub.stock'), card: 'stock', side: 'box', href: route('app.shoe.stock'), on: onPath('/app/shoe/stock'), show: hasPerm('stock') },
         { key: 'label', group: 'stock', label: t('shoe.home.label'), sub: t('shoe.sub.label'), card: 'label', side: 'tag', href: route('app.barcodeLabels.index'), on: onPath('/app/barcode-labels'), show: hasPerm('barcode_labels') },
         { key: 'labelSettings', group: 'stock', label: t('shoe.home.labelSettings'), sub: t('shoe.sub.labelSettings'), card: 'printer', side: 'settings', href: route('app.settings.receiptLabel'), on: onPath('/app/settings/receipt-label'), show: hasPerm('settings') },
     ].filter((x) => x.show));
