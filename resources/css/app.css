@@ -491,6 +491,12 @@ body {
 .zx-side-danger:hover { background: rgba(229, 72, 77, .18); }
 /* active item — the brand purple as a real filled pill on the navy */
 .nav-item-on { background: var(--purple); color: #fff; box-shadow: 0 6px 16px rgba(113, 56, 232, .35); }
+/* Phone side menu (feature mobile_drawer, see AppLayout.vue) — the same navy sidebar, slid in over the page from the left */
+.zx-drawer-scrim { position: fixed; inset: 0; background: rgba(4, 6, 20, .55); z-index: 80; animation: zxDrawerFade .18s ease-out; }
+.zx-drawer { position: fixed; top: 0; bottom: 0; left: 0; width: 84%; max-width: 330px; z-index: 81; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); box-shadow: 8px 0 32px rgba(0, 0, 0, .35); animation: zxDrawerIn .22s ease-out; }
+.zx-drawer-x { width: 34px; height: 34px; flex: none; border-radius: 99px; border: 1.5px solid rgba(255, 255, 255, .26); background: rgba(255, 255, 255, .1); color: #fff; font-size: 14px; }
+@keyframes zxDrawerIn { from { transform: translateX(-100%); } to { transform: translateX(0); } }
+@keyframes zxDrawerFade { from { opacity: 0; } to { opacity: 1; } }
 
 .notif-dropdown {
   position: fixed; z-index: 63; top: 62px; right: 14px; width: 320px; max-width: 90vw;

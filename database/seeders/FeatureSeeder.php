@@ -84,6 +84,9 @@ class FeatureSeeder extends Seeder
             // a sale's own leftover due (see the create_installment_plans
             // migration's docblock)
             ['key' => 'installment_sales', 'label_bn' => 'কিস্তিতে বিক্রি (Installment)', 'label_en' => 'Installment sales', 'category' => 'billing', 'description' => 'Split a sale\'s remaining due into a dated schedule, track partial payments against it, and apply a late fee automatically once an installment is overdue.'],
+            ['key' => 'advance_booking', 'label_bn' => 'অগ্রিম বুকিং', 'label_en' => 'Advance booking', 'category' => 'billing', 'description' => 'Take an advance on an article at the counter, keep the rest as the customer\'s due, and later collect the balance and hand it over from one Bookings page that ends on the invoice.'],
+            ['key' => 'quick_hold', 'label_bn' => 'দ্রুত হোল্ড (এক ট্যাপে বিল পাশে রাখা)', 'label_en' => 'Quick hold', 'category' => 'billing', 'description' => 'A Hold button on the POS cart bar and a clearer held-bills list (who, how many pieces), so a cashier can park one customer and serve the next in a tap.'],
+            ['key' => 'mobile_drawer', 'label_bn' => 'মোবাইলে সাইড মেনু', 'label_en' => 'Mobile side menu', 'category' => 'general', 'description' => 'A menu button in the phone header that slides every option in from the side, the same list the laptop sidebar shows.'],
             ['key' => 'rentals', 'label_bn' => 'পণ্য ভাড়া ব্যবস্থাপনা', 'label_en' => 'Product rental management', 'category' => 'inventory', 'description' => 'Rent out products (sell-only/rent-only/both), track advance/due, process returns with late fees and damage charges, and see what\'s currently out, overdue, or damaged.'],
             // opt-in only, like hr_payroll — a shop connects its OWN Meta
             // WhatsApp Business account (see WhatsappCredentialController),

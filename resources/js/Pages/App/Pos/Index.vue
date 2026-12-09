@@ -78,6 +78,9 @@ const hasPrescriptionRecords = computed(() => features.value.includes('prescript
 const hasBatchTracking = computed(() => features.value.includes('batch_tracking'));
 const hasLowStockAlerts = computed(() => features.value.includes('low_stock_alerts'));
 const hasPromotions = computed(() => features.value.includes('promotions'));
+// Roxie: advance booking + a one-tap Hold on the cart bar — each is a feature switch, so every other shop's POS is untouched
+const hasBooking = computed(() => features.value.includes('advance_booking'));
+const quickHold = computed(() => features.value.includes('quick_hold'));
 const hasLoyaltyPoints = computed(() => features.value.includes('loyalty_points'));
 const hasCreditLimit = computed(() => features.value.includes('credit_limit'));
 const hasWholesalePricing = computed(() => features.value.includes('wholesale_pricing'));
@@ -937,7 +940,20 @@ function onSplitCashInput() {
     splitCashAutofilled.value = false;
 }
 
+// Advance booking (feature advance_booking): the advance is the ONLY tender, whatever is left of the bill stays on the customer's name.
+const bookingMode = ref(false);
+const bookingAdvance = ref('');
+const bookingMethod = ref('cash');
+const bookingDate = ref('');
+const bookingBalance = computed(() => Math.max(0, Math.round((total.value - (Number(bookingAdvance.value) || 0)) * 100) / 100));
+const bookingReady = computed(() => (Number(bookingAdvance.value) || 0) > 0 && bookingBalance.value > 0 && !!customerPhone.value.trim());
+function cancelBooking() { bookingMode.value = false; bookingAdvance.value = ''; bookingDate.value = ''; }
+
 function buildPayments() {
+    if (bookingMode.value) {
+        const adv = Math.min(Number(bookingAdvance.value) || 0, total.value);
+        return adv > 0 ? [{ method: bookingMethod.value, amount: adv }] : [];
+    }
     if (splitMode.value) {
         return ['cash', 'bkash', 'nagad']
             .filter((m) => Number(splitAmounts.value[m]) > 0)
@@ -1064,6 +1080,7 @@ function buildCheckoutPayload() {
         customer_name: selectedParty.value?.name || customerName.value,
         prescription_note: cartNeedsPrescription.value ? prescriptionNote.value : '',
         sale_type: saleType.value,
+        ...(bookingMode.value ? { booking: true, booking_date: bookingDate.value || null } : {}),
         // shoe shop, missed-sale entry only: the day/time it really happened (the server books the sale on it)
         ...(lateMode.value && soldAt.value ? { sold_at: soldAt.value.replace('T', ' ') } : {}),
     };
@@ -1093,6 +1110,7 @@ function resetCartAfterCheckout() {
     saleType.value = 'retail';
     prescriptionNote.value = '';
     prescriptionConfirmed.value = false;
+    cancelBooking();
     cartOpen.value = false;
 }
 
@@ -2094,11 +2112,18 @@ useKeyboardShortcuts({
              on the client's iPhone read as "card kete jacche" -->
         <div style="height:150px" class="lg:hidden"></div>
         <div class="posbar lg:hidden">
-            <div v-if="!cartCount" class="posbar-empty">{{ t('pos.cartEmptyHint') }}{{ canScan ? t('pos.orScan') : '' }}</div>
-            <button v-else class="btn" @click="cartOpen = true">
+            <button v-if="!cartCount && quickHold && heldCarts.length" type="button" class="btn ghost" style="width:100%" data-test="pos-held-bar" @click="heldSheet = true">📋 {{ t('pos.heldBar', { n: heldCarts.length }) }}</button>
+            <div v-else-if="!cartCount" class="posbar-empty">{{ t('pos.cartEmptyHint') }}{{ canScan ? t('pos.orScan') : '' }}</div>
+            <div v-else style="display:flex;gap:8px;align-items:stretch">
+            <button v-if="quickHold" type="button" class="btn ghost" style="width:auto;flex:none;padding:0 16px;position:relative" data-test="pos-hold-quick" :disabled="submitting" @click="holdCart">
+                ⏸ {{ t('pos.holdShort') }}
+                <span v-if="heldCarts.length" style="position:absolute;top:-6px;right:-6px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--rose);color:#fff;font-size:9.5px;font-weight:800;display:flex;align-items:center;justify-content:center">{{ heldCarts.length }}</span>
+            </button>
+            <button class="btn" style="flex:1" @click="cartOpen = true">
                 <span style="display:flex;align-items:center;gap:8px"><span class="cartcount">{{ cartCount }}</span> {{ t('pos.billButton') }}</span>
                 <span style="margin-left:auto;font-weight:850">{{ money(subtotal) }}</span>
             </button>
+            </div>
         </div>
 
         <!-- barcode scanner overlay -->
@@ -2300,7 +2325,29 @@ useKeyboardShortcuts({
                     </div>
                 </div>
 
-                <div class="field">
+                <!-- Advance booking (feature advance_booking): replaces the payment block while it is on -->
+                <div v-if="hasBooking && payMode !== 'complimentary' && !splitMode" class="field">
+                    <button v-if="!bookingMode" type="button" class="btn ghost" data-test="pos-booking-toggle" @click="bookingMode = true; showCustomerInfo = true">📌 {{ t('pos.bookingToggle') }}</button>
+                    <div v-else class="card" style="background:var(--goldSoft);border-color:var(--gold2)" data-test="pos-booking-panel">
+                        <div style="font-size:13px;font-weight:700;margin-bottom:8px">📌 {{ t('pos.bookingToggle') }}</div>
+                        <div style="font-size:12.5px;color:var(--mut);margin-bottom:10px">{{ t('pos.bookingHint') }}</div>
+                        <label style="font-size:12px">{{ t('pos.bookingAdvance') }}</label>
+                        <input v-model.number="bookingAdvance" type="number" inputmode="numeric" min="0" placeholder="0" data-test="pos-booking-advance">
+                        <div class="seg" style="margin-top:8px">
+                            <button :class="{ on: bookingMethod === 'cash' }" @click="bookingMethod = 'cash'">{{ t('pay.cash') }}</button>
+                            <button :class="{ on: bookingMethod === 'bkash' }" @click="bookingMethod = 'bkash'">{{ t('pay.bkash') }}</button>
+                            <button :class="{ on: bookingMethod === 'nagad' }" @click="bookingMethod = 'nagad'">{{ t('pay.nagad') }}</button>
+                        </div>
+                        <label style="font-size:12px;margin-top:10px;display:block">{{ t('pos.bookingDate') }}</label>
+                        <input v-model="bookingDate" type="date" data-test="pos-booking-date">
+                        <div style="margin-top:10px;font-size:14px;font-weight:800;color:var(--rose)" data-test="pos-booking-due">{{ t('pos.bookingDue') }}: {{ money(bookingBalance) }}</div>
+                        <div v-if="!(Number(bookingAdvance) > 0)" style="font-size:12px;font-weight:600;margin-top:4px;color:var(--rose)">{{ t('pos.bookingNeedsAdvance') }}</div>
+                        <div v-else-if="!customerPhone.trim()" style="font-size:12px;font-weight:600;margin-top:4px;color:var(--rose);cursor:pointer" @click="showCustomerInfo = true">{{ t('pos.bookingNeedsPhone') }}</div>
+                        <button type="button" class="btn sm ghost" style="margin-top:10px" @click="cancelBooking">{{ t('pos.bookingOff') }}</button>
+                    </div>
+                </div>
+
+                <div v-if="!bookingMode" class="field">
                     <div style="display:flex;justify-content:space-between;align-items:center">
                         <label style="margin-bottom:0">{{ t('pos.payment') }}</label>
                         <button type="button" style="border:none;background:none;color:var(--sky);font-size:12px;font-weight:700;padding:4px 0" @click="toggleSplitMode()">
@@ -2418,8 +2465,8 @@ useKeyboardShortcuts({
                         <b>{{ money(total) }}</b>
                     </div>
 
-                    <button class="btn" :disabled="submitting || (cartNeedsPrescription && !prescriptionConfirmed) || (splitMode && splitRemainder > 0 && !customerPhone.trim())" @click="submitCheckout">
-                        {{ submitting ? t('pos.processing') : `${t('pos.checkoutButton')} ${money(total)}` }}
+                    <button class="btn" :disabled="submitting || (cartNeedsPrescription && !prescriptionConfirmed) || (splitMode && splitRemainder > 0 && !customerPhone.trim()) || (bookingMode && !bookingReady)" @click="submitCheckout">
+                        {{ submitting ? t('pos.processing') : (bookingMode ? t('pos.bookingSave') : `${t('pos.checkoutButton')} ${money(total)}`) }}
                     </button>
                     <button class="btn ghost" style="margin-top:10px" :disabled="submitting" @click="holdCart">
                         ⏸ {{ t('pos.holdCart') }}
@@ -2444,8 +2491,8 @@ useKeyboardShortcuts({
             <div v-for="h in heldCarts" :key="h.id" class="row" style="cursor:pointer" @click="resumeHeldCart(h.id)">
                 <div class="ava">⏸</div>
                 <div class="mid">
-                    <b>{{ h.label || t('pos.heldCartDefaultLabel', { id: h.id }) }}</b>
-                    <span>{{ h.created_at }}</span>
+                    <b>{{ h.label || (quickHold && h.who) || t('pos.heldCartDefaultLabel', { id: h.id }) }}</b>
+                    <span>{{ quickHold && h.pieces ? t('pos.heldPieces', { n: h.pieces }) + ' • ' : '' }}{{ h.created_at }}</span>
                 </div>
                 <button class="btn sm ghost" style="width:auto" @click.stop="deleteHeldCart(h.id)">{{ t('common.delete') }}</button>
             </div>

@@ -52,6 +52,7 @@ use App\Http\Controllers\App\PartyController;
 use App\Http\Controllers\App\PaymentController;
 use App\Http\Controllers\App\PaymentGatewayController;
 use App\Http\Controllers\App\InstallmentController;
+use App\Http\Controllers\App\BookingController;
 use App\Http\Controllers\App\RentalController;
 use App\Http\Controllers\App\SeasonController;
 use App\Http\Controllers\App\ServiceTicketController;
@@ -498,6 +499,13 @@ Route::middleware(['shop', 'subscription'])->prefix('app')->name('app.')->group(
         Route::post('installments/{plan}/cancel', [InstallmentController::class, 'cancel'])->name('installments.cancel');
         Route::post('installments/{plan}/pickup', [InstallmentController::class, 'pickup'])->name('installments.pickup');
         Route::post('installments/{plan}/undo-pickup', [InstallmentController::class, 'undoPickup'])->name('installments.undoPickup');
+    });
+
+    // "অগ্রিম বুকিং" — whoever can sell can take / hand over a booking; the money still moves through PaymentController
+    Route::middleware(['perm:pos', 'feature:advance_booking'])->group(function () {
+        Route::get('bookings', [BookingController::class, 'index'])->name('bookings.index');
+        Route::post('bookings/{booking}/collect', [BookingController::class, 'collect'])->middleware('throttle:checkout')->name('bookings.collect');
+        Route::post('bookings/{booking}/deliver-with-due', [BookingController::class, 'deliverWithDue'])->name('bookings.deliverWithDue');
     });
 
     Route::middleware(['perm:rentals', 'feature:rentals'])->group(function () {

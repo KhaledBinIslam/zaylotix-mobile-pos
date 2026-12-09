@@ -161,6 +161,10 @@ class CheckoutRequest extends FormRequest
             // New Valance (shoe_quick) only: the date/time a LATE-ENTERED sale is booked on ("Y-m-d H:i"). Absent in every normal checkout; for a shop
             // without the switch PosController::performCheckout never reads it, so sending it changes nothing there.
             'sold_at' => ['nullable', 'date'],
+            // advance_booking shops only: this bill is an ADVANCE BOOKING — the advance is the tendered payment, the rest stays as the
+            // customer's due, and the sale is tagged so it shows on the Bookings page until it is handed over. Ignored by every other shop.
+            'booking' => ['nullable', 'boolean'],
+            'booking_date' => ['nullable', 'date'],
         ];
     }
 }

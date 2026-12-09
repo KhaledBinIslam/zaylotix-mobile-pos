@@ -130,8 +130,13 @@ class PosController extends Controller
             'salesMode' => $shop->sales_mode,
             // full cart_data isn't needed until actually resumed — this list
             // is just enough to show a picker (label + how long it's been held)
-            'heldCarts' => HeldCart::orderByDesc('id')->get(['id', 'label', 'created_at'])
-                ->map(fn ($h) => ['id' => $h->id, 'label' => $h->label, 'created_at' => $h->created_at->diffForHumans()]),
+            'heldCarts' => HeldCart::orderByDesc('id')->get(['id', 'label', 'cart_data', 'created_at'])
+                ->map(fn ($h) => [
+                    'id' => $h->id, 'label' => $h->label, 'created_at' => $h->created_at->diffForHumans(),
+                    // who the cart was for and how many pieces — so the cashier can tell two held carts apart at a glance
+                    'who' => trim(($h->cart_data['customer_name'] ?? '').' '.($h->cart_data['customer_phone'] ?? '')),
+                    'pieces' => (int) collect($h->cart_data['cart'] ?? [])->sum(fn ($l) => (float) ($l['qty'] ?? 0)),
+                ]),
             'prefillQuotation' => $quotation,
             // just which providers are usable — never the credentials
             // themselves, so this is safe to expose to a cashier session
@@ -1362,6 +1367,22 @@ class PosController extends Controller
                 $customer->increment('due', $dueRemainder);
             }
             $shop->save();
+
+            // Advance booking (shops with the advance_booking feature only — every other shop skips this whole block): the sale above IS the
+            // booking, this only tags it. It needs a customer to call back and a real balance left to collect, otherwise it is just a sale.
+            if (! empty($data['booking']) && ! $autoCoverTotal && $shop->hasFeature('advance_booking')) { // $autoCoverTotal = the price preview, which tenders everything and rolls back
+                if (! $customer || $dueRemainder <= 0.01) {
+                    abort(422, 'অগ্রিম বুকিংয়ে কাস্টমারের ফোন নম্বর লাগবে, আর অগ্রিমের পর কিছু বাকি থাকতে হবে।');
+                }
+                \App\Models\Booking::create([
+                    'shop_id' => $shopId,
+                    'sale_id' => $sale->id,
+                    'customer_id' => $customer->id,
+                    'expected_date' => ! empty($data['booking_date']) ? \Illuminate\Support\Carbon::parse($data['booking_date'])->toDateString() : null,
+                    'status' => 'open',
+                    'user_id' => $userId,
+                ]);
+            }
 
             if ($customer) {
                 $customer->increment('total_spent', $total);

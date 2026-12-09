@@ -487,6 +487,17 @@ const sidebarList = computed(() => {
 
     return [...curated, ...keepAsIs];
 });
+// Roxie (feature mobile_drawer): a menu button in the phone header slides every option in from the side — the very list the laptop sidebar
+// shows, from the same sidebarList, so it can never drift. Closes on a page change, on the dark area, or on Esc. Off for every other shop.
+const mobileDrawerEnabled = computed(() => hasFeature('mobile_drawer'));
+const drawerOpen = ref(false);
+router.on('navigate', () => { drawerOpen.value = false; });
+function onDrawerKey(e) { if (e.key === 'Escape') drawerOpen.value = false; }
+watch(drawerOpen, (open) => {
+    document.body.style.overflow = open ? 'hidden' : '';
+    if (open) window.addEventListener('keydown', onDrawerKey); else window.removeEventListener('keydown', onDrawerKey);
+});
+onBeforeUnmount(() => { window.removeEventListener('keydown', onDrawerKey); document.body.style.overflow = ''; });
 const mobileNavSlots = computed(() => {
     const picked = shoeCounter.value ? ['sales', 'due'] : (shop.value?.mobile_nav_items || ['stock', 'due']);
     return picked
@@ -588,6 +599,9 @@ const mobileNavSlots = computed(() => {
                          button dropped its text label to match the bell/lang icon-only circles —
                          together these free up noticeably more width for the shop name/branch
                          picker next to them on a narrow phone. -->
+                    <button v-if="mobileDrawerEnabled" type="button" class="topbtn" style="margin-right:8px" data-test="drawer-open" :aria-label="t('nav.menu')" @click="drawerOpen = true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" style="width:18px;height:18px"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+                    </button>
                     <img v-if="shop?.logo_url" :src="shop.logo_url" style="width:32px;height:32px;object-fit:contain;border-radius:var(--radius-sm);flex:0 0 auto">
                     <span v-else-if="shoeQuick" class="vm-monogram" aria-hidden="true">{{ (shoeBrand || '?').trim().charAt(0).toUpperCase() }}</span>
                     <img v-else-if="platformLogoUrl" :src="platformLogoUrl" style="width:32px;height:32px;object-fit:contain;border-radius:var(--radius-sm);flex:0 0 auto">
@@ -699,6 +713,48 @@ const mobileNavSlots = computed(() => {
             </div>
         </div>
     </div>
+
+    <!-- phone side menu (feature mobile_drawer) -->
+    <template v-if="mobileDrawerEnabled && drawerOpen">
+        <div class="zx-drawer-scrim lg:hidden" data-test="drawer-scrim" @click="drawerOpen = false"></div>
+        <aside class="zx-side zx-drawer lg:hidden" data-test="drawer" role="dialog" :aria-label="t('nav.menu')">
+            <div class="p-4 border-b zx-side-sep flex items-center gap-2">
+                <img v-if="shop?.logo_url" :src="shop.logo_url" class="w-[34px] h-[34px] object-contain rounded-lg shrink-0">
+                <ZaylotixMark v-else :size="34" />
+                <div style="min-width:0;flex:1">
+                    <div class="font-extrabold text-base leading-tight zx-side-brand">{{ shoeQuick ? shoeBrand : (shop?.name || 'Zaylotix POS') }}</div>
+                    <div class="text-[12px] zx-side-dim leading-tight" v-if="shop && !shoeQuick">{{ [shop.area, user?.name].filter(Boolean).join(' • ') }}</div>
+                </div>
+                <button type="button" class="zx-drawer-x" data-test="drawer-close" :aria-label="t('nav.menuClose')" @click="drawerOpen = false">✕</button>
+            </div>
+            <div v-if="branches" class="px-3 pt-3">
+                <select :value="shop?.id" style="font-size:12.5px;margin:0" @change="switchBranch">
+                    <option v-for="b in branches" :key="b.id" :value="b.id">🏬 {{ b.name }}{{ b.area ? ' — ' + b.area : '' }}</option>
+                </select>
+            </div>
+            <nav class="flex-1 p-3 space-y-3 overflow-y-auto">
+                <Link :href="route('app.home')" class="nav-item flex items-center gap-3 px-3 py-3 rounded-lg text-sm font-medium" :class="active === 'home' ? 'nav-item-on' : 'zx-side-item'">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5 shrink-0" v-html="ICONS.home"></svg> {{ t('nav.home') }}
+                </Link>
+                <div v-for="group in sidebarList" :key="group.label">
+                    <template v-if="group.items.some(i => i.show)">
+                        <div class="px-3 pt-1 pb-1 text-[12px] font-bold uppercase tracking-wide zx-side-label">{{ group.label }}</div>
+                        <Link v-for="item in group.items.filter(i => i.show)" :key="item.key" :href="item.href" class="nav-item flex items-center gap-3 px-3 py-3 rounded-lg text-sm font-medium" :class="item.on ? 'nav-item-on' : 'zx-side-item'" :data-test="'drawer-' + item.key">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5 shrink-0" v-html="ICONS[item.icon]"></svg> {{ item.label }}
+                        </Link>
+                    </template>
+                </div>
+            </nav>
+            <div class="p-3 border-t zx-side-sep space-y-1">
+                <button class="w-full flex items-center gap-3 px-3 py-3 rounded-lg text-sm font-medium zx-side-item" @click="toggleLang">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5 shrink-0" v-html="ICONS.globe"></svg> {{ lang === 'bn' ? 'English' : 'বাংলা' }}
+                </button>
+                <button class="w-full flex items-center gap-3 px-3 py-3 rounded-lg text-sm font-medium zx-side-danger" @click="logout">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5 shrink-0" v-html="ICONS.logout"></svg> {{ t('common.logout') }}
+                </button>
+            </div>
+        </aside>
+    </template>
 
     <template v-if="notifOpen">
         <div class="notif-scrim" @click="notifOpen = false"></div>
