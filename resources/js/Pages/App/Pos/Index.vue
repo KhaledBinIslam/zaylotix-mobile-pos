@@ -1928,7 +1928,7 @@ useKeyboardShortcuts({
                     <button v-for="s in posSubChips" :key="s.id" :class="{ on: cat === s.id }" @click="cat = s.id">{{ s.emoji }} {{ s.name }}</button>
                 </div>
 
-                <div v-if="filtered.length" class="pgrid rest-grid">
+                <div v-if="filtered.length" class="pgrid rest-grid" :class="{ 'jw-grid': features.includes('jewellery') }">
                     <div v-for="p in visibleProducts" :key="p.id" class="pcard" :class="{ incart: qtyInCart(p.id) && !(hasProductVariants && p.variants?.length), 'pcard-wide': hasProductVariants && p.variants?.length }">
                         <span v-if="p.sold_by_weight && qtyInCart(p.id)" class="qbadge">{{ formatWeightQty(p, qtyInCart(p.id)) }}</span>
                         <span v-else-if="qtyInCart(p.id)" class="qbadge">{{ qtyInCart(p.id) }}</span>

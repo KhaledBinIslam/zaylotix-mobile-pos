@@ -53,6 +53,7 @@ use App\Http\Controllers\App\PaymentController;
 use App\Http\Controllers\App\PaymentGatewayController;
 use App\Http\Controllers\App\InstallmentController;
 use App\Http\Controllers\App\BookingController;
+use App\Http\Controllers\App\JewelleryController;
 use App\Http\Controllers\App\RentalController;
 use App\Http\Controllers\App\SeasonController;
 use App\Http\Controllers\App\ServiceTicketController;
@@ -502,6 +503,17 @@ Route::middleware(['shop', 'subscription'])->prefix('app')->name('app.')->group(
     });
 
     // "অগ্রিম বুকিং" — whoever can sell can take / hand over a booking; the money still moves through PaymentController
+    // Jewellery shops (feature jewellery): gold/silver by weight, the day's rate, karat converter
+    Route::middleware(['perm:pos', 'feature:jewellery'])->group(function () {
+        Route::get('jewellery', [JewelleryController::class, 'index'])->name('jewellery.index');
+        Route::get('jewellery/calculator', [JewelleryController::class, 'calculator'])->name('jewellery.calculator');
+    });
+    Route::middleware(['perm:stock', 'feature:jewellery'])->group(function () {
+        Route::post('jewellery/rates', [JewelleryController::class, 'saveRates'])->name('jewellery.rates');
+        Route::post('jewellery', [JewelleryController::class, 'store'])->name('jewellery.store');
+        Route::put('jewellery/{item}', [JewelleryController::class, 'update'])->name('jewellery.update');
+    });
+
     Route::middleware(['perm:pos', 'feature:advance_booking'])->group(function () {
         Route::get('bookings', [BookingController::class, 'index'])->name('bookings.index');
         Route::post('bookings/{booking}/collect', [BookingController::class, 'collect'])->middleware('throttle:checkout')->name('bookings.collect');

@@ -661,6 +661,8 @@ export const translations = {
     'more.serviceTicketsSub': { bn: 'ডিভাইস রিসিভ করুন, পার্টস/লেবার যোগ করুন, বিল করুন', en: 'Receive a device, add parts/labor, bill it' },
     'nav.installments': { bn: 'কিস্তি প্ল্যান', en: 'Installment Plans' },
     'nav.rentals': { bn: 'ভাড়া ব্যবস্থাপনা', en: 'Rental Management' },
+    'nav.jewellery': { bn: 'গয়নার স্টক ও দর', en: 'Jewellery stock & rate' },
+    'nav.jewelleryCalc': { bn: 'ক্যারেট কনভার্টার', en: 'Karat converter' },
     'nav.bookings': { bn: 'অগ্রিম বুকিং', en: 'Advance bookings' },
     'nav.menu': { bn: 'মেনু', en: 'Menu' },
     'nav.menuClose': { bn: 'মেনু বন্ধ করুন', en: 'Close menu' },
