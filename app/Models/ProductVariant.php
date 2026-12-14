@@ -362,7 +362,7 @@ class ProductVariant extends Model
         $thisShop = Shop::withoutGlobalScopes()->find($product->shop_id);
         $thisIsValidSibling = $master && $thisShop
             && (int) $thisShop->parent_shop_id === (int) $master->shop_id
-            && $thisShop->account_type !== 'demo';
+            && $thisShop->mayPoolUnder($master?->shop);
 
         if (! $master || ! $master->shop?->hasFeature('shared_stock_pool') || ! $thisIsValidSibling) {
             return;

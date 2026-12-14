@@ -58,7 +58,8 @@ class ProductsUnlinkDemoPoolContamination extends Command
             ->where(function ($q) {
                 $q->whereNull('ps.parent_shop_id')
                     ->orWhereColumn('ps.parent_shop_id', '!=', 'ms.id')
-                    ->orWhere('ps.account_type', 'demo');
+                    // a demo shop linked into a REAL business; a demo head office's own demo branches are not contamination
+                    ->orWhere(fn ($w) => $w->where('ps.account_type', 'demo')->where('ms.account_type', '!=', 'demo'));
             })
             ->select(
                 'p.id as product_id', 'p.shop_id as product_shop_id', 'ps.name_en as product_shop_name', 'ps.account_type as product_shop_account_type',

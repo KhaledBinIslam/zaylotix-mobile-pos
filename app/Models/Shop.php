@@ -538,4 +538,25 @@ class Shop extends Model
     // Invoice numbers are assigned inside PosController::checkout using an
     // explicit lockForUpdate() select — not here — so concurrent checkouts
     // for the same shop can never be handed the same invoice number.
+
+    /**
+     * A head office that is itself a demo account AND shares one stock with its branches (a whole business kept for showing).
+     * Its family is made of demo shops; every other business keeps the old rule, 'a demo shop never joins a pool'.
+     */
+    public function isDemoPoolHead(): bool
+    {
+        return $this->parent_shop_id === null && $this->account_type === 'demo' && $this->hasFeature('shared_stock_pool');
+    }
+
+    /** May this shop share catalogue / stock under that head office? A demo clone can never reach a real business (2026-11-22 incident). */
+    public function mayPoolUnder(?Shop $head): bool
+    {
+        return ($this->account_type === 'demo') === (bool) $head?->isDemoPoolHead();
+    }
+
+    /** the operator for where('account_type', ?, 'demo') when listing a head office's pool members */
+    public static function demoOperatorFor(?Shop $head): string
+    {
+        return $head?->isDemoPoolHead() ? '=' : '!=';
+    }
 }

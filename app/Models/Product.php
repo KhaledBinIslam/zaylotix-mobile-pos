@@ -208,7 +208,7 @@ class Product extends Model
             if ($product->master_product_id !== null) {
                 $master = static::withoutGlobalScopes()->find($product->master_product_id);
                 $thisShop = $product->shop;
-                $thisIsValidSibling = $thisShop && $thisShop->parent_shop_id === $master?->shop_id && $thisShop->account_type !== 'demo';
+                $thisIsValidSibling = $thisShop && $thisShop->parent_shop_id === $master?->shop_id && $thisShop->mayPoolUnder($master?->shop);
 
                 if ($master && $master->shop?->hasFeature('shared_stock_pool') && $thisIsValidSibling) {
                     $validIds = static::validBranchCopyIds($product->master_product_id, $master->shop_id)
@@ -308,7 +308,7 @@ class Product extends Model
             $poolOn = $master && ! $master->trashed() && $master->shop?->hasFeature('shared_stock_pool');
             // $this itself must be a genuine branch of $master, never inferred
             // from master_product_id alone (see validBranchCopyIds() docblock)
-            $thisIsValidSibling = $thisShop && $thisShop->parent_shop_id === $master?->shop_id && $thisShop->account_type !== 'demo';
+            $thisIsValidSibling = $thisShop && $thisShop->parent_shop_id === $master?->shop_id && $thisShop->mayPoolUnder($master?->shop);
 
             if ($poolOn && $thisIsValidSibling) {
                 $validIds = static::validBranchCopyIds($this->master_product_id, $master->shop_id)
@@ -605,7 +605,7 @@ class Product extends Model
             ->join('shops', 'shops.id', '=', 'products.shop_id')
             ->where('products.master_product_id', $masterId)
             ->where('shops.parent_shop_id', $masterShopId)
-            ->where('shops.account_type', '!=', 'demo')
+            ->where('shops.account_type', Shop::demoOperatorFor(Shop::withoutGlobalScopes()->find($masterShopId)), 'demo')
             ->pluck('products.id');
     }
 

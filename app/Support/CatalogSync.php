@@ -82,12 +82,12 @@ class CatalogSync
         }
 
         $shop = Shop::withoutGlobalScopes()->find($shopId);
-        if (! $shop || $shop->account_type === 'demo') {
+        if (! $shop) {
             return null;
         }
 
         $main = $shop->parent_shop_id ? Shop::withoutGlobalScopes()->find($shop->parent_shop_id) : $shop;
-        if (! $main || $main->account_type === 'demo' || ! $main->hasFeature('shared_stock_pool')) {
+        if (! $main || ! $main->hasFeature('shared_stock_pool') || ! $shop->mayPoolUnder($main)) {
             return null;
         }
 
@@ -386,7 +386,7 @@ class CatalogSync
     {
         return Shop::withoutGlobalScopes()
             ->where('parent_shop_id', $mainShop->id)
-            ->where('account_type', '!=', 'demo')
+            ->where('account_type', Shop::demoOperatorFor($mainShop), 'demo')
             ->get();
     }
 

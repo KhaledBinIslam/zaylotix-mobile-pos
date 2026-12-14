@@ -53,7 +53,7 @@ final class StockValuation
         $pooled = $shop->hasFeature('shared_stock_pool') || ($root && $root->hasFeature('shared_stock_pool'));
 
         return $pooled
-            ? Shop::withoutGlobalScopes()->where('account_type', '!=', 'demo')
+            ? Shop::withoutGlobalScopes()->where('account_type', Shop::demoOperatorFor($root), 'demo')
                 ->where(fn ($q) => $q->where('id', $rootId)->orWhere('parent_shop_id', $rootId))->pluck('id')->all()
             : [$shopId];
     }

@@ -74,7 +74,7 @@ class ProductsReconcileDeletedPool extends Command
         $mainProducts = Product::withoutGlobalScopes()->withTrashed()->where('shop_id', $shop->id)->get();
         $mainIds = $mainProducts->pluck('id');
         $validBranchShopIds = \App\Models\Shop::withoutGlobalScopes()
-            ->where('parent_shop_id', $shop->id)->where('account_type', '!=', 'demo')->pluck('id');
+            ->where('parent_shop_id', $shop->id)->where('account_type', \App\Models\Shop::demoOperatorFor($shop), 'demo')->pluck('id');
         $branchCopies = Product::withoutGlobalScopes()->withTrashed()
             ->whereIn('master_product_id', $mainIds)
             ->whereIn('shop_id', $validBranchShopIds)
