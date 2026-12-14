@@ -922,3 +922,5 @@ The owner asked for a new shop "New Balance", the same as New Valance but one ou
 - **Browser (local):** article added, sale INV-1001 rung on the phone screen, sales summary checked, both PDFs opened; light and night, phone and laptop, no horizontal overflow, no page errors.
 - **Not tested:** a real phone, the printer and label printing, a camera scan; nothing on production.
 - **To go live:** backup, pull, run the setup command with the owner's login number (the password is shown once), then a read check of the login page.
+
+**Deploy of 19.23 (2026-12-14):** backup `zaylotix-pos-2026-12-14_215651.sql`, pull to `0d2d3688`, nothing to migrate, caches cleared. `shop:setup-shoe-outlet "New Balance"` with the owner's number created shop **#406** (paid, expiry 2027-01-13, no parent, not a head office, 18 features, 4 categories, 0 products); the owner's chosen password was then set with the same command. Logged in on the live site at phone size: home, add article, stock, sales summary and POS answer 200 in the yellow theme with no counter wording and no page errors. Nothing was entered or sold.
