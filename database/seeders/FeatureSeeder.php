@@ -139,6 +139,8 @@ class FeatureSeeder extends Seeder
             // New Valance (2026-12-04): a switch for ONE shoe-counter shop. It changes nothing by itself for any other shop — every new screen,
             // rule and style of that account sits behind this key (see QA_REPORT §18). Grant to the main shop AND its branches.
             ['key' => 'shoe_quick', 'label_bn' => 'জুতার কাউন্টার (চিপ-ভিত্তিক দ্রুত এন্ট্রি, বাটন ড্যাশবোর্ড)', 'label_en' => 'Shoe counter (chip entry, button dashboard)', 'category' => 'inventory', 'description' => 'Button-only dashboard, chip-based product entry and restock, sold-amount auto discount, late bill entry, available-stock and sales-summary pages, 3-month old-stock void, maroon theme. One shop only; leave off for everyone else.'],
+            // New Balance (2026-12-14): only changes the colours of a shoe_quick shop's light theme; does nothing without shoe_quick
+            ['key' => 'shoe_theme_yellow', 'label_bn' => 'জুতার কাউন্টার: হলুদ-সাদা থিম', 'label_en' => 'Shoe counter: light yellow theme', 'category' => 'inventory', 'description' => 'Light theme in light yellow and white instead of white and maroon (screens and PDFs). Only meaningful together with shoe_quick.'],
         ];
 
         foreach ($features as $f) {

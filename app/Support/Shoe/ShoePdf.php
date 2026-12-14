@@ -32,6 +32,12 @@ final class ShoePdf
         return $mpdf;
     }
 
+    /** the light-yellow shop's PDFs: dark amber and light yellow where the others are maroon and pink */
+    private static function themed(Shop $shop, string $html): string
+    {
+        return $shop->hasFeature('shoe_theme_yellow') ? str_replace(['#7A1630', '#F6E3E7'], ['#7A5600', '#FFF3C4'], $html) : $html;
+    }
+
     private static function money(float $n): string
     {
         return '&#2547;'.number_format($n, 2);
@@ -109,7 +115,7 @@ final class ShoePdf
         $html = '<html><body style="font-family:freeserif;font-size:12px;color:#222">'.self::header($shop, 'মজুত স্টক', $sub).self::table($head, $rows, [3, 4, 5], $foot).'</body></html>';
 
         $mpdf = self::mpdf('Stock');
-        $mpdf->WriteHTML($html);
+        $mpdf->WriteHTML(self::themed($shop, $html));
 
         return $mpdf->Output('', 'S');
     }
@@ -147,14 +153,15 @@ final class ShoePdf
         $html = '<html><body style="font-family:freeserif;font-size:12px;color:#222">'
             .self::header($shop, 'বিক্রির সারাংশ', date('d/m/Y', strtotime($d['from'])).' — '.date('d/m/Y', strtotime($d['to'])))
             .$cards
-            .$sec('কাউন্টারভিত্তিক').self::table($counterHead, $counterRows, [1, 2, 3, 4, 5, 6])
+            // one outlet with no counters has nothing to split
+            .(empty($d['single']) ? $sec('কাউন্টারভিত্তিক').self::table($counterHead, $counterRows, [1, 2, 3, 4, 5, 6]) : '')
             .$sec('দিনভিত্তিক').self::table($dayHead, $dayRows, [1, 2, 3, 4, 5])
             .$sec('পেমেন্ট মাধ্যম').self::table($payHead, $payRows, [1, 2])
             .$sec('আর্টিকেলভিত্তিক').self::table($artHead, $artRows, [1, 2, 3], $artFoot)
             .'</body></html>';
 
         $mpdf = self::mpdf('Sales summary');
-        $mpdf->WriteHTML($html);
+        $mpdf->WriteHTML(self::themed($shop, $html));
 
         return $mpdf->Output('', 'S');
     }

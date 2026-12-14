@@ -1,0 +1,63 @@
+/*
+ * The shoe shop's light theme in light yellow and white (switch `shoe_theme_yellow`, New Balance) — instead of New Valance's white and maroon.
+ *
+ * Every rule begins with `html.theme-newvalance.vm-yellow:not([data-vmode="dark"])` (hung on <html>, so the pop-up sheets outside the layout root follow too): <html> carries `vm-yellow` only when the shop has both `shoe_quick` and
+ * `shoe_theme_yellow` (useShoeQuick.js), so no other shop, New Valance included, can match anything here. Night mode is left exactly as New Valance's.
+ * The specificity is deliberately higher than newvalance.css and the lazily loaded newvalance-pos/product.css, so load order does not matter.
+ *
+ * Two yellows: a light one (#FFDE59) for filled buttons with near-black ink, and a dark amber (#7A5600) wherever the colour has to be read as text.
+ * Contrast (WCAG): #1F1A0A on #FFDE59 13:1 · #7A5600 on white 6.6:1 · muted #6B6450 on white 5.9:1.
+ */
+
+/* ---------- palette ---------- */
+html.theme-newvalance.vm-yellow:not([data-vmode="dark"]),
+html.theme-newvalance.vm-yellow:not([data-vmode="dark"]) .theme-newvalance {
+    --bg: #FFFFFF; --bg2: #FFF8DC; --panel: #FFFFFF; --panel2: #FFF6D1; --vm-page: #FFFDF0;
+    --ink: #1F1A0A; --tx: #1F1A0A; --mut: #6B6450; --dim: #6B6450;
+    --line: #F1E7BE; --line2: #E4D494;
+    --gold: #7A5600; --gold2: #5C4100; --goldSoft: #FFF3C4;
+    --purple: #7A5600; --purpleSoft: #FFF3C4; --sky: #7A5600; --skySoft: #FFF3C4;
+    --green: #7A5600; --green2: #5C4100; --greenSoft: #FFF3C4; --mint: #7A5600;
+    --vm-onprimary: #FFFFFF; --vm-header: #FFF1A8; --vm-header-ink: #1F1A0A;
+    --vm-press: #FFEFA8; --vm-press-ink: #1F1A0A; --vm-btn-press: #F5CB2E; --vm-tile-ink: #7A5600; --vm-focus: rgba(242, 196, 0, .35);
+}
+html.theme-newvalance.vm-yellow:not([data-vmode="dark"]),
+html.theme-newvalance.vm-yellow:not([data-vmode="dark"]) body { background: #FFFDF0; }
+
+/* ---------- header, sidebar, bottom bar ---------- */
+html.theme-newvalance.vm-yellow:not([data-vmode="dark"]) #top { border-bottom-color: #F0DE85; }
+html.theme-newvalance.vm-yellow:not([data-vmode="dark"]) #top .topbtn { background: #FFFFFF; border-color: #E4D494; }
+html.theme-newvalance.vm-yellow:not([data-vmode="dark"]) #top .vm-monogram,
+html.theme-newvalance.vm-yellow:not([data-vmode="dark"]) .vm-side-monogram { background: #FFDE59; color: #1F1A0A; }
+html.theme-newvalance.vm-yellow:not([data-vmode="dark"]) .zx-side { background: #FFFBE6; border-right-color: #F1E7BE; }
+html.theme-newvalance.vm-yellow:not([data-vmode="dark"]) .zx-side .nav-item-on { background: #FFE577; color: #1F1A0A; }
+html.theme-newvalance.vm-yellow:not([data-vmode="dark"]) #nav .tab.on { background: #FFEFA8; color: #1F1A0A; }
+html.theme-newvalance.vm-yellow:not([data-vmode="dark"]) .brandbar { background: #FFF1A8; color: #5C4100; }
+html.theme-newvalance.vm-yellow:not([data-vmode="dark"]) .brandbar a { color: #1F1A0A; }
+
+/* ---------- filled buttons and selected chips: light yellow with dark ink ---------- */
+html.theme-newvalance.vm-yellow:not([data-vmode="dark"]) .btn:not(.ghost),
+html.theme-newvalance.vm-yellow:not([data-vmode="dark"]) .vm-bigbtn:not(.ghost),
+html.theme-newvalance.vm-yellow:not([data-vmode="dark"]) .vm-chip.on,
+html.theme-newvalance.vm-yellow:not([data-vmode="dark"]) .vm-chip .vm-badge,
+html.theme-newvalance.vm-yellow:not([data-vmode="dark"]) .seg button.on,
+html.theme-newvalance.vm-yellow:not([data-vmode="dark"]) .seg a.on,
+html.theme-newvalance.vm-yellow:not([data-vmode="dark"]) .tabbar button.on,
+html.theme-newvalance.vm-yellow:not([data-vmode="dark"]) .pcard .qbadge,
+html.theme-newvalance.vm-yellow:not([data-vmode="dark"]) .grand-total-bar,
+html.theme-newvalance.vm-yellow:not([data-vmode="dark"]) #nav .tab.sell .fab,
+html.theme-newvalance.vm-yellow:not([data-vmode="dark"]) .vm-sold-quick button.on,
+html.theme-newvalance.vm-yellow:not([data-vmode="dark"]) .vm-seg button.on,
+html.theme-newvalance.vm-yellow:not([data-vmode="dark"]) .vm-inline button,
+html.theme-newvalance.vm-yellow:not([data-vmode="dark"]) .vm-cell.on,
+html.theme-newvalance.vm-yellow:not([data-vmode="dark"]) .vm-done .vm-tick { background: #FFDE59; color: #1F1A0A; border-color: #E8BE1E; }
+html.theme-newvalance.vm-yellow:not([data-vmode="dark"]) .btn:not(.ghost):active,
+html.theme-newvalance.vm-yellow:not([data-vmode="dark"]) .vm-bigbtn:not(.ghost):active { background: #F5CB2E; color: #1F1A0A; }
+html.theme-newvalance.vm-yellow:not([data-vmode="dark"]) .pgttl::after { background: #F2C400; }
+
+/* ---------- home screen ---------- */
+html.theme-newvalance.vm-yellow:not([data-vmode="dark"]) .vm-today { background: #FFF8D6; border-color: #EFDC86; }
+html.theme-newvalance.vm-yellow:not([data-vmode="dark"]) .vm-today-stats,
+html.theme-newvalance.vm-yellow:not([data-vmode="dark"]) .vm-today-stats > div + div { border-color: #EFDC86; }
+html.theme-newvalance.vm-yellow:not([data-vmode="dark"]) .vm-today-link { color: #7A5600; }
+html.theme-newvalance.vm-yellow:not([data-vmode="dark"]) .vm-ico { background: #FFEFA8; color: #5C4100; }

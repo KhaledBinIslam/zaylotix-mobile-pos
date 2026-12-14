@@ -212,11 +212,15 @@ final class SalesSummary
             $head = array_merge($head, ['পণ্যের খরচ', 'লাভ']);
             $line = array_merge($line, [$t['cogs'], $t['profit']]);
         }
-        $rows = [['বিক্রির সারাংশ', $d['from'], $d['to']], [], $head, $line, [], ['কাউন্টার'], array_merge(['নাম', 'বিল', 'জোড়া', 'মোট', 'ফেরত', 'নিট'], $withCost ? ['লাভ'] : [])];
-        foreach ($d['counters'] as $c) {
-            $rows[] = array_merge([$c['name'], $c['bills'], $c['pairs'], $c['gross'], $c['returns'], $c['net']], $withCost ? [$c['profit']] : []);
+        $rows = [['বিক্রির সারাংশ', $d['from'], $d['to']], [], $head, $line, []];
+        if (empty($d['single'])) {
+            $rows[] = ['কাউন্টার'];
+            $rows[] = array_merge(['নাম', 'বিল', 'জোড়া', 'মোট', 'ফেরত', 'নিট'], $withCost ? ['লাভ'] : []);
+            foreach ($d['counters'] as $c) {
+                $rows[] = array_merge([$c['name'], $c['bills'], $c['pairs'], $c['gross'], $c['returns'], $c['net']], $withCost ? [$c['profit']] : []);
+            }
+            $rows[] = [];
         }
-        $rows[] = [];
         $rows[] = ['দিনভিত্তিক'];
         $rows[] = array_merge(['তারিখ', 'বিল', 'মোট', 'ফেরত', 'নিট'], $withCost ? ['লাভ'] : []);
         foreach ($d['days'] as $x) {

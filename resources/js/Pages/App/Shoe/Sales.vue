@@ -13,7 +13,7 @@ import { useShoeQuick } from '@/composables/useShoeQuick';
  */
 const props = defineProps({ data: Object, range: Object, scope: String, canPickScope: Boolean, counterName: String, withCost: Boolean });
 const { t } = useI18n();
-useShoeQuick();
+const { singleShop } = useShoeQuick();
 
 const money = (n) => '৳' + Math.round(Number(n) || 0).toLocaleString('en-IN');
 const PRESETS = [['today', 'shoe.common.today'], ['yesterday', 'shoe.common.yesterday'], ['week', 'shoe.common.week'], ['month', 'shoe.common.month'], ['custom', 'shoe.sales.custom']];
@@ -51,11 +51,11 @@ const exportHref = (format) => route('app.shoe.sales.export', { format, ...query
                 <label><span class="vm-label">{{ t('shoe.sales.to') }}</span><input v-model="to" type="date" data-test="sales-to" style="width:100%" /></label>
                 <button type="button" class="vm-chip on" data-test="sales-apply" @click="go({ preset: 'custom', from, to })">{{ t('shoe.sales.show') }}</button>
             </div>
-            <div v-if="canPickScope" class="vm-chips" style="margin-bottom:12px">
+            <div v-if="canPickScope && !singleShop" class="vm-chips" style="margin-bottom:12px">
                 <button type="button" class="vm-chip" :class="{ on: scope === 'all' }" data-test="sales-scope-all" @click="go({ scope: 'all' })">{{ t('shoe.sales.scopeAll') }}</button>
                 <button type="button" class="vm-chip" :class="{ on: scope === 'this' }" data-test="sales-scope-this" @click="go({ scope: 'this' })">{{ t('shoe.sales.scopeThis') }} · {{ counterName }}</button>
             </div>
-            <div v-else class="vm-note" style="margin-bottom:10px">{{ counterName }}</div>
+            <div v-else-if="!singleShop" class="vm-note" style="margin-bottom:10px">{{ counterName }}</div>
 
             <div class="vm-sum" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px" data-test="sales-summary">
                 <div style="grid-column:1 / -1"><div class="vm-note">{{ t('shoe.sales.net') }}</div><b style="font-size:26px" data-test="sales-net">{{ money(totals.net) }}</b></div>
@@ -78,8 +78,8 @@ const exportHref = (format) => route('app.shoe.sales.export', { format, ...query
             <div v-if="empty" class="vm-note" style="padding:24px 0;text-align:center" data-test="sales-empty">{{ t('shoe.sales.empty') }}</div>
 
             <template v-else>
-                <div class="vm-label">{{ t('shoe.sales.counters') }}</div>
-                <div style="overflow-x:auto;margin-bottom:16px">
+                <div v-if="!singleShop" class="vm-label">{{ t('shoe.sales.counters') }}</div>
+                <div v-if="!singleShop" style="overflow-x:auto;margin-bottom:16px">
                     <table class="vm-table" data-test="sales-table-counters">
                         <thead><tr><th>{{ t('shoe.sales.name') }}</th><th>{{ t('shoe.sales.bills') }}</th><th>{{ t('shoe.sales.pairs') }}</th><th>{{ t('shoe.sales.net') }}</th><th v-if="withCost">{{ t('shoe.sales.profit') }}</th></tr></thead>
                         <tbody>

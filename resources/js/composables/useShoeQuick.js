@@ -6,12 +6,17 @@ import { usePage } from '@inertiajs/vue3';
  * For every other shop `shoeQuick` is false and nothing here touches the page: no class, no attribute, no storage read.
  *
  * Night mode (black + yellow) is remembered per USER on this device (localStorage key valance_mode_u<id>), and exists only in this shop.
+ *
+ * `singleShop`: one outlet with no head office and no counters (New Balance) — screens hide their "counter" switches and words.
+ * `shoe_theme_yellow`: the light theme is light yellow and white instead of white and maroon (class vm-yellow on <html>).
  */
 export function useShoeQuick() {
     const page = usePage();
     const shoeQuick = computed(() => (page.props.features || []).includes('shoe_quick'));
     const userId = computed(() => page.props.auth?.user?.id ?? 0);
     const mode = ref('light');
+    const yellow = computed(() => shoeQuick.value && (page.props.features || []).includes('shoe_theme_yellow'));
+    const singleShop = computed(() => !!page.props.shop && !page.props.shop.parent_shop_id && !page.props.shop.is_head_office && (page.props.branches?.length ?? 0) <= 1);
 
     const key = () => `valance_mode_u${userId.value}`;
     function applyToHtml() {
@@ -19,10 +24,11 @@ export function useShoeQuick() {
         const html = document.documentElement;
         if (shoeQuick.value) {
             html.classList.add('theme-newvalance');
+            html.classList.toggle('vm-yellow', yellow.value);
             html.setAttribute('data-vmode', mode.value);
         } else if (html.classList.contains('theme-newvalance')) {
             // only ever undoes what this file itself did (e.g. an admin switched the feature off mid-session) — for every other shop this branch never runs
-            html.classList.remove('theme-newvalance', 'vm-clean');
+            html.classList.remove('theme-newvalance', 'vm-clean', 'vm-yellow');
             html.removeAttribute('data-vmode');
         }
     }
@@ -40,7 +46,7 @@ export function useShoeQuick() {
     }
     const toggleMode = () => setMode(mode.value === 'dark' ? 'light' : 'dark');
 
-    watch(shoeQuick, () => { load(); applyToHtml(); }, { immediate: true });
+    watch([shoeQuick, yellow], () => { load(); applyToHtml(); }, { immediate: true });
 
-    return { shoeQuick, mode, setMode, toggleMode };
+    return { shoeQuick, singleShop, mode, setMode, toggleMode };
 }

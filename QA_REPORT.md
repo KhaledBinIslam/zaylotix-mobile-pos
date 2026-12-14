@@ -911,3 +911,14 @@ The owner asked to move New Valance (#401, login 01900777001) to the demo accoun
 - **Effects of the demo label:** left out of paid counts/MRR and of the default `self-check` list; `shops:reset-demo-passwords`, if ever run, would include it.
 
 **Deploy of 19.22 (2026-12-14):** backup `zaylotix-pos-2026-12-14_204516.sql`, pull, `shops:set-account-type demo 401 402 403 --confirm`. Read before and after: account_type paid to demo; pool members 401,402,403 both times; 41 articles each with 2 branch copies both times; 0 copies differing from head-office stock; stock value 939,070 and 1,423 pieces unchanged. Login page 200. Not done: no sale was rung and nobody was logged in on production; the counter-sale path is covered by the local test only.
+
+### 19.23 New Balance: New Valance's account for one shop, light yellow theme (2026-12-14) — **committed, pushed and deployed on the owner's words "commit gp go"**; the shop itself is created on production once the owner gives its login number
+The owner asked for a new shop "New Balance", the same as New Valance but one outlet only (no head office, no counters), with a light yellow and white light theme, ready to use.
+- **Command:** `shop:setup-shoe-outlet "New Balance" --phone=01XXXXXXXXX [--password=…]`. Same features as New Valance without `shared_catalog` / `shared_stock_pool`, plus `shoe_theme_yellow`; categories Ladies/Gents/Baby/Accessories, unit pair, sizes 1–50, the colour chips; paid, 30 days; no demo data. Refuses a phone that belongs to another shop or to a shop with counters.
+- **Theme:** `shoe_theme_yellow` puts `vm-yellow` on `<html>`; `newvalance-yellow.css` applies only to the light theme. Night mode is New Valance's. The stock and sales PDFs use dark amber and light yellow instead of maroon.
+- **One-shop screens:** no counter switch or "by counter" table on the sales summary, no counter section in its CSV/PDF, the stock page no longer says "both counters", and the shop name is not repeated under itself in the header.
+- **Tests:** `SetupShoeOutletShopTest` 4 new; full suite 2,348 passed, **1 failed** (`SetupDemoRestaurantTest` books, `287 is greater than 300`: the same date-dependent failure as in 19.22). Vitest 441.
+- **Isolation:** compiled CSS 0 existing rules changed or missing, 17 added, all inside `.theme-newvalance`. Old build vs new build, New Valance + Roxie + restaurant, phone + laptop: 22/24 identical; the two Roxie home shots differ only in the order of best sellers with equal quantities.
+- **Browser (local):** article added, sale INV-1001 rung on the phone screen, sales summary checked, both PDFs opened; light and night, phone and laptop, no horizontal overflow, no page errors.
+- **Not tested:** a real phone, the printer and label printing, a camera scan; nothing on production.
+- **To go live:** backup, pull, run the setup command with the owner's login number (the password is shown once), then a read check of the login page.

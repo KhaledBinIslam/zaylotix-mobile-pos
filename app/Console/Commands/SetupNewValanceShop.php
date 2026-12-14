@@ -54,7 +54,7 @@ class SetupNewValanceShop extends Command
     private const PLACEHOLDER_B2 = 'New Valance Branch 2';
 
     /** granted to the main shop AND both branches */
-    private const FEATURE_KEYS = [
+    public const FEATURE_KEYS = [
         'memo_print', 'memo_whatsapp', 'reports', 'expenses', 'accounts', 'export', 'barcode_printing', 'purchases', 'returns', 'damages',
         'stock_count', 'product_variants', 'activity_log', 'suppliers', 'low_stock_alerts', 'cashier_management', 'shoe_quick',
     ];

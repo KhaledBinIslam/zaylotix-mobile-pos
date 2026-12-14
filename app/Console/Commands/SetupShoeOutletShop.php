@@ -1,0 +1,148 @@
+<?php
+
+namespace App\Console\Commands;
+
+use App\Models\BusinessType;
+use App\Models\Feature;
+use App\Models\ProductCategory;
+use App\Models\Shop;
+use App\Models\Unit;
+use App\Models\User;
+use App\Support\ShopProvisioner;
+use Database\Seeders\FeatureSeeder;
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+/**
+ * A shoe shop that is New Valance in everything but its shape: ONE outlet — no head office, no counters, no shared stock — and a light theme in light
+ * yellow and white (`shoe_theme_yellow`). Made for "New Balance" (2026-12-14). The one login sells, adds articles, keeps stock and reads every report.
+ *
+ * Safe to re-run: the shop is found by the owner's phone. A re-run only tops up what is missing (features added, never removed; the password only when
+ * --password is given). A phone that belongs to a shop with another name, or to a shop with counters, is refused. --dry-run previews only.
+ * No demo products or sales are created: it starts empty, ready for real stock.
+ *
+ *   php artisan shop:setup-shoe-outlet "New Balance" --phone=01XXXXXXXXX --password=...
+ */
+class SetupShoeOutletShop extends Command
+{
+    protected $signature = 'shop:setup-shoe-outlet {name : the shop name}
+        {--phone= : the owner\'s login phone (required)}
+        {--owner-name=Owner}
+        {--label-name= : the text printed on the barcode label as the shop name (default: the shop name)}
+        {--password= : the owner\'s password (default: a random one, shown once)}
+        {--dry-run}';
+
+    protected $description = 'Idempotent single-outlet shoe shop (like New Valance, without head office or counters), light yellow theme. --dry-run previews only.';
+
+    public const THEME_FEATURE = 'shoe_theme_yellow';
+
+    public function handle(): int
+    {
+        $name = trim((string) $this->argument('name'));
+        $phone = trim((string) $this->option('phone'));
+        if ($name === '' || ! preg_match('/^01\d{9}$/', $phone)) {
+            $this->error('শপের নাম আর ১১ সংখ্যার ফোন নম্বর দিন (--phone=01XXXXXXXXX)।');
+
+            return self::FAILURE;
+        }
+
+        $existing = Shop::withoutGlobalScopes()->where('phone', $phone)->first();
+        if ($existing && $existing->name !== $name) {
+            $this->error("এই ফোন নম্বরে অন্য একটা শপ আছে: {$existing->name} (ID {$existing->id}) — কিছু বদলানো হয়নি।");
+
+            return self::FAILURE;
+        }
+        if ($existing && ($existing->parent_shop_id || $existing->is_head_office || Shop::withoutGlobalScopes()->where('parent_shop_id', $existing->id)->exists())) {
+            $this->error("{$existing->name} (ID {$existing->id}) একক দোকান নয় — কিছু বদলানো হয়নি।");
+
+            return self::FAILURE;
+        }
+        if (! $existing && User::withoutGlobalScopes()->where('phone', $phone)->exists()) {
+            $this->error('এই ফোন নম্বর দিয়ে আগে থেকেই একটা লগইন আছে — অন্য নম্বর দিন।');
+
+            return self::FAILURE;
+        }
+
+        $featureKeys = array_merge(SetupNewValanceShop::FEATURE_KEYS, [self::THEME_FEATURE]);
+        $labelName = $this->option('label-name') ?: null;
+
+        $this->info("--- {$name}: একক জুতার দোকান ---");
+        $this->line('শপ: '.$name.($existing ? " — আগেই আছে (ID {$existing->id})" : ' — নতুন'));
+        $this->line('লগইন ফোন: '.$phone);
+        $this->line('বারকোড লেবেলে শপের নাম: '.($labelName ?: ($existing?->label_header ?: $name)));
+        $this->line('ফিচার: '.implode(', ', $featureKeys));
+
+        if ($this->option('dry-run')) {
+            $this->newLine();
+            $this->info('এটা শুধু প্রিভিউ — কিছু লেখা হয়নি।');
+
+            return self::SUCCESS;
+        }
+
+        $password = $this->option('password') ?: Str::password(12, symbols: false);
+
+        $shop = DB::transaction(function () use ($existing, $name, $phone, $labelName, $password, $featureKeys) {
+            (new FeatureSeeder)->run();
+            BusinessType::updateOrCreate(['slug' => 'footwear'], array_merge(config('business_types.footwear'), ['is_active' => true]));
+
+            if ($existing) {
+                $shop = $existing;
+                $shop->features()->syncWithoutDetaching(Feature::whereIn('key', $featureKeys)->pluck('id'));
+                if ($labelName) {
+                    $shop->update(['label_header' => $labelName]);
+                }
+                if ($this->option('password')) {
+                    User::withoutGlobalScopes()->where('shop_id', $shop->id)->where('role', 'owner')->update(['password' => bcrypt($password)]);
+                }
+            } else {
+                $shop = ShopProvisioner::provision(
+                    [
+                        'name' => $name,
+                        'name_en' => $name,
+                        'phone' => $phone,
+                        'owner_name' => $this->option('owner-name'),
+                        'business_type_id' => BusinessType::where('slug', 'footwear')->value('id'),
+                        'sales_mode' => 'both',
+                        'lang' => 'bn',
+                        'plan' => 'monthly',
+                        'account_type' => 'paid',
+                        'status' => 'active',
+                        'subscription_start' => now()->toDateString(),
+                        'subscription_expiry' => now()->addDays(30)->toDateString(),
+                        'cash_balance' => 0, 'bank_balance' => 0, 'capital' => 0,
+                        'vat_mode' => 'none', 'invoice_counter' => 1000,
+                        'label_header' => $labelName ?: $name,
+                        'default_variant_sizes' => implode(',', range(1, 50)),
+                        'default_variant_colors' => implode(', ', SetupNewValanceShop::COLORS),
+                        'onboarded_at' => now(),
+                    ],
+                    $this->option('owner-name'), $phone, null, $password, $featureKeys
+                );
+                // the footwear type's generic starter categories would sit beside the four real ones as dead weight — a brand-new shop only
+                ProductCategory::withoutGlobalScopes()->where('shop_id', $shop->id)->delete();
+            }
+
+            foreach (SetupNewValanceShop::CATEGORIES as [$category, $bn, $emoji]) {
+                ProductCategory::withoutGlobalScopes()->updateOrCreate(['shop_id' => $shop->id, 'name' => $category], ['name_en' => $category, 'emoji' => $emoji, 'parent_id' => null]);
+            }
+            Unit::withoutGlobalScopes()->updateOrCreate(['shop_id' => $shop->id, 'name' => 'জোড়া'], ['name_en' => 'Pair', 'code' => 'pair']);
+
+            return $shop;
+        });
+
+        $this->newLine();
+        $this->info("✅ {$shop->name} তৈরি আছে — ID {$shop->id}।");
+        $this->line('বারকোড লেবেলের নাম: '.$shop->fresh()->labelHeader());
+        $this->line('লগইন ফোন: '.$phone);
+        if (! $existing && ! $this->option('password')) {
+            $this->warn("পাসওয়ার্ড (এখনই সেভ করুন, আর দেখানো হবে না): {$password}");
+        } elseif ($this->option('password')) {
+            $this->info('পাসওয়ার্ড দেওয়া অপশন থেকে সেট হয়েছে।');
+        } else {
+            $this->line('পাসওয়ার্ড বদলায়নি — আগেরটাই চালু।');
+        }
+
+        return self::SUCCESS;
+    }
+}

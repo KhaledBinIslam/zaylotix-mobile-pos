@@ -66,6 +66,8 @@ class ShoeSalesController extends Controller
         $range = SalesSummary::range($request->query('preset'), $request->query('from'), $request->query('to'));
         $withCost = $u->hasPermission('reports') || $u->hasPermission('accounts');
         $data = SalesSummary::build(SalesSummary::shopIds($shop, $all), $range['from'], $range['to'], $withCost);
+        // one outlet with no counters: the exports leave out the "by counter" section
+        $data['single'] = count(SalesSummary::shopIds($shop, true)) <= 1;
 
         return [$shop, $data, $range + ['all' => $all, 'canPickScope' => $canPickScope, 'withCost' => $withCost]];
     }

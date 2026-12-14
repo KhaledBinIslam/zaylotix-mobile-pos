@@ -20,12 +20,15 @@ import { canDiscardEntry as canDiscardQueuedEntry, classifyOfflineFailure } from
 import { ICONS } from '@/support/navIcons';
 // New Valance (shoe_quick): a per-shop palette scoped to .theme-newvalance — inert unless the shop has the switch (see the file's own header)
 import '../../css/newvalance.css';
+import '../../css/newvalance-yellow.css'; // light yellow and white instead of maroon, only with the shoe_theme_yellow switch
 import { useShoeQuick } from '@/composables/useShoeQuick';
 
 const props = defineProps({ active: { type: String, default: 'home' } });
 
 const page = usePage();
-const { shoeQuick, mode: shoeMode, toggleMode: toggleShoeMode } = useShoeQuick();
+const { shoeQuick, singleShop: shoeSingleShop, mode: shoeMode, toggleMode: toggleShoeMode } = useShoeQuick();
+// a one-outlet shoe shop: its own name is already the header, so the line under it would only repeat it
+const shoeNameOnce = computed(() => shoeQuick.value && shoeSingleShop.value);
 const offlineSync = useOfflineSync();
 // Phase 40 — "নতুন সংস্করণ এসেছে" banner for a tab that sits open across a
 // deploy (docs/CUSTOMIZATION_AUDIT.md কারণ ৩); refresh stays the USER's
@@ -526,7 +529,7 @@ const mobileNavSlots = computed(() => {
                 <ZaylotixMark v-else :size="34" />
                 <div>
                     <div class="font-extrabold text-base leading-tight zx-side-brand">{{ shoeQuick ? shoeBrand : 'Zaylotix POS' }}</div>
-                    <div class="text-[12px] zx-side-dim leading-tight" v-if="shop">{{ shop.name }}</div>
+                    <div class="text-[12px] zx-side-dim leading-tight" v-if="shop && !shoeNameOnce">{{ shop.name }}</div>
                 </div>
             </div>
 
@@ -608,7 +611,7 @@ const mobileNavSlots = computed(() => {
                     <ZaylotixMark v-else :size="32" />
                     <div class="btitle">
                         <b style="font-size:15.5px;display:block;line-height:1.15">{{ shoeQuick ? shoeBrand : 'Zaylotix POS' }}</b>
-                        <span style="font-size:11px" class="btitle-sub" v-if="shop && !branches">{{ shop.name }} • {{ shop.area }}</span>
+                        <span style="font-size:11px" class="btitle-sub" v-if="shop && !branches && !shoeNameOnce">{{ shop.name }} • {{ shop.area }}</span>
                         <select v-if="branches" :value="shop?.id" style="font-size:11px;margin:2px 0 0;padding:2px 6px;height:auto" @change="switchBranch">
                             <option v-for="b in branches" :key="b.id" :value="b.id">🏬 {{ b.name }}{{ b.area ? ' — ' + b.area : '' }}</option>
                         </select>

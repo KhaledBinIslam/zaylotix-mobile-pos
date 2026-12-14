@@ -14,7 +14,7 @@ const props = defineProps({
     filters: Object, summary: Object, articles: Object, facets: Object, withCost: Boolean, canAdd: { type: Boolean, default: true }, oldStockWarning: Object, exportQuery: Object,
 });
 const { t } = useI18n();
-useShoeQuick();
+const { singleShop } = useShoeQuick();
 
 const money = (n) => '৳' + Math.round(Number(n) || 0).toLocaleString('en-IN');
 const q = ref(props.filters.q || '');
@@ -48,7 +48,7 @@ const sizeClass = (s) => (s.stock <= 0 ? 'dim' : '');
         <div class="vm-wrap" data-test="shoe-stock">
             <Link :href="route('app.home')" class="vm-note" style="display:inline-block;margin-bottom:4px">{{ t('shoe.stock.back') }}</Link>
             <div class="vm-title">{{ t('shoe.stock.title') }}</div>
-            <div class="vm-sub">{{ t('shoe.stock.sub') }}</div>
+            <div class="vm-sub">{{ t(singleShop ? 'shoe.stock.subSingle' : 'shoe.stock.sub') }}</div>
             <Link v-if="canAdd" :href="route('app.shoe.add')" class="vm-bigbtn" style="display:flex;align-items:center;justify-content:center;text-decoration:none;margin-bottom:12px" data-test="stock-add-article">+ {{ t('shoe.stock.addArticle') }}</Link>
             <HowToHint :text="t('shoe.stock.howTo')" />
 
