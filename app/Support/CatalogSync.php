@@ -764,16 +764,26 @@ class CatalogSync
         $branchProducts = Product::withoutGlobalScopes()->where('shop_id', $branch->id)->get();
         $byMasterId = $branchProducts->whereNotNull('master_product_id')->keyBy('master_product_id');
         $byBarcode = $branchProducts->filter(fn (Product $p) => filled($p->barcode))->keyBy('barcode');
-        $byName = $branchProducts->keyBy('name');
-
-        $map = [];
         // whereNull('deleted_at') because withoutGlobalScopes() drops the
         // soft-delete scope too: without it, a re-sync would hand every
         // branch a fresh, LIVE copy of an article the owner had deleted
-        foreach (Product::withoutGlobalScopes()->whereNull('deleted_at')->where('shop_id', $mainShop->id)->get() as $p) {
+        $masters = Product::withoutGlobalScopes()->whereNull('deleted_at')->where('shop_id', $mainShop->id)->get();
+        // by name only a row that is not already another live article's copy — see findExistingBranchProduct()
+        $liveMasterIds = $masters->pluck('id')->flip();
+        $byName = $branchProducts
+            ->reject(fn (Product $c) => $c->master_product_id && $liveMasterIds->has($c->master_product_id))
+            ->sortBy(fn (Product $c) => [(int) ($c->deleted_at !== null), $c->id])
+            ->groupBy('name');
+        $claimed = [];
+
+        $map = [];
+        foreach ($masters as $p) {
             $existing = $byMasterId->get($p->id)
                 ?? (filled($p->barcode) ? $byBarcode->get($p->barcode) : null)
-                ?? $byName->get($p->name);
+                ?? ($byName->get($p->name) ?? collect())->first(fn (Product $c) => ! isset($claimed[$c->id]));
+            if ($existing) {
+                $claimed[$existing->id] = true;
+            }
 
             $branchProduct = static::upsertBranchProduct($mainShop, $branch, $p, $existing, $categoryMap, $unitMap);
             static::syncPriceTiersForProduct($p, $branchProduct);
@@ -791,11 +801,17 @@ class CatalogSync
      */
     private static function findExistingBranchProduct(Shop $branch, Product $p): ?Product
     {
-        return Product::withoutGlobalScopes()->where('shop_id', $branch->id)->where('master_product_id', $p->id)->first()
-            ?? Product::withoutGlobalScopes()->where('shop_id', $branch->id)
-                ->where(fn ($q) => filled($p->barcode)
-                    ? $q->where('barcode', $p->barcode)->orWhere('name', $p->name)
-                    : $q->where('name', $p->name))
+        $inBranch = fn () => Product::withoutGlobalScopes()->where('shop_id', $branch->id);
+
+        return $inBranch()->where('master_product_id', $p->id)->first()
+            ?? (filled($p->barcode) ? $inBranch()->where('barcode', $p->barcode)->first() : null)
+            // By name, only a row nobody else owns (Baby Park 2026-12-15): POS quick items are all called "Ladies" or "Baby", and matching by
+            // name alone moved the previous "Ladies"'s branch copy onto the new one — the older article vanished from the branch and the next
+            // sale carried its count into the new one.
+            ?? $inBranch()->where('name', $p->name)
+                ->where(fn ($q) => $q->whereNull('master_product_id')->orWhereNotExists(fn ($m) => $m->selectRaw('1')->from('products as pm')
+                    ->whereColumn('pm.id', 'products.master_product_id')->whereNull('pm.deleted_at')))
+                ->orderByRaw('deleted_at IS NOT NULL')->orderBy('id')
                 ->first();
     }
 

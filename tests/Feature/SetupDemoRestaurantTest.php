@@ -149,6 +149,8 @@ class SetupDemoRestaurantTest extends TestCase
      */
     public function test_the_demo_restaurants_books_balance_and_tie_to_every_recorded_balance(): void
     {
+        // the seeded history covers the last month, so how many vouchers it holds follows the calendar (286-290 in mid December): a fixed day
+        $this->travelTo('2026-12-13 15:00:00');
         Artisan::call('shop:setup-demo-restaurant', ['--months' => 1]);
         $shop = Shop::withoutGlobalScopes()->where('phone', '01800000501')->firstOrFail();
         $this->assertTrue($shop->hasFeature('accounting_ledger'), 'the demo restaurant gets the books');

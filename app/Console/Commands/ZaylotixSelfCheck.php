@@ -219,7 +219,7 @@ class ZaylotixSelfCheck extends Command
             $props = $this->props($pos, $req);
             $n = count($props['products'] ?? []);
             $kb = round(strlen(json_encode($props)) / 1024);
-            $this->ok("POS catalogue loads (mode ".($props['catalogMode'] ?? '?').", {$n} products, {$kb} KB)", $n > 0 || ($props['catalogMode'] ?? '') === 'search');
+            $this->ok("POS catalogue loads (mode ".($props['catalogMode'] ?? '?').", {$n} products, {$kb} KB)", $n > 0 || ($props['catalogMode'] ?? '') === 'search' || ! Product::withoutGlobalScopes()->where('shop_id', $id)->whereNull('deleted_at')->exists()); // a shop with no products yet
             $this->ok('no cost price reaches the cashier screen', ! collect($props['products'] ?? [])->contains(fn ($p) => array_key_exists('cost', $p)));
         }
 
@@ -271,8 +271,10 @@ class ZaylotixSelfCheck extends Command
                 $res3 = $rc->lookup($r3)->getData(true);
                 $this->ok('scanning a sold item finds its bill and shows the selling shop', collect($res3['sales'] ?? [])->contains(fn ($s) => ($s['shop_name'] ?? null) !== null) && ($res3['resolved'] ?? null) !== null);
             }
+            // never sold anywhere: under a shared stock the sibling shop's copy carries the same sticker, and its bill is rightly found
             $never = ProductVariant::withoutGlobalScopes()->where('shop_id', $id)->whereNull('deleted_at')->whereNotNull('barcode')
-                ->whereNotIn('id', DB::table('sale_items')->whereNotNull('product_variant_id')->select('product_variant_id'))->first();
+                ->whereNotIn('barcode', DB::table('sale_items')->join('product_variants as sold', 'sold.id', '=', 'sale_items.product_variant_id')
+                    ->whereNotNull('sold.barcode')->select('sold.barcode'))->first();
             if ($never) {
                 $r4 = clone $r2;
                 $r4->query->set('q', $never->barcode);
