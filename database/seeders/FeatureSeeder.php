@@ -141,6 +141,8 @@ class FeatureSeeder extends Seeder
             ['key' => 'shoe_quick', 'label_bn' => 'জুতার কাউন্টার (চিপ-ভিত্তিক দ্রুত এন্ট্রি, বাটন ড্যাশবোর্ড)', 'label_en' => 'Shoe counter (chip entry, button dashboard)', 'category' => 'inventory', 'description' => 'Button-only dashboard, chip-based product entry and restock, sold-amount auto discount, late bill entry, available-stock and sales-summary pages, 3-month old-stock void, maroon theme. One shop only; leave off for everyone else.'],
             // New Balance (2026-12-14): only changes the colours of a shoe_quick shop's light theme; does nothing without shoe_quick
             ['key' => 'shoe_theme_yellow', 'label_bn' => 'জুতার কাউন্টার: হলুদ-সাদা থিম', 'label_en' => 'Shoe counter: light yellow theme', 'category' => 'inventory', 'description' => 'Light theme in light yellow and white instead of white and maroon (screens and PDFs). Only meaningful together with shoe_quick.'],
+            ['key' => 'shoe_daily_khata', 'label_bn' => 'জুতার কাউন্টার: হোমে দৈনিক খাতার বোতাম', 'label_en' => 'Shoe counter: Daily Khata button', 'category' => 'inventory', 'description' => 'Puts the Daily Khata on the shoe dashboard and sidebar (needs shoe_quick and reports).'],
+            ['key' => 'no_due_sales', 'label_bn' => 'বাকি বিক্রি বন্ধ (বাকির অংশ লুকানো)', 'label_en' => 'No credit sales (due module hidden)', 'category' => 'inventory', 'description' => 'For a shop that never sells on due: the due ledger and every due button disappear, and the server refuses a sale that is not paid in full.'],
         ];
 
         foreach ($features as $f) {

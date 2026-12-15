@@ -1046,6 +1046,9 @@ class ReturnController extends Controller
                 abort(422, 'পেমেন্টের পরিমাণ বাকি থাকা টাকার চেয়ে বেশি হতে পারবে না।');
             }
             $dueRemainder = round($netSettlement - $tenderedExtra, 2);
+            if ($dueRemainder > 0.01 && $lockedShop->hasFeature('no_due_sales')) {
+                abort(422, 'এই দোকানে বাকি রাখা বন্ধ — বাড়তি পুরো টাকা নিন।');
+            }
             if ($dueRemainder > 0.01 && ! $customer) {
                 abort(422, 'বাকি রাখতে হলে কাস্টমারের ফোন নম্বর দিন।');
             }

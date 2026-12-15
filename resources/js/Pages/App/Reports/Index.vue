@@ -22,6 +22,8 @@ const props = defineProps({
 const { t } = useI18n();
 
 const isOwner = computed(() => usePage().props.auth?.user?.role === 'owner');
+// a shop that never sells on due: no due totals on this page
+const noDue = computed(() => (usePage().props.features || []).includes('no_due_sales'));
 // counted cash is a quick, live variance check the owner does by eye at
 // shift-end — never persisted, just a convenience calc on top of what the
 // server already computed as "expected"
@@ -121,7 +123,7 @@ function heatColor(count) {
         <div class="card" style="margin-bottom:14px">
             <div style="font-size:11px;font-weight:800;color:var(--dim);text-transform:uppercase;margin-bottom:8px">{{ t('rep.oneClickSummary') }}</div>
             <div style="display:flex;justify-content:space-between;padding:4px 0"><span>{{ t('rep.netProfit') }}</span><b :style="{ color: stats.net >= 0 ? 'var(--green)' : 'var(--rose)' }">{{ money(stats.net) }}</b></div>
-            <div style="display:flex;justify-content:space-between;padding:4px 0"><span>{{ t('rep.customerDueTotal') }} ({{ summary.customer_due_count }})</span><b style="color:var(--rose)">{{ money(summary.customer_due_total) }}</b></div>
+            <div v-if="!noDue" style="display:flex;justify-content:space-between;padding:4px 0"><span>{{ t('rep.customerDueTotal') }} ({{ summary.customer_due_count }})</span><b style="color:var(--rose)">{{ money(summary.customer_due_total) }}</b></div>
             <div v-if="summary.supplier_payable_total !== null" style="display:flex;justify-content:space-between;padding:4px 0"><span>{{ t('rep.supplierPayableTotal') }} ({{ summary.supplier_payable_count }})</span><b style="color:var(--gold)">{{ money(summary.supplier_payable_total) }}</b></div>
         </div>
 
@@ -161,7 +163,7 @@ function heatColor(count) {
             <div style="display:flex;justify-content:space-between;padding:4px 0"><span>{{ t('rep.filteredInvoiceCount') }}</span><b>{{ filteredStats.count }}</b></div>
             <div style="display:flex;justify-content:space-between;padding:4px 0"><span>{{ t('rep.filteredSales') }}</span><b>{{ money(filteredStats.sales_amt) }}</b></div>
             <div style="display:flex;justify-content:space-between;padding:4px 0"><span>{{ t('rep.filteredPaid') }}</span><b style="color:var(--green)">{{ money(filteredStats.paid) }}</b></div>
-            <div style="display:flex;justify-content:space-between;padding:4px 0"><span>{{ t('rep.filteredDue') }}</span><b style="color:var(--rose)">{{ money(filteredStats.due) }}</b></div>
+            <div v-if="!noDue" style="display:flex;justify-content:space-between;padding:4px 0"><span>{{ t('rep.filteredDue') }}</span><b style="color:var(--rose)">{{ money(filteredStats.due) }}</b></div>
         </div>
 
         <div class="grid2" style="margin-bottom:14px">
@@ -354,7 +356,7 @@ function heatColor(count) {
                         <b style="color:var(--gold)">{{ t('rep.expectedCash') }} {{ money(row.expected_cash) }}</b>
                     </div>
                     <div style="font-size:12px;color:var(--mut);margin-bottom:8px">
-                        {{ t('rep.cashSales') }} {{ money(row.cash_sales) }} · {{ t('rep.cashCollected') }} {{ money(row.cash_due_collected) }} · {{ t('rep.cashRefunded') }} −{{ money(row.cash_returns) }}
+                        {{ t('rep.cashSales') }} {{ money(row.cash_sales) }} <template v-if="!noDue">· {{ t('rep.cashCollected') }} {{ money(row.cash_due_collected) }} </template>· {{ t('rep.cashRefunded') }} −{{ money(row.cash_returns) }}
                     </div>
                     <div style="display:flex;gap:8px;align-items:center">
                         <input v-model="counted[row.user_id]" type="number" :placeholder="t('rep.countedCash')" style="flex:1;margin:0">

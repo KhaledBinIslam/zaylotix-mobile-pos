@@ -44,7 +44,7 @@ class SetupShoeOutletShopTest extends TestCase
         $this->assertFalse((bool) $shop->is_head_office);
         $this->assertSame(1, Shop::withoutGlobalScopes()->count());
         $keys = $shop->featureKeys()->all();
-        foreach (['shoe_quick', 'shoe_theme_yellow', 'barcode_printing', 'returns', 'reports'] as $k) {
+        foreach (['shoe_quick', 'shoe_theme_yellow', 'shoe_daily_khata', 'barcode_printing', 'returns', 'reports'] as $k) {
             $this->assertContains($k, $keys);
         }
         $this->assertNotContains('shared_catalog', $keys);
@@ -71,6 +71,8 @@ class SetupShoeOutletShopTest extends TestCase
         ])->assertOk();
         $this->assertSame(3, (int) $cell->fresh()->stock);
         $this->assertSame(1, Sale::withoutGlobalScopes()->where('shop_id', $shop->id)->count());
+
+        $this->asOwner($owner)->get('/app/daily-khata?range=today')->assertOk()->assertInertia(fn ($page) => $page->component('App/DailyKhata/Index'));
 
         $csv = $this->asOwner($owner)->get('/app/shoe/sales/export/csv')->assertOk()->streamedContent();
         $this->assertStringContainsString('NB 574', $csv);

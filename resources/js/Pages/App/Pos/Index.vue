@@ -80,6 +80,8 @@ const hasLowStockAlerts = computed(() => features.value.includes('low_stock_aler
 const hasPromotions = computed(() => features.value.includes('promotions'));
 // Roxie: advance booking + a one-tap Hold on the cart bar — each is a feature switch, so every other shop's POS is untouched
 const hasBooking = computed(() => features.value.includes('advance_booking'));
+// a shop that never sells on due: no credit button, and a split must add up to the whole bill
+const noDue = computed(() => features.value.includes('no_due_sales'));
 const quickHold = computed(() => features.value.includes('quick_hold'));
 const hasLoyaltyPoints = computed(() => features.value.includes('loyalty_points'));
 const hasCreditLimit = computed(() => features.value.includes('credit_limit'));
@@ -271,7 +273,7 @@ onMounted(() => {
     couponCode.value = saved.couponCode || '';
     customerPhone.value = saved.customerPhone || '';
     customerName.value = saved.customerName || '';
-    payMode.value = saved.payMode || 'cash';
+    payMode.value = (saved.payMode === 'credit' && noDue.value) ? 'cash' : (saved.payMode || 'cash');
     splitMode.value = saved.splitMode || false;
     splitAmounts.value = saved.splitAmounts || { cash: '', bkash: '', nagad: '' };
     prescriptionNote.value = saved.prescriptionNote || '';
@@ -1135,6 +1137,10 @@ async function submitCheckout() {
     // credit sale with real due and no phone never even reaches the
     // offline queue (see docs/FIX_PLAN.md's pending-sales-sheet fix): it
     // used to only fail at sync time, with no way to fix it from there.
+    if (noDue.value && splitMode.value && splitRemainder.value > 0) {
+        errorMsg.value = t('pos.payInFull') + ': ' + money(splitRemainder.value);
+        return;
+    }
     if (dueNeedsCustomerPhone()) {
         errorMsg.value = t('pos.splitNeedsPhone');
         return;
@@ -2359,7 +2365,7 @@ useKeyboardShortcuts({
                         <button :class="{ on: payMode === 'cash' }" @click="payMode = 'cash'">{{ t('pay.cash') }}</button>
                         <button :class="{ on: payMode === 'bkash' }" @click="payMode = 'bkash'">{{ t('pay.bkash') }}</button>
                         <button :class="{ on: payMode === 'nagad' }" @click="payMode = 'nagad'">{{ t('pay.nagad') }}</button>
-                        <button :class="{ on: payMode === 'credit' }" @click="payMode = 'credit'">{{ t('pay.credit') }}</button>
+                        <button v-if="!noDue" :class="{ on: payMode === 'credit' }" @click="payMode = 'credit'">{{ t('pay.credit') }}</button>
                     </div>
                     <div v-if="!splitMode && isOwner && payMode !== 'complimentary'" style="margin-top:8px">
                         <button type="button" class="btn sm ghost" style="color:var(--gold2);border-color:var(--gold2)" @click="payMode = 'complimentary'">🎁 {{ t('pay.complimentary') }}</button>
@@ -2399,7 +2405,10 @@ useKeyboardShortcuts({
                                 <input v-model.number="splitAmounts.nagad" type="number" inputmode="numeric" placeholder="0" min="0">
                             </div>
                         </div>
-                        <div v-if="splitRemainder > 0" style="font-size:13px;font-weight:700;color:var(--rose)">
+                        <div v-if="splitRemainder > 0 && noDue" style="font-size:13px;font-weight:700;color:var(--rose)" data-test="pos-pay-in-full">
+                            {{ t('pos.payInFull') }}: {{ money(splitRemainder) }}
+                        </div>
+                        <div v-else-if="splitRemainder > 0" style="font-size:13px;font-weight:700;color:var(--rose)">
                             {{ t('pos.splitDue') }}: {{ money(splitRemainder) }}
                             <div v-if="!customerPhone.trim()" style="font-size:12px;font-weight:600;margin-top:2px;cursor:pointer" @click="showCustomerInfo = true">{{ t('pos.splitNeedsPhone') }}</div>
                         </div>
@@ -2465,7 +2474,7 @@ useKeyboardShortcuts({
                         <b>{{ money(total) }}</b>
                     </div>
 
-                    <button class="btn" :disabled="submitting || (cartNeedsPrescription && !prescriptionConfirmed) || (splitMode && splitRemainder > 0 && !customerPhone.trim()) || (bookingMode && !bookingReady)" @click="submitCheckout">
+                    <button class="btn" :disabled="submitting || (cartNeedsPrescription && !prescriptionConfirmed) || (splitMode && splitRemainder > 0 && (noDue || !customerPhone.trim())) || (bookingMode && !bookingReady)" @click="submitCheckout">
                         {{ submitting ? t('pos.processing') : (bookingMode ? t('pos.bookingSave') : `${t('pos.checkoutButton')} ${money(total)}`) }}
                     </button>
                     <button class="btn ghost" style="margin-top:10px" :disabled="submitting" @click="holdCart">

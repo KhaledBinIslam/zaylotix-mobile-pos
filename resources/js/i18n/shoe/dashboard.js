@@ -24,6 +24,7 @@ export default {
     'shoe.sub.history': { bn: 'আগের সব বিক্রি', en: 'All past sales' },
     'shoe.sub.exchange': { bn: 'ফেরত ও বদল', en: 'Returns & swaps' },
     'shoe.sub.bill': { bn: 'বিল দেখুন, প্রিন্ট করুন', en: 'View or print a bill' },
+    'shoe.sub.khata': { bn: 'দিন অনুযায়ী বিক্রি, খরচ, লাভ', en: 'Sales, expense, profit by day' },
     'shoe.sub.due': { bn: 'কার কত বাকি', en: 'Who owes what' },
     'shoe.sub.sales': { bn: 'আজ, মাস, তারিখ অনুযায়ী', en: 'Today, month, any dates' },
     'shoe.sub.add': { bn: 'নতুন জুতার আর্টিকেল', en: 'A new shoe article' },

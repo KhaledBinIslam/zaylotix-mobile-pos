@@ -101,7 +101,7 @@ function saveVariantDefaults() {
             <div class="mid"><b>{{ t('acc.ingredientStock') }}</b><div style="font-size:11px;color:var(--mut);margin-top:2px">{{ t('acc.ingredientStockHint') }}</div></div>
             <div class="end"><b style="color:var(--green)">{{ money(ingredientStock) }}</b></div>
         </div>
-        <div class="row"><div class="ava">🧾</div><div class="mid"><b>{{ t('acc.receivable') }}</b></div><div class="end"><b style="color:var(--green)">{{ money(receivable) }}</b></div></div>
+        <div v-if="!features.includes('no_due_sales') || receivable > 0" class="row"><div class="ava">🧾</div><div class="mid"><b>{{ t('acc.receivable') }}</b></div><div class="end"><b style="color:var(--green)">{{ money(receivable) }}</b></div></div>
         <div v-if="codReceivable > 0" class="row"><div class="ava">🛵</div><div class="mid"><b>{{ t('acc.codReceivable') }}</b><span>{{ t('acc.codReceivableSub') }}</span></div><div class="end"><b style="color:var(--green)">{{ money(codReceivable) }}</b></div></div>
 
         <div class="sechead"><h2>{{ t('acc.liabilities') }}</h2><span class="link" style="color:var(--rose)">{{ money(liabilities) }}</span></div>

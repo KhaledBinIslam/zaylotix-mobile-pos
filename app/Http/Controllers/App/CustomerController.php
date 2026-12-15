@@ -13,6 +13,11 @@ class CustomerController extends Controller
 {
     public function index()
     {
+        // a shop that never sells on due has no due ledger — an old bookmark lands on the home screen
+        if (Tenancy::shop()?->hasFeature('no_due_sales')) {
+            return redirect()->route('app.home');
+        }
+
         // every customer who owes money is actionable — that list must
         // never be truncated, however large. Paid-off customers are just a
         // browse/reference list, so only that half gets capped, at the most
@@ -61,7 +66,7 @@ class CustomerController extends Controller
         Customer::create([
             'name' => $data['name'],
             'phone' => $phone,
-            'due' => $data['due'] ?? 0,
+            'due' => Tenancy::shop()?->hasFeature('no_due_sales') ? 0 : ($data['due'] ?? 0),
             'referred_by_customer_id' => $data['referred_by_customer_id'] ?? null,
             'credit_limit' => $data['credit_limit'] ?? null,
             'is_wholesale' => $data['is_wholesale'] ?? false,

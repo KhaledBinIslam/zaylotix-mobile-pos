@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\BusinessType;
+use App\Models\Customer;
 use App\Models\Feature;
 use App\Models\ProductCategory;
 use App\Models\Shop;
@@ -31,11 +32,18 @@ class SetupShoeOutletShop extends Command
         {--owner-name=Owner}
         {--label-name= : the text printed on the barcode label as the shop name (default: the shop name)}
         {--password= : the owner\'s password (default: a random one, shown once)}
+        {--no-due : the shop never sells on due — the due module is hidden and a part-paid sale is refused}
         {--dry-run}';
 
     protected $description = 'Idempotent single-outlet shoe shop (like New Valance, without head office or counters), light yellow theme. --dry-run previews only.';
 
     public const THEME_FEATURE = 'shoe_theme_yellow';
+
+    /** the Daily Khata as a button on the dashboard and the sidebar, not only under More (the owner asked for it, 2026-12-15) */
+    public const KHATA_FEATURE = 'shoe_daily_khata';
+
+    /** only with --no-due: this shop sells for cash / mobile money, never on due (New Balance, 2026-12-15) */
+    public const NO_DUE_FEATURE = 'no_due_sales';
 
     public function handle(): int
     {
@@ -64,7 +72,16 @@ class SetupShoeOutletShop extends Command
             return self::FAILURE;
         }
 
-        $featureKeys = array_merge(SetupNewValanceShop::FEATURE_KEYS, [self::THEME_FEATURE]);
+        $featureKeys = array_merge(SetupNewValanceShop::FEATURE_KEYS, [self::THEME_FEATURE, self::KHATA_FEATURE]);
+        if ($this->option('no-due')) {
+            $featureKeys[] = self::NO_DUE_FEATURE;
+        }
+        // switching the due module off would hide money somebody still owes, so it is refused while any is outstanding
+        if ($this->option('no-due') && $existing && Customer::withoutGlobalScopes()->where('shop_id', $existing->id)->where('due', '>', 0)->exists()) {
+            $this->error("{$existing->name} (ID {$existing->id}) তে এখনো বাকি আছে — আগে বাকি আদায়/মিটমাট করুন। কিছু বদলানো হয়নি।");
+
+            return self::FAILURE;
+        }
         $labelName = $this->option('label-name') ?: null;
 
         $this->info("--- {$name}: একক জুতার দোকান ---");

@@ -1168,6 +1168,10 @@ class PosController extends Controller
 
                 $dueRemainder = max(0, round($total - $tendered, 2));
 
+                if ($dueRemainder > 0 && $shop->hasFeature('no_due_sales')) {
+                    abort(422, 'এই দোকানে বাকিতে বিক্রি বন্ধ — পুরো টাকা নিয়ে বিল করুন।');
+                }
+
                 if ($dueRemainder > 0 && ! $customer) {
                     abort(422, 'বাকি রাখতে হলে কাস্টমারের ফোন নম্বর দিন।');
                 }

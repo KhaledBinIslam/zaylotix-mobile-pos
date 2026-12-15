@@ -136,7 +136,7 @@ function exportSelected(fmt) {
             <button :class="{ on: segment === 'all' }" @click="segment = 'all'">{{ t('customerList.segmentAll') }}</button>
             <button :class="{ on: segment === 'topSpenders' }" @click="segment = 'topSpenders'">{{ t('customerList.segmentTopSpenders') }}</button>
             <button :class="{ on: segment === 'mostVisits' }" @click="segment = 'mostVisits'">{{ t('customerList.segmentMostVisits') }}</button>
-            <button :class="{ on: segment === 'highestDue' }" @click="segment = 'highestDue'">{{ t('customerList.segmentHighestDue') }}</button>
+            <button v-if="!($page.props.features || []).includes('no_due_sales')" :class="{ on: segment === 'highestDue' }" @click="segment = 'highestDue'">{{ t('customerList.segmentHighestDue') }}</button>
             <button :class="{ on: segment === 'inactive' }" @click="segment = 'inactive'">{{ t('customerList.segmentInactive') }}</button>
         </div>
 

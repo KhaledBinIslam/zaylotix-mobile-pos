@@ -61,7 +61,7 @@ export function useNavItems(active = null) {
                 // here from Inventory (where it used to sit near the bottom,
                 // easy to miss) since return/exchange is a sales action.
                 { key: 'return', label: t('nav.return'), href: route('app.returns.index'), icon: 'undo', on: active === 'returns', show: hasPerm('returns') && hasFeature('returns') },
-                { key: 'due', label: t('nav.dueFull'), navLabel: t('nav.due'), href: route('app.customers'), icon: 'invoice', on: active === 'due', show: hasPerm('customers') },
+                { key: 'due', label: t('nav.dueFull'), navLabel: t('nav.due'), href: route('app.customers'), icon: 'invoice', on: active === 'due', show: hasPerm('customers') && !hasFeature('no_due_sales') },
                 { key: 'customerList', label: t('customerList.title'), navLabel: t('customerList.titleShort'), href: route('app.customerList.index'), icon: 'users', on: active === 'customerList', show: hasPerm('customers') },
                 { key: 'promotions', label: t('nav.promotions'), navLabel: t('nav.promotionsShort'), href: route('app.promotions.index'), icon: 'gift', on: active === 'promotions', show: hasPerm('promotions') && hasFeature('promotions') },
                 { key: 'campaigns', label: t('nav.campaigns'), navLabel: t('nav.campaignsShort'), href: route('app.campaigns.index'), icon: 'gift', on: active === 'campaigns', show: hasPerm('promotions') && hasFeature('season_campaigns') },

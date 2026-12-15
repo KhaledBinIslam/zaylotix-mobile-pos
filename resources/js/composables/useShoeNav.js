@@ -23,12 +23,14 @@ export const SHOE_CARD_ICONS = {
     bill: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3zM9 8h6M9 12h6"/>',
     history: '<path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 7v5l3 2"/>',
     due: '<path d="M4 5h16v14H4zM4 10h16M8 15h3"/>',
+    khata: '<path d="M5 4a2 2 0 0 1 2-2h12v18H7a2 2 0 0 0-2 2zM5 4v18M9 7h6M9 11h6"/>',
 };
 
 export function useShoeNav() {
     const page = usePage();
     const { t } = useI18n();
     const { hasPerm } = usePermissions();
+    const hasFeature = (key) => (page.props.features || []).includes(key);
     const shop = computed(() => page.props.shop);
     const isCounter = computed(() => !!shop.value?.parent_shop_id);
     const isHeadOffice = computed(() => !!shop.value?.is_head_office);
@@ -41,8 +43,10 @@ export function useShoeNav() {
         { key: 'history', group: 'sell', label: t('shoe.home.history'), sub: t('shoe.sub.history'), card: 'history', side: 'receipt', href: route('app.sales'), on: onPath('/app/sales'), show: hasPerm('sales_history') },
         { key: 'exchange', group: 'sell', label: t('shoe.home.exchange'), sub: t('shoe.sub.exchange'), card: 'exchange', side: 'undo', href: route('app.returns.index'), on: onPath('/app/returns'), show: hasPerm('returns') },
         { key: 'bill', group: 'sell', label: t('shoe.home.bill'), sub: t('shoe.sub.bill'), card: 'bill', side: 'invoice', href: route('app.shoe.bills'), on: onPath('/app/shoe/bills'), show: hasPerm('sales_history') || hasPerm('pos') },
-        { key: 'due', group: 'sell', label: t('shoe.home.due'), sub: t('shoe.sub.due'), card: 'due', side: 'users', href: route('app.customers'), on: onPath('/app/customers'), show: hasPerm('customers') },
+        { key: 'due', group: 'sell', label: t('shoe.home.due'), sub: t('shoe.sub.due'), card: 'due', side: 'users', href: route('app.customers'), on: onPath('/app/customers'), show: hasPerm('customers') && !hasFeature('no_due_sales') },
         { key: 'sales', group: 'sell', label: t('shoe.home.sales'), sub: t('shoe.sub.sales'), card: 'sales', side: 'barChart', href: route('app.shoe.sales'), on: onPath('/app/shoe/sales'), show: hasPerm('reports') || hasPerm('sales_history') },
+        // the day-by-day sales / expense / profit book, only where the shop has switched the button on (it is always in More as well)
+        { key: 'khata', group: 'sell', label: t('nav.dailyKhata'), sub: t('shoe.sub.khata'), card: 'khata', side: 'invoice', href: route('app.dailyKhata'), on: onPath('/app/daily-khata'), show: hasFeature('shoe_daily_khata') && hasPerm('reports') && hasFeature('reports') },
         // ---- stock and labels (adding articles happens at the head office only; every branch can LOOK at the one shared stock)
         { key: 'add', group: 'stock', label: t('shoe.home.addProduct'), sub: t('shoe.sub.add'), card: 'add', side: 'box', href: route('app.shoe.add'), on: onPath('/app/shoe/add'), show: hasPerm('stock') && !isCounter.value },
         { key: 'stock', group: 'stock', label: t('shoe.home.stock'), sub: t('shoe.sub.stock'), card: 'stock', side: 'box', href: route('app.shoe.stock'), on: onPath('/app/shoe/stock'), show: hasPerm('stock') },

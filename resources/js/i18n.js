@@ -1750,6 +1750,7 @@ export const translations = {
     'pos.payment': { bn: 'পেমেন্ট', en: 'Payment' },
     'pos.splitPayment': { bn: '➗ ভাগ করে দিন (একাধিক মাধ্যম)', en: '➗ Split across methods' },
     'pos.splitOff': { bn: 'সাধারণ পেমেন্ট', en: 'Simple payment' },
+    'pos.payInFull': { bn: 'আরও টাকা নিতে হবে (বাকি রাখা বন্ধ)', en: 'Still to take (no credit sales)' },
     'pos.splitDue': { bn: 'বাকি থাকবে', en: 'Will remain due' },
     'pos.splitNeedsPhone': { bn: '⚠ বাকি রাখতে হলে উপরে কাস্টমারের ফোন নম্বর দিন', en: '⚠ Enter the customer\'s phone above to leave this on due' },
     'pos.overallDiscount': { bn: 'ছাড়', en: 'Discount' },

@@ -217,7 +217,7 @@ function toggleHardwareScanner(value) {
 // whitelist, kept in sync with SettingController::updateMobileNav()) ---
 const MOBILE_NAV_OPTIONS = [
     { key: 'stock', label: () => t('nav.stock') },
-    { key: 'due', label: () => t('nav.due') },
+    { key: 'due', label: () => t('nav.due'), hidden: () => features.value.includes('no_due_sales') },
     { key: 'sales', label: () => t('nav.salesHistory') },
     { key: 'customerList', label: () => t('customerList.title') },
     { key: 'reports', label: () => t('nav.reports') },
@@ -591,7 +591,7 @@ onMounted(() => {
 
         <template v-if="hasPerm('customers')">
             <div class="sechead"><h2>{{ t('more.sectionCustomers') }}</h2></div>
-            <Link :href="route('app.customers')" class="row">
+            <Link v-if="!features.includes('no_due_sales')" :href="route('app.customers')" class="row">
                 <div class="ava">🧾</div><div class="mid"><b>{{ t('nav.dueFull') }}</b><span>{{ t('more.dueLedgerSub') }}</span></div><div class="end">›</div>
             </Link>
             <Link :href="route('app.customerList.index')" class="row">
@@ -842,14 +842,14 @@ onMounted(() => {
                 <label>{{ t('more.mobileNavSlot', { n: 1 }) }}</label>
                 <select v-model="mobileNavForm.items[0]">
                     <option value="">{{ t('common.none') }}</option>
-                    <option v-for="o in MOBILE_NAV_OPTIONS" :key="o.key" :value="o.key">{{ o.label() }}</option>
+                    <option v-for="o in MOBILE_NAV_OPTIONS.filter((x) => !x.hidden?.())" :key="o.key" :value="o.key">{{ o.label() }}</option>
                 </select>
             </div>
             <div class="field">
                 <label>{{ t('more.mobileNavSlot', { n: 2 }) }}</label>
                 <select v-model="mobileNavForm.items[1]">
                     <option value="">{{ t('common.none') }}</option>
-                    <option v-for="o in MOBILE_NAV_OPTIONS" :key="o.key" :value="o.key">{{ o.label() }}</option>
+                    <option v-for="o in MOBILE_NAV_OPTIONS.filter((x) => !x.hidden?.())" :key="o.key" :value="o.key">{{ o.label() }}</option>
                 </select>
             </div>
             <div v-if="mobileNavForm.errors.items" style="color:var(--rose);font-size:12px;margin-bottom:10px">{{ mobileNavForm.errors.items }}</div>
