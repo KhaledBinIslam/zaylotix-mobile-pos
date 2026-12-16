@@ -1,5 +1,6 @@
 <script setup>
 import { scanBoxSize } from '@/support/scanBoxSize';
+import ScanIcon from '@/Components/ScanIcon.vue';
 import { scannerFormats, scannerOptions } from '@/support/scannerConfig';
 import { loadScannerLibrary } from '@/support/scannerLibrary';
 import { Head, Link, useForm, router, usePage } from '@inertiajs/vue3';
@@ -1265,7 +1266,7 @@ useKeyboardShortcuts({
                 ref="searchInput" v-model="q" :placeholder="isRestaurant ? t('stock.searchPlaceholderRestaurant') : t('stock.searchPlaceholder')" style="flex:1" @keyup.enter="applyFilter"
                 autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
             >
-            <button class="btn ghost" style="width:auto;padding:0 16px" :title="t('pos.scanTitle')" @click="openScanner">📷</button>
+            <button class="btn ghost" style="width:auto;padding:0 16px" :title="t('pos.scanTitle')" @click="openScanner"><ScanIcon /></button>
             <button class="btn sm" style="width:auto;padding:0 16px" @click="applyFilter">{{ t('sales.searchButton') }}</button>
         </div>
 
@@ -1389,7 +1390,7 @@ useKeyboardShortcuts({
             </div>
 
             <button v-if="!editing" type="button" class="btn ghost sm" style="width:100%;margin-bottom:14px" @click="smartScanOpen = true">
-                📷 {{ t('smartScan.buttonLabel') }}
+                <ScanIcon /> {{ t('smartScan.buttonLabel') }}
             </button>
             <div v-if="!editing && hasPrescriptionRecords" class="field">
                 <label>{{ t('stock.medicineCatalogSearch') }} <span style="color:var(--dim);font-weight:400">{{ t('stock.optional') }}</span></label>

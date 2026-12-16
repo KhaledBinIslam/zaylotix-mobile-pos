@@ -78,7 +78,16 @@ class Shop extends Model
 
     public function labelSettings(): array
     {
-        return array_merge(self::LABEL_SETTINGS_DEFAULTS, $this->label_settings ?? []);
+        $settings = array_merge(self::LABEL_SETTINGS_DEFAULTS, $this->label_settings ?? []);
+        // feature shoe_label_big: no code text, article + size + colour as big as the shop name. The switch decides, not the saved value.
+        if ($this->hasFeature('shoe_label_big')) {
+            $settings['template'] = 'big';
+            $settings['show_barcode_number'] = false;
+        } elseif ($settings['template'] === 'big') {
+            $settings['template'] = 'classic';
+        }
+
+        return $settings;
     }
 
     /**

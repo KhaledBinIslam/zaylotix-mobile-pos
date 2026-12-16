@@ -693,6 +693,7 @@ class PosController extends Controller
             // check below, so two counters selling the last pair of one colour x size cannot both pass it. Both are null for every other shop.
             $shoeQuick = $shop->hasFeature('shoe_quick');
             $soldAt = $shoeQuick ? self::shoeSoldAt($data, $userId) : null;
+            $freePrice = $shoeQuick && $shop->hasFeature('shoe_free_price');
             $pooledStock = $shoeQuick ? self::shoeLockPooledStock($productIds, collect($data['items'])->pluck('product_variant_id')->filter()->unique()) : null;
 
             $products = $productsQuery()->whereIn('id', $productIds)
@@ -975,6 +976,12 @@ class PosController extends Controller
                     $unitPrice = (float) $resolvedSource->price;
                     $unitCost = (float) $resolvedSource->cost;
                     $sourceStockRemaining[$resolvedSource->id] -= $item['qty'];
+                }
+
+                // feature shoe_free_price: the cashier typed a sold amount above the price. It can only RAISE the unit price —
+                // selling below it stays what it always was, a line discount.
+                if ($freePrice && isset($item['sell_price']) && (float) $item['sell_price'] > (float) $unitPrice) {
+                    $unitPrice = round((float) $item['sell_price'], 2);
                 }
 
                 $baseQtyNeeded = $item['qty'] * $factor;
@@ -1362,7 +1369,7 @@ class PosController extends Controller
 
                 if ($payment['method'] === 'cash') {
                     $shop->cash_balance += $payment['amount'];
-                } else { // bkash / nagad
+                } else { // bkash / nagad / bank / card
                     $shop->bank_balance += $payment['amount'];
                 }
             }

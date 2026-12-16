@@ -28,7 +28,10 @@ export function printedLabelKey(label, settings = {}, thermal = false) {
     parts.push(settings.show_barcode_number !== false ? (label.barcode || '') : '');
 
     // the product-name and size/colour lines exist on a sheet label only
-    if (!thermal) {
+    if (settings.template === 'big') {
+        // the big sticker prints the article and the size/colour on a thermal roll too
+        parts.push(label.name || '', label.variantLabel || '');
+    } else if (!thermal) {
         parts.push(settings.show_product_name ? (label.name || '') : '');
         parts.push(settings.show_variant ? (label.variantLabel || '') : '');
     }

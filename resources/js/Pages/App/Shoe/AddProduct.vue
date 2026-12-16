@@ -1,5 +1,5 @@
 <script setup>
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, usePage } from '@inertiajs/vue3';
 import { computed, nextTick, reactive, ref, watch } from 'vue';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import HowToHint from '@/Components/HowToHint.vue';
@@ -92,6 +92,25 @@ watch(categoryId, (id) => {
     else if (/gents|men|boy/.test(n)) presetKey.value = 'gents';
     else if (/baby|kid|child/.test(n)) presetKey.value = 'baby';
 });
+
+// ── shoe_article_prefix: tapping Ladies / Gents / Baby writes L- / G- / B- (and the next number) into the article box, but never over a name the owner typed ──
+const page = usePage();
+const autoName = ref('');   // what was last filled in here
+const barePrefix = ref(''); // "L-" — on its own it is not a name yet
+let prefixAsk = 0;
+watch(categoryId, fillArticleName);
+async function fillArticleName() {
+    const id = categoryId.value;
+    if (!(page.props.features || []).includes('shoe_article_prefix') || mode.value !== 'new' || !id) return;
+    if (name.value.trim() !== '' && name.value !== autoName.value) return;
+    const mine = ++prefixAsk;
+    const d = await jget(route('app.shoe.products.nextName', { category_id: id }));
+    if (!d || mine !== prefixAsk || mode.value !== 'new') return;
+    if (name.value.trim() !== '' && name.value !== autoName.value) return; // typed while we were asking
+    name.value = d.name;
+    autoName.value = d.name;
+    barePrefix.value = d.prefix;
+}
 
 // ── the grid: selected colours x selected sizes, one number each ──
 const key = (c, s) => c + '|' + s;
@@ -218,7 +237,7 @@ async function saveCategory() {
 // ── save ──
 const valid = computed(() => {
     if (pairs.value < 1) return false;
-    if (mode.value === 'new') return name.value.trim().length > 0 && String(price.value).trim() !== '' && Number(price.value) >= 0;
+    if (mode.value === 'new') return name.value.trim().length > 0 && name.value.trim() !== barePrefix.value && String(price.value).trim() !== '' && Number(price.value) >= 0;
     return !!target.value;
 });
 const summary = computed(() => {
@@ -227,7 +246,7 @@ const summary = computed(() => {
     return t(mode.value === 'new' ? 'shoe.add.sumNew' : 'shoe.add.sumRestock', vars);
 });
 const hint = computed(() => {
-    if (mode.value === 'new' && !name.value.trim()) return t('shoe.add.needName');
+    if (mode.value === 'new' && (!name.value.trim() || name.value.trim() === barePrefix.value)) return t('shoe.add.needName');
     if (mode.value === 'new' && String(price.value).trim() === '') return t('shoe.add.needPrice');
     return '';
 });
@@ -265,6 +284,7 @@ function another() {
     mode.value = 'new';
     target.value = null;
     name.value = '';
+    fillArticleName();
     similar.value = [];
     Object.keys(over).forEach((k) => delete over[k]);
     nextTick(() => document.querySelector('[data-test="inp-name"]')?.focus());

@@ -279,7 +279,7 @@ class SettingController extends Controller
             'offset_x_mm' => ['sometimes', 'numeric', 'min:-5', 'max:5'],
             'offset_y_mm' => ['sometimes', 'numeric', 'min:-5', 'max:5'],
             // SEAMAN Phase 7 — `sometimes` for the same old-bundle reason
-            'template' => ['sometimes', 'in:classic,detailed'],
+            'template' => ['sometimes', 'in:classic,detailed,big'],
             'price_style' => ['sometimes', 'in:symbol,tk'],
         ]);
 
@@ -287,6 +287,9 @@ class SettingController extends Controller
         // value silently stays classic, so a hand-crafted POST can never
         // flip a label layout the shop was never shown
         if (($data['template'] ?? 'classic') === 'detailed' && ! Tenancy::shop()?->hasFeature('label_templates')) {
+            $data['template'] = 'classic';
+        }
+        if (($data['template'] ?? 'classic') === 'big' && ! Tenancy::shop()?->hasFeature('shoe_label_big')) {
             $data['template'] = 'classic';
         }
 

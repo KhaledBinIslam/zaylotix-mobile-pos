@@ -199,6 +199,8 @@ onMounted(async () => {
 // SEAMAN Phase 7 — undefined/'classic' for every pre-existing shop
 const sym = computed(() => (props.settings.price_style === 'tk' ? 'TK - ' : '৳'));
 const isDetailed = computed(() => props.settings.template === 'detailed');
+// shoe_label_big: article and size/colour as their own lines under the bars, as big as the shop name
+const isBig = computed(() => props.settings.template === 'big');
 
 watch(() => [props.label.barcode, props.settings.show_barcode_number, props.settings.print_mode], render);
 watch(() => [props.shop?.resolved_label_header, props.shop?.name, props.settings.show_shop_name], async () => {
@@ -222,7 +224,7 @@ watch(() => [props.shop?.resolved_label_header, props.shop?.name, props.settings
              classic-mode, non-detailed shops -- Baby Park's thermal labels
              skip this block entirely (showMiddleLines is false there) and
              Seaman's own 'detailed' lines are at 215-218, untouched. -->
-        <div v-if="!isDetailed && showMiddleLines && (settings.show_product_name || (settings.show_variant && label.variantLabel))" class="label-name">
+        <div v-if="!isDetailed && !isBig && showMiddleLines && (settings.show_product_name || (settings.show_variant && label.variantLabel))" class="label-name">
             <template v-if="settings.show_product_name">{{ label.name }}</template><template v-if="settings.show_variant && label.variantLabel">{{ settings.show_product_name ? ' ' : '' }}{{ label.variantLabel }}</template>
         </div>
         <!-- Phase 41 — never shrink a too-long barcode silently: say so.
@@ -231,6 +233,10 @@ watch(() => [props.shop?.resolved_label_header, props.shop?.name, props.settings
         <div v-if="barcodeWarn === 'overflow'" class="label-warn no-print">⚠ বারকোডটি এই লেবেলের জন্য খুব লম্বা — ছাপা হয়নি</div>
         <div v-else-if="thermal && barcodeWarn === 'onedot'" class="label-warn no-print">⚠ লম্বা বারকোড — সরু বারে ছাপা হবে, স্ক্যান টেস্ট করে নিন</div>
         <svg :id="domId"></svg>
+        <template v-if="isBig">
+            <div v-if="label.name" class="label-big">{{ label.name }}</div>
+            <div v-if="label.variantLabel" class="label-big">{{ label.variantLabel }}</div>
+        </template>
         <template v-if="isDetailed">
             <div class="label-name">{{ label.name }}</div>
             <div class="label-variant">{{ (label.brandName || 'Brand: Nil') + (label.variantLabel ? '  |  Size: ' + label.variantLabel : '') }}</div>
@@ -259,6 +265,8 @@ watch(() => [props.shop?.resolved_label_header, props.shop?.name, props.settings
    (clamped, not unbounded — a 3rd+ line would push the price off the
    sticker) reads the WHOLE line instead of guessing from a fragment. */
 .label-name { font-size: 11px; font-weight: 800; margin-bottom: 1px; color: #000; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.15; max-width: 100%; }
+.label-big { font-size: 14px; font-weight: 900; color: #000; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.label-card.thermal .label-big { font-size: 11px; line-height: 1.2; }
 .label-site { font-size: 7px; font-weight: 900; color: #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .label-variant { font-size: 9px; font-weight: 800; color: #000; margin-bottom: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .label-price { font-size: 12px; color: #000; margin-top: 1px; display: flex; flex-direction: column; align-items: center; gap: 0; line-height: 1.15; }

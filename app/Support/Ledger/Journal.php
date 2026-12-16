@@ -280,9 +280,9 @@ final class Journal
             $tenders = $paid->get($x->original, collect());
             $tendered = (float) $tenders->sum('a');
             if ($tenders->isEmpty()) {
-                $bank = in_array($mode[$x->original] ?? '', ['bkash', 'nagad'], true) ? $owed : 0.0;
+                $bank = in_array($mode[$x->original] ?? '', ['bkash', 'nagad', 'bank', 'card'], true) ? $owed : 0.0;
             } else {
-                $bank = $tendered > 0 ? round($owed * (float) $tenders->whereIn('method', ['bkash', 'nagad', 'gateway', 'bank'])->sum('a') / $tendered, 2) : 0.0;
+                $bank = $tendered > 0 ? round($owed * (float) $tenders->whereIn('method', ['bkash', 'nagad', 'gateway', 'bank', 'card'])->sum('a') / $tendered, 2) : 0.0;
             }
 
             return self::voucher($x->date, 'exchange-change', 'EXC-'.$x->invoice_no, ['en' => 'Change paid back on exchange '.$x->invoice_no, 'bn' => 'এক্সচেঞ্জে ফেরত দেওয়া টাকা — '.$x->invoice_no], [

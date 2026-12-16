@@ -1,5 +1,5 @@
 <script setup>
-import { Head, Link, router, useForm } from '@inertiajs/vue3';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import HowToHint from '@/Components/HowToHint.vue';
@@ -12,6 +12,9 @@ import { usePollingReload } from '@/composables/usePollingReload';
 const props = defineProps({ khata: Object, cashBox: { type: Object, default: null }, branchOptions: Array, filters: Object });
 const branches = computed(() => props.branchOptions || []);
 const { t } = useI18n();
+// with the khata_sale_profit switch "net profit" IS the sales profit (the server sends it that way), so the gross column would only repeat it
+const page = usePage();
+const saleProfitOnly = computed(() => (page.props.features || []).includes('khata_sale_profit'));
 
 const money = (n) => Math.round(Number(n) || 0).toLocaleString('en-IN');
 const profitClass = (n) => (Number(n) < 0 ? 'neg' : 'pos');
@@ -141,7 +144,7 @@ function saveWithdraw() {
                         <th>{{ t('dk.date') }}</th>
                         <th>{{ t('dk.bills') }}</th>
                         <th>{{ t('dk.sales') }}</th>
-                        <th>{{ t('dk.grossProfit') }}</th>
+                        <th v-if="!saleProfitOnly">{{ t('dk.grossProfit') }}</th>
                         <th>{{ t('dk.expense') }}</th>
                         <th v-if="cashBox">{{ t('dk.withdrawShort') }}</th>
                         <th>{{ t('dk.netProfit') }}</th>
@@ -152,7 +155,7 @@ function saveWithdraw() {
                         <td class="d">{{ dayLabel(r.date) }}</td>
                         <td>{{ r.count }}</td>
                         <td>{{ money(r.sales) }}</td>
-                        <td>{{ money(r.gross_profit) }}</td>
+                        <td v-if="!saleProfitOnly">{{ money(r.gross_profit) }}</td>
                         <td>{{ money(r.expense + r.damage) }}</td>
                         <td v-if="cashBox" :class="{ taken: r.withdraw > 0 }">{{ r.withdraw > 0 ? money(r.withdraw) : '–' }}</td>
                         <td :class="profitClass(r.net)"><b>{{ money(r.net) }}</b></td>
@@ -163,7 +166,7 @@ function saveWithdraw() {
                         <td class="d">{{ t('dk.total') }}</td>
                         <td>{{ totals.count }}</td>
                         <td>{{ money(totals.sales) }}</td>
-                        <td>{{ money(totals.gross_profit) }}</td>
+                        <td v-if="!saleProfitOnly">{{ money(totals.gross_profit) }}</td>
                         <td>{{ money(totals.expense + totals.damage) }}</td>
                         <td v-if="cashBox">{{ money(totals.withdraw) }}</td>
                         <td :class="profitClass(totals.net)"><b>{{ money(totals.net) }}</b></td>
@@ -188,7 +191,7 @@ function saveWithdraw() {
             </div>
         </div>
 
-        <div style="color:var(--mut);font-size:12px;margin-top:8px">{{ t('dk.note') }}</div>
+        <div style="color:var(--mut);font-size:12px;margin-top:8px">{{ t(saleProfitOnly ? 'dk.noteSaleProfit' : 'dk.note') }}</div>
         <div v-if="cashBox" style="color:var(--mut);font-size:12px;margin-top:4px">{{ t('dk.noteCash') }}</div>
 
         <Sheet v-if="cashBox" v-model="sheet" :title="t('dk.sheetTitle')">

@@ -93,6 +93,9 @@ export function drawThermalLabel(canvas, { label, settings, headerText, barcodeC
     if (settings.template === 'detailed') {
         return drawDetailedLabel(canvas, { label, settings, headerText, barcodeCanvas });
     }
+    if (settings.template === 'big') {
+        return drawBigLabel(canvas, { label, settings, headerText, barcodeCanvas });
+    }
 
     const ctx = canvas.getContext('2d');
     const W = canvas.width;
@@ -308,6 +311,84 @@ function drawDetailedLabel(canvas, { label, settings, headerText, barcodeCanvas 
         }
         y += block.h + gap;
     }
+
+    return canvas;
+}
+
+/**
+ * The 'big' sticker (feature shoe_label_big, New Balance on 50 × 30 mm). Top to bottom, centred:
+ *
+ *   NEW BALANCE        shop name
+ *   BARCODE            bars only, no ZV code under them
+ *   L-104              article   — as big as the shop name
+ *   38, Black          size + colour — as big as the shop name
+ *   ৳1450              price
+ *
+ * One font size for the three text lines, scaled off the label height; a line that is too long for the width shrinks on its own.
+ */
+export function bigLabelLines(label, settings, headerText) {
+    const lines = [];
+    if (settings.show_shop_name && headerText) lines.push({ slot: 'head', text: String(headerText) });
+    if (label.name) lines.push({ slot: 'article', text: String(label.name) });
+    if (label.variantLabel) lines.push({ slot: 'variant', text: String(label.variantLabel) });
+    for (const price of priceLinesOf(label, settings)) lines.push({ slot: 'price', text: price.text, strike: price.strike });
+
+    return lines;
+}
+
+function drawBigLabel(canvas, { label, settings, headerText, barcodeCanvas }) {
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width;
+    const H = canvas.height;
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#000000';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+
+    const usable = W - Math.round(W * 0.04) * 2;
+    const hasBars = !!(barcodeCanvas && barcodeCanvas.width > 0);
+    const lines = bigLabelLines(label, settings, headerText);
+    const barsH = hasBars ? barcodeCanvas.height : 0;
+
+    // every text line gets the same box; with many lines on a short label they all give way together (the bars never do)
+    const gapMin = Math.max(2, Math.round(H * 0.012));
+    const slots = lines.reduce((n, l) => n + (l.strike ? 0.65 : 1), 0) || 1;
+    const room = H - barsH - gapMin * (lines.length + (hasBars ? 2 : 1));
+    const box = Math.max(8, Math.min(Math.round(H * 0.15), Math.floor(room / slots)));
+    const heightOf = (l) => Math.round(box * (l.strike ? 0.65 : 1));
+    const used = barsH + lines.reduce((sum, l) => sum + heightOf(l), 0);
+    const count = lines.length + (hasBars ? 1 : 0);
+    const gap = Math.max(1, Math.floor((H - used) / (count + 1)));
+
+    const drawLine = (line) => {
+        const h = heightOf(line);
+        const start = Math.round(h / 1.08);
+        const size = fitFontSize((s) => {
+            ctx.font = `900 ${s}px ${FONT_STACK}`;
+
+            return ctx.measureText(line.text).width;
+        }, line.text, usable, start, Math.max(6, Math.round(start * 0.55)));
+        ctx.font = `900 ${size}px ${FONT_STACK}`;
+        const text = truncateToFit((t) => ctx.measureText(t).width, line.text, usable);
+        ctx.fillText(text, W / 2, y, usable);
+        if (line.strike) {
+            const w = Math.min(usable, ctx.measureText(text).width);
+            ctx.fillRect(Math.round((W - w) / 2), y + Math.round(size * 0.55), Math.round(w), Math.max(1, Math.round(H * 0.006)));
+        }
+        y += h + gap;
+    };
+
+    let y = gap;
+    const head = lines.filter((l) => l.slot === 'head');
+    head.forEach(drawLine);
+    if (hasBars) {
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(barcodeCanvas, Math.max(0, Math.round((W - barcodeCanvas.width) / 2)), y);
+        y += barsH + gap;
+    }
+    lines.filter((l) => l.slot !== 'head').forEach(drawLine);
 
     return canvas;
 }

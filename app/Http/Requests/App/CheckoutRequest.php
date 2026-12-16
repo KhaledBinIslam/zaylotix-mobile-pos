@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\App;
 
+use App\Support\Tenancy;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Log;
@@ -129,7 +130,10 @@ class CheckoutRequest extends FormRequest
             // `payment_mode` string is no longer accepted from the client —
             // the server derives the display value from what was tendered.
             'payments' => ['nullable', 'array'],
-            'payments.*.method' => ['required_with:payments', 'in:cash,bkash,nagad'],
+            // bank and card exist only for a shop with the pay_bank_card switch
+            'payments.*.method' => ['required_with:payments', Tenancy::shop()?->hasFeature('pay_bank_card') ? 'in:cash,bkash,nagad,bank,card' : 'in:cash,bkash,nagad'],
+            // the per-unit price the cashier charged when it is ABOVE the price (feature shoe_free_price; ignored for every other shop)
+            'items.*.sell_price' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
             'payments.*.amount' => ['required_with:payments', 'numeric', 'min:0.01'],
             'customer_phone' => ['nullable', 'string', 'max:20'],
             'customer_name' => ['nullable', 'string', 'max:255'],

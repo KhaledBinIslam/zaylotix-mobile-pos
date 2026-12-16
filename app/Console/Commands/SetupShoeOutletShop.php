@@ -33,6 +33,8 @@ class SetupShoeOutletShop extends Command
         {--label-name= : the text printed on the barcode label as the shop name (default: the shop name)}
         {--password= : the owner\'s password (default: a random one, shown once)}
         {--no-due : the shop never sells on due — the due module is hidden and a part-paid sale is refused}
+        {--tailored : New Balance\'s own set — orange theme, clean screens, cash/bank/card/Nagad, free price, khata sales profit, big 50x30 sticker, article letters, sales by counter}
+        {--counters= : staff logins to make for the counters, comma separated, e.g. "Counter 1,Counter 2" (a name that already exists is left as it is)}
         {--dry-run}';
 
     protected $description = 'Idempotent single-outlet shoe shop (like New Valance, without head office or counters), light yellow theme. --dry-run previews only.';
@@ -44,6 +46,14 @@ class SetupShoeOutletShop extends Command
 
     /** only with --no-due: this shop sells for cash / mobile money, never on due (New Balance, 2026-12-15) */
     public const NO_DUE_FEATURE = 'no_due_sales';
+
+    /** only with --tailored (New Balance's list of 2026-12-16) */
+    public const TAILORED_FEATURES = [
+        'shoe_theme_orange', 'shoe_clean_pos', 'pay_bank_card', 'shoe_free_price', 'khata_sale_profit', 'shoe_label_big', 'shoe_article_prefix', 'shoe_staff_sales',
+    ];
+
+    /** what a counter login may open: sell, see bills, look up stock, take a return */
+    public const COUNTER_PERMISSIONS = ['pos', 'sales_history', 'stock', 'returns'];
 
     public function handle(): int
     {
@@ -76,6 +86,10 @@ class SetupShoeOutletShop extends Command
         if ($this->option('no-due')) {
             $featureKeys[] = self::NO_DUE_FEATURE;
         }
+        if ($this->option('tailored')) {
+            $featureKeys = array_merge($featureKeys, self::TAILORED_FEATURES);
+        }
+        $counters = array_values(array_filter(array_map('trim', explode(',', (string) $this->option('counters'))), fn ($n) => $n !== ''));
         // switching the due module off would hide money somebody still owes, so it is refused while any is outstanding
         if ($this->option('no-due') && $existing && Customer::withoutGlobalScopes()->where('shop_id', $existing->id)->where('due', '>', 0)->exists()) {
             $this->error("{$existing->name} (ID {$existing->id}) তে এখনো বাকি আছে — আগে বাকি আদায়/মিটমাট করুন। কিছু বদলানো হয়নি।");
@@ -89,6 +103,12 @@ class SetupShoeOutletShop extends Command
         $this->line('লগইন ফোন: '.$phone);
         $this->line('বারকোড লেবেলে শপের নাম: '.($labelName ?: ($existing?->label_header ?: $name)));
         $this->line('ফিচার: '.implode(', ', $featureKeys));
+        if ($this->option('tailored')) {
+            $this->line('বারকোড স্টিকারের সাইজ: ৫০ × ৩০ মিমি');
+        }
+        if ($counters) {
+            $this->line('কাউন্টার লগইন: '.implode(', ', $counters));
+        }
 
         if ($this->option('dry-run')) {
             $this->newLine();
@@ -144,9 +164,13 @@ class SetupShoeOutletShop extends Command
                 ProductCategory::withoutGlobalScopes()->updateOrCreate(['shop_id' => $shop->id, 'name' => $category], ['name_en' => $category, 'emoji' => $emoji, 'parent_id' => null]);
             }
             Unit::withoutGlobalScopes()->updateOrCreate(['shop_id' => $shop->id, 'name' => 'জোড়া'], ['name_en' => 'Pair', 'code' => 'pair']);
+            if ($this->option('tailored')) {
+                $shop->update(['label_settings' => array_merge($shop->label_settings ?? [], ['size' => 'custom', 'custom_width_mm' => 50, 'custom_height_mm' => 30])]);
+            }
 
             return $shop;
         });
+        $logins = $this->makeCounterLogins($shop, $counters);
 
         $this->newLine();
         $this->info("✅ {$shop->name} তৈরি আছে — ID {$shop->id}।");
@@ -160,6 +184,40 @@ class SetupShoeOutletShop extends Command
             $this->line('পাসওয়ার্ড বদলায়নি — আগেরটাই চালু।');
         }
 
+        foreach ($logins as $login) {
+            $this->warn($login);
+        }
+
         return self::SUCCESS;
+    }
+
+    /**
+     * @param  list<string>  $names
+     * @return list<string> one line per counter, for the console
+     */
+    private function makeCounterLogins(Shop $shop, array $names): array
+    {
+        $lines = [];
+        foreach ($names as $name) {
+            $staff = User::withoutGlobalScopes()->where('shop_id', $shop->id)->where('role', 'staff')->where('name', $name)->first();
+            if ($staff) {
+                $lines[] = "{$name}: আগেই আছে — লগইন {$staff->phone}, পাসওয়ার্ড বদলায়নি।";
+
+                continue;
+            }
+            // a login number that cannot be anybody's real phone (no operator has 010), the owner can change it on the Staff page
+            $n = 1;
+            do {
+                $phone = '010'.str_pad((string) $shop->id, 6, '0', STR_PAD_LEFT).str_pad((string) $n++, 2, '0', STR_PAD_LEFT);
+            } while (User::withoutGlobalScopes()->where('phone', $phone)->exists());
+            $password = (string) random_int(100000, 999999);
+            User::create([
+                'shop_id' => $shop->id, 'name' => $name, 'phone' => $phone, 'password' => $password,
+                'role' => 'staff', 'permissions' => self::COUNTER_PERMISSIONS, 'lang' => $shop->lang,
+            ]);
+            $lines[] = "{$name}: লগইন {$phone} · পাসওয়ার্ড {$password} (এখনই সেভ করুন, আর দেখানো হবে না)";
+        }
+
+        return $lines;
     }
 }

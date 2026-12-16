@@ -451,7 +451,7 @@ class ReturnController extends Controller
             // createExchangeSale(), never trusted at face value here
             'new_items_discount' => ['nullable', 'numeric', 'min:0'],
             'payments' => ['nullable', 'array'],
-            'payments.*.method' => ['required_with:payments', Rule::in(['cash', 'bkash', 'nagad'])],
+            'payments.*.method' => ['required_with:payments', Rule::in(Tenancy::shop()?->hasFeature('pay_bank_card') ? ['cash', 'bkash', 'nagad', 'bank', 'card'] : ['cash', 'bkash', 'nagad'])],
             'payments.*.amount' => ['required_with:payments', 'numeric', 'min:0'],
         ]);
 
@@ -799,9 +799,9 @@ class ReturnController extends Controller
         if ($amount <= 0) {
             return [round($amount, 2), 0.0];
         }
-        $bankSide = ['bkash', 'nagad', 'gateway', 'bank'];
+        $bankSide = ['bkash', 'nagad', 'gateway', 'bank', 'card'];
         if ($sale->payments->isEmpty()) {
-            $bank = in_array($sale->payment_mode, ['bkash', 'nagad'], true) ? $amount : 0.0;
+            $bank = in_array($sale->payment_mode, ['bkash', 'nagad', 'bank', 'card'], true) ? $amount : 0.0;
 
             return [round($amount - $bank, 2), round($bank, 2)];
         }

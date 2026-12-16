@@ -44,8 +44,8 @@ function clearFilters() {
 
 const hasActiveFilters = computed(() => !!(search.value || fromDate.value || toDate.value || categoryId.value));
 
-const payModeLabel = computed(() => ({ cash: t('pay.cash'), bkash: t('pay.bkash'), nagad: t('pay.nagad'), credit: t('pay.credit'), split: t('pay.split') }));
-const payModeClass = { cash: 'mint', bkash: 'gold', nagad: 'gold', credit: 'rose', split: 'sky' };
+const payModeLabel = computed(() => ({ cash: t('pay.cash'), bkash: t('pay.bkash'), nagad: t('pay.nagad'), bank: t('pay.bank'), card: t('pay.card'), credit: t('pay.credit'), split: t('pay.split') }));
+const payModeClass = { cash: 'mint', bkash: 'gold', nagad: 'gold', bank: 'gold', card: 'gold', credit: 'rose', split: 'sky' };
 </script>
 
 <template>

@@ -35,6 +35,10 @@ final class ShoePdf
     /** the light-yellow shop's PDFs: dark amber and light yellow where the others are maroon and pink */
     private static function themed(Shop $shop, string $html): string
     {
+        if ($shop->hasFeature('shoe_theme_orange')) {
+            return str_replace(['#7A1630', '#F6E3E7'], ['#9A3C00', '#FFE7D1'], $html);
+        }
+
         return $shop->hasFeature('shoe_theme_yellow') ? str_replace(['#7A1630', '#F6E3E7'], ['#7A5600', '#FFF3C4'], $html) : $html;
     }
 

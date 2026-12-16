@@ -177,6 +177,7 @@ class PartyPdf
             'bkash' => 'বিকাশ',
             'nagad' => 'নগদ (Nagad)',
             'bank' => 'ব্যাংক',
+            'card' => 'কার্ড',
             'advance' => 'অগ্রিম সমন্বয়',
         ][$method] ?? $method;
     }

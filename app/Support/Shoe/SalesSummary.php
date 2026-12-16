@@ -96,7 +96,7 @@ final class SalesSummary
     }
 
     /** @param int[] $shopIds */
-    public static function build(array $shopIds, string $from, string $to, bool $withCost): array
+    public static function build(array $shopIds, string $from, string $to, bool $withCost, bool $withStaff = false): array
     {
         $stats = Reports::combinedRangeStats($shopIds, $from, $to);
 
@@ -150,6 +150,35 @@ final class SalesSummary
         }
         usort($counters, fn ($a, $b) => $b['net'] <=> $a['net']);
 
+        // ---- per staff login (feature shoe_staff_sales: "Counter 1", "Counter 2") ----
+        // Same rule as the headline: live bills of the range, minus the range's returns — a return comes off the counter that made the bill.
+        $staff = [];
+        if ($withStaff) {
+            $uS = $live()->selectRaw("COALESCE(s.user_id, 0) as uid, SUM(CASE WHEN s.sale_type != 'exchange' THEN 1 ELSE 0 END) as bills, SUM(s.total) as gross, SUM(s.profit) as profit")->groupBy('uid')->get()->keyBy('uid');
+            $uR = $returns()->join('sales as rs', 'rs.id', '=', 'returns.sale_id')->selectRaw('COALESCE(rs.user_id, 0) as uid, SUM(returns.refund) as refund, SUM(returns.cost) as cost')->groupBy('uid')->get()->keyBy('uid');
+            $uPairs = $liveItems()->selectRaw('COALESCE(s.user_id, 0) as uid, SUM(i.qty) as qty')->groupBy('uid')->pluck('qty', 'uid');
+            $uPay = $live()->join('sale_payments as p', 'p.sale_id', '=', 's.id')->selectRaw('COALESCE(s.user_id, 0) as uid, p.method as method, SUM(p.amount) as amt')->groupBy('uid', 'method')->get()->groupBy('uid');
+            $ids = $uS->keys()->merge($uR->keys())->map(fn ($v) => (int) $v)->unique()->values();
+            $userNames = DB::table('users')->whereIn('id', $ids)->pluck('name', 'id');
+            foreach ($ids as $uid) {
+                $s = $uS->get($uid);
+                $r = $uR->get($uid);
+                $g = (float) ($s->gross ?? 0);
+                $ref = (float) ($r->refund ?? 0);
+                $row = [
+                    'user_id' => $uid, 'name' => (string) ($userNames[$uid] ?? '—'),
+                    'bills' => (int) ($s->bills ?? 0), 'pairs' => (int) round((float) ($uPairs[$uid] ?? 0)),
+                    'gross' => round($g, 2), 'returns' => round($ref, 2), 'net' => round($g - $ref, 2),
+                    'methods' => collect($uPay->get($uid, []))->map(fn ($p) => ['mode' => (string) $p->method, 'total' => round((float) $p->amt, 2)])->sortByDesc('total')->values()->all(),
+                ];
+                if ($withCost) {
+                    $row['profit'] = round(($g - $ref) - (($g - (float) ($s->profit ?? 0)) - (float) ($r->cost ?? 0)), 2);
+                }
+                $staff[] = $row;
+            }
+            usort($staff, fn ($a, $b) => strnatcasecmp($a['name'], $b['name']));
+        }
+
         // ---- per day ----
         $sDay = $live()->selectRaw("DATE(s.date) as d, SUM(CASE WHEN s.sale_type != 'exchange' THEN 1 ELSE 0 END) as bills, SUM(s.total) as gross, SUM(s.profit) as profit")->groupBy('d')->get()->keyBy('d');
         $rDay = $returns()->selectRaw('DATE(returns.date) as d, SUM(returns.refund) as refund, SUM(returns.cost) as cost')->groupBy('d')->get()->keyBy('d');
@@ -199,7 +228,7 @@ final class SalesSummary
             'from' => $from, 'to' => $to,
             'totals' => $totals, 'counters' => $counters, 'days' => $days, 'payments' => $payments,
             'articles' => $articles, 'reconcile' => $reconcile,
-        ];
+        ] + ($withStaff ? ['staff' => $staff] : []);
     }
 
     /** CSV rows for the export (sections separated by an empty row) */
@@ -217,6 +246,14 @@ final class SalesSummary
             $rows[] = ['কাউন্টার'];
             $rows[] = array_merge(['নাম', 'বিল', 'জোড়া', 'মোট', 'ফেরত', 'নিট'], $withCost ? ['লাভ'] : []);
             foreach ($d['counters'] as $c) {
+                $rows[] = array_merge([$c['name'], $c['bills'], $c['pairs'], $c['gross'], $c['returns'], $c['net']], $withCost ? [$c['profit']] : []);
+            }
+            $rows[] = [];
+        }
+        if (! empty($d['staff'])) {
+            $rows[] = ['স্টাফ / কাউন্টার অনুযায়ী'];
+            $rows[] = array_merge(['নাম', 'বিল', 'জোড়া', 'মোট', 'ফেরত', 'নিট'], $withCost ? ['লাভ'] : []);
+            foreach ($d['staff'] as $c) {
                 $rows[] = array_merge([$c['name'], $c['bills'], $c['pairs'], $c['gross'], $c['returns'], $c['net']], $withCost ? [$c['profit']] : []);
             }
             $rows[] = [];

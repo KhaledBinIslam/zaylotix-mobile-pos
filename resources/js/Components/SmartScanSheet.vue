@@ -18,6 +18,7 @@ import { ref } from 'vue';
 import { scannerFormats, scannerOptions } from '@/support/scannerConfig';
 import { loadScannerLibrary } from '@/support/scannerLibrary';
 import Sheet from './Sheet.vue';
+import ScanIcon from './ScanIcon.vue';
 import { useI18n } from '@/composables/useI18n';
 import { useToast } from '@/composables/useToast';
 import { parseProductText } from '@/support/smartScanParser';
@@ -120,7 +121,7 @@ function applyOcrGuess() {
     <Sheet :model-value="modelValue" :title="t('smartScan.title')" @update:model-value="close">
         <template v-if="mode === 'choose'">
             <p style="font-size:13px;color:var(--mut);margin-bottom:14px">{{ t('smartScan.chooseHint') }}</p>
-            <button class="btn" style="margin-bottom:10px" @click="startBarcodeScan">📷 {{ t('smartScan.scanBarcode') }}</button>
+            <button class="btn" style="margin-bottom:10px" @click="startBarcodeScan"><ScanIcon /> {{ t('smartScan.scanBarcode') }}</button>
             <label class="btn ghost" style="display:block;text-align:center;cursor:pointer">
                 🖼 {{ t('smartScan.scanLabel') }}
                 <input type="file" accept="image/*" capture="environment" style="display:none" @change="runOcr">

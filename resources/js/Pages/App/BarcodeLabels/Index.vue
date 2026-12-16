@@ -666,7 +666,10 @@ function drawnThermalCanvas(label, targetW, targetH, JsBarcode) {
             // ~38% height, biggest whole-dot module that fits) and the
             // code text is drawn by the layout itself, under the bars.
             // Classic keeps its proven 2-dot module + fixed 9mm exactly.
-            const detail = isDetailed ? detailedBarcodeDots(encoded, targetW, targetH) : null;
+            // big template: the same whole-dot fit, a little shorter so the three big text lines and the price have room
+            const isBig = settings.value.template === 'big';
+            const detail = isDetailed || isBig ? detailedBarcodeDots(encoded, targetW, targetH) : null;
+            if (isBig && detail) detail.heightDots = Math.round(targetH * 0.28);
             const fit = thermalModuleWidth(encoded, sizeMm.value.width - 5);
             if (detail ? !detail.fits : !fit.fits) return { reason: `বারকোড লেবেলে আঁটে না (${(detail || fit).modules} মডিউল)` };
 

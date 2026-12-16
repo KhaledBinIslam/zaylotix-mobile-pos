@@ -9,13 +9,15 @@ import { usePage } from '@inertiajs/vue3';
  *
  * `singleShop`: one outlet with no head office and no counters (New Balance) — screens hide their "counter" switches and words.
  * `shoe_theme_yellow`: the light theme is light yellow and white instead of white and maroon (class vm-yellow on <html>).
+ * `shoe_theme_orange`: the same in light orange (classes vm-yellow + vm-orange; it wins when both switches are on).
  */
 export function useShoeQuick() {
     const page = usePage();
     const shoeQuick = computed(() => (page.props.features || []).includes('shoe_quick'));
     const userId = computed(() => page.props.auth?.user?.id ?? 0);
     const mode = ref('light');
-    const yellow = computed(() => shoeQuick.value && (page.props.features || []).includes('shoe_theme_yellow'));
+    const orange = computed(() => shoeQuick.value && (page.props.features || []).includes('shoe_theme_orange'));
+    const yellow = computed(() => shoeQuick.value && (orange.value || (page.props.features || []).includes('shoe_theme_yellow')));
     const singleShop = computed(() => !!page.props.shop && !page.props.shop.parent_shop_id && !page.props.shop.is_head_office && (page.props.branches?.length ?? 0) <= 1);
 
     const key = () => `valance_mode_u${userId.value}`;
@@ -25,10 +27,11 @@ export function useShoeQuick() {
         if (shoeQuick.value) {
             html.classList.add('theme-newvalance');
             html.classList.toggle('vm-yellow', yellow.value);
+            html.classList.toggle('vm-orange', orange.value);
             html.setAttribute('data-vmode', mode.value);
         } else if (html.classList.contains('theme-newvalance')) {
             // only ever undoes what this file itself did (e.g. an admin switched the feature off mid-session) — for every other shop this branch never runs
-            html.classList.remove('theme-newvalance', 'vm-clean', 'vm-yellow');
+            html.classList.remove('theme-newvalance', 'vm-clean', 'vm-yellow', 'vm-orange');
             html.removeAttribute('data-vmode');
         }
     }
@@ -46,7 +49,7 @@ export function useShoeQuick() {
     }
     const toggleMode = () => setMode(mode.value === 'dark' ? 'light' : 'dark');
 
-    watch([shoeQuick, yellow], () => { load(); applyToHtml(); }, { immediate: true });
+    watch([shoeQuick, yellow, orange], () => { load(); applyToHtml(); }, { immediate: true });
 
     return { shoeQuick, singleShop, mode, setMode, toggleMode };
 }

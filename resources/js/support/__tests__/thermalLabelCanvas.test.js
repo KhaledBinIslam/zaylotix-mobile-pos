@@ -61,3 +61,17 @@ describe('price_style tk (Liberty Bali request)', () => {
         expect(priceLinesOf({ price: 1299 }, { price_mode: 'single' })).toEqual([{ text: '৳1299', cssPx: 10, strike: false }]);
     });
 });
+
+describe('big sticker (New Balance 50x30)', () => {
+    it('prints shop name, article, size + colour and price, and no ZV code', async () => {
+        const { bigLabelLines } = await import('../thermalLabelCanvas');
+        const lines = bigLabelLines(
+            { name: 'L-104', variantLabel: '38, Black', barcode: 'ZV4821', price: 1450 },
+            { show_shop_name: true, price_mode: 'single' },
+            'New Balance',
+        );
+        expect(lines.map((l) => l.slot)).toEqual(['head', 'article', 'variant', 'price']);
+        expect(lines.map((l) => l.text)).toEqual(['New Balance', 'L-104', '38, Black', '৳1450']);
+        expect(lines.some((l) => l.text.includes('ZV'))).toBe(false);
+    });
+});

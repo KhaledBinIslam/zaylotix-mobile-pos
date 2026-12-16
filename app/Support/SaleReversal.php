@@ -167,7 +167,7 @@ class SaleReversal
             // reverse via the single payment_mode exactly as before.
             if ($sale->payment_mode === 'cash') {
                 $lockedShop->cash_balance = max(0, $lockedShop->cash_balance - ((float) $sale->total - $refunded));
-            } elseif (in_array($sale->payment_mode, ['bkash', 'nagad'], true)) {
+            } elseif (in_array($sale->payment_mode, ['bkash', 'nagad', 'bank', 'card'], true)) {
                 // A return row written since D2 carries the exact legs the refund took (bank for a bKash/Nagad bill);
                 // a row without them was refunded from cash — money came IN by bKash/Nagad but its refund went OUT
                 // as cash — and is reversed as it always was. Put the refund back FIRST, then take the bill out,

@@ -39,7 +39,7 @@ const dueRemainder = computed(() => {
 const tenderedTotal = computed(() => (props.sale.payments || []).reduce((sum, p) => sum + Number(p.amount), 0));
 const changeReturned = computed(() => Math.max(0, tenderedTotal.value - Number(props.sale.total)));
 
-const PAYMENT_LABELS = { cash: 'Cash', bkash: 'bKash', nagad: 'Nagad', credit: 'Credit', split: 'Split' };
+const PAYMENT_LABELS = { cash: 'Cash', bkash: 'bKash', nagad: 'Nagad', bank: 'Bank', card: 'Card', credit: 'Credit', split: 'Split' };
 const paymentMethodLabel = computed(() => PAYMENT_LABELS[props.sale.payment_mode] || props.sale.payment_mode);
 const ORDER_SOURCE_LABELS = { delivery: 'Delivery', takeaway: 'Takeaway', dine_in: 'Dine-in' };
 

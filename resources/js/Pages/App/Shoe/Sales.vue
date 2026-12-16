@@ -88,6 +88,21 @@ const exportHref = (format) => route('app.shoe.sales.export', { format, ...query
                     </table>
                 </div>
 
+                <template v-if="data.staff">
+                    <div class="vm-label">{{ t('shoe.sales.staff') }}</div>
+                    <div style="overflow-x:auto;margin-bottom:16px">
+                        <table class="vm-table" data-test="sales-table-staff">
+                            <thead><tr><th>{{ t('shoe.sales.name') }}</th><th>{{ t('shoe.sales.bills') }}</th><th>{{ t('shoe.sales.pairs') }}</th><th>{{ t('shoe.sales.net') }}</th><th v-if="withCost">{{ t('shoe.sales.profit') }}</th></tr></thead>
+                            <tbody>
+                                <template v-for="c in data.staff" :key="c.user_id">
+                                    <tr><td>{{ c.name }}</td><td>{{ c.bills }}</td><td>{{ c.pairs }}</td><td>{{ money(c.net) }}</td><td v-if="withCost">{{ money(c.profit) }}</td></tr>
+                                    <tr v-if="c.methods.length"><td :colspan="withCost ? 5 : 4" class="vm-note" style="white-space:normal">{{ c.methods.map((m) => modeLabel(m.mode) + ' ' + money(m.total)).join('  ·  ') }}</td></tr>
+                                </template>
+                            </tbody>
+                        </table>
+                    </div>
+                </template>
+
                 <div class="vm-label">{{ t('shoe.sales.days') }}</div>
                 <div style="overflow-x:auto;margin-bottom:16px">
                     <table class="vm-table" data-test="sales-table-days">

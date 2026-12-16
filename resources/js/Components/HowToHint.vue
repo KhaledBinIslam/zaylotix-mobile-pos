@@ -27,6 +27,8 @@ const open = ref(true);
 // New Valance (shoe_quick) only: a hint shows open the FIRST time a screen is seen on this device, then stays folded to its one-line header so it stops taking
 // a third of the screen on every visit (tap it to open again). Every other shop keeps the always-open behaviour above, untouched.
 const shoeQuick = computed(() => (page.props.features || []).includes('shoe_quick'));
+// a shop with the shoe_clean_pos switch asked for no hints at all
+const hidden = computed(() => (page.props.features || []).includes('shoe_clean_pos'));
 const seenKey = computed(() => 'valance_hint_seen_' + (props.screenKey || (props.text || '').slice(0, 40)));
 onMounted(() => {
     if (!shoeQuick.value || typeof localStorage === 'undefined') return;
@@ -38,7 +40,7 @@ onMounted(() => {
 </script>
 
 <template>
-    <div v-if="resolvedText" class="howto" @click="open = !open">
+    <div v-if="resolvedText && !hidden" class="howto" @click="open = !open">
         <div class="howto-head">📖 {{ t('common.howToDoThis') }} <span>{{ open ? '−' : '+' }}</span></div>
         <div v-if="open" class="howto-body">{{ resolvedText }}</div>
     </div>

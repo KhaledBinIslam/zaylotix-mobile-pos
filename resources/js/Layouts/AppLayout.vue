@@ -21,6 +21,7 @@ import { ICONS } from '@/support/navIcons';
 // New Valance (shoe_quick): a per-shop palette scoped to .theme-newvalance — inert unless the shop has the switch (see the file's own header)
 import '../../css/newvalance.css';
 import '../../css/newvalance-yellow.css'; // light yellow and white instead of maroon, only with the shoe_theme_yellow switch
+import '../../css/newvalance-orange.css'; // light orange and white, only with the shoe_theme_orange switch
 import { useShoeQuick } from '@/composables/useShoeQuick';
 
 const props = defineProps({ active: { type: String, default: 'home' } });

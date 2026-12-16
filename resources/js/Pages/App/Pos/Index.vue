@@ -10,6 +10,7 @@ import AppLayout from '@/Layouts/AppLayout.vue';
 import Sheet from '@/Components/Sheet.vue';
 import ColorSizePicker from '@/Components/ColorSizePicker.vue';
 import HowToHint from '@/Components/HowToHint.vue';
+import ScanIcon from '@/Components/ScanIcon.vue';
 import ReceiptMemo from '@/Components/ReceiptMemo.vue';
 import { useToast } from '@/composables/useToast';
 import { useI18n } from '@/composables/useI18n';
@@ -156,15 +157,21 @@ const receiptOpen = ref(false);
 const lastSale = ref(null);
 
 const payMode = ref('cash');
-// New Valance: the counter's last payment method is remembered per user on this device (cash / bKash / Nagad only — never credit or free)
+// the tenders this shop offers: cash / bKash / Nagad, or — with the pay_bank_card switch — cash / bank / card / Nagad
+const payMethods = computed(() => (features.value.includes('pay_bank_card') ? ['cash', 'bank', 'card', 'nagad'] : ['cash', 'bkash', 'nagad']));
+const emptySplit = () => Object.fromEntries(payMethods.value.map((m) => [m, '']));
+// switches of the shoe outlet: a plain selling screen, and a sold amount above the price
+const cleanPos = computed(() => features.value.includes('shoe_clean_pos'));
+const freePrice = computed(() => shoeQuick.value && features.value.includes('shoe_free_price'));
+// New Valance: the counter's last payment method is remembered per user on this device (never credit or free)
 const PAY_KEY = () => 'valance_paymode_u' + (page.props.auth?.user?.id ?? 0);
 if (shoeQuick.value) {
-    try { const m = localStorage.getItem(PAY_KEY()); if (['cash', 'bkash', 'nagad'].includes(m)) payMode.value = m; } catch { /* storage off: stays cash */ }
-    watch(payMode, (m) => { if (['cash', 'bkash', 'nagad'].includes(m)) { try { localStorage.setItem(PAY_KEY(), m); } catch { /* not remembered */ } } });
+    try { const m = localStorage.getItem(PAY_KEY()); if (payMethods.value.includes(m)) payMode.value = m; } catch { /* storage off: stays cash */ }
+    watch(payMode, (m) => { if (payMethods.value.includes(m)) { try { localStorage.setItem(PAY_KEY(), m); } catch { /* not remembered */ } } });
 }
 const saleType = ref('retail'); // 'retail' | 'wholesale' — whole-cart toggle, see PosController::performCheckout
 const splitMode = ref(false);
-const splitAmounts = ref({ cash: '', bkash: '', nagad: '' });
+const splitAmounts = ref(emptySplit());
 const discount = ref(0);
 const couponCode = ref('');
 const redeemPoints = ref('');
@@ -275,7 +282,7 @@ onMounted(() => {
     customerName.value = saved.customerName || '';
     payMode.value = (saved.payMode === 'credit' && noDue.value) ? 'cash' : (saved.payMode || 'cash');
     splitMode.value = saved.splitMode || false;
-    splitAmounts.value = saved.splitAmounts || { cash: '', bkash: '', nagad: '' };
+    splitAmounts.value = saved.splitAmounts || emptySplit();
     prescriptionNote.value = saved.prescriptionNote || '';
     prescriptionConfirmed.value = saved.prescriptionConfirmed || false;
     if (cart.value.length) { cartOpen.value = true; toast(t('pos.cartRestored')); }
@@ -747,6 +754,12 @@ function imeiWarranty(l) {
 
 /** raw line total before this line's own discount is taken off — mirrors PosController::performCheckout's own price resolution exactly, including the wholesale-price-on-the-base-line-only rule, so what the cashier sees here always matches what the server actually charges */
 function lineRaw(l) {
+    const list = listRaw(l);
+    // shoe_free_price: a sold amount typed above the price is what this line charges (the server applies the same rule)
+    if (freePrice.value && Number(l.sell_price) * l.qty > list) return Number(l.sell_price) * l.qty;
+    return list;
+}
+function listRaw(l) {
     const p = productOf(l.product_id);
     if (!p) return 0;
     if (l.product_variant_id) {
@@ -790,13 +803,31 @@ function setPerPieceDiscount(l, value) {
 }
 
 // New Valance (shoe_quick): the cashier types what the customer actually paid per pair; the discount is MRP minus that, saved as the normal line discount.
-function mrpPer(l) { return l.qty > 0 ? lineRaw(l) / l.qty : 0; }
-function soldPer(l) { return soldFromLineDiscount(mrpPer(l), l.discount, l.qty); }
-function stepSold(l, d) { setPerPieceDiscount(l, mrpPer(l) - clampSold(mrpPer(l), soldPer(l) + d)); } // ± buttons never go past the price, so they never need a confirmation
+function mrpPer(l) { return l.qty > 0 ? listRaw(l) / l.qty : 0; }
+function abovePer(l) { return l.qty > 0 ? Math.round((lineRaw(l) - listRaw(l)) / l.qty * 100) / 100 : 0; }
+function soldPer(l) { return abovePer(l) > 0 ? Number(l.sell_price) : soldFromLineDiscount(mrpPer(l), l.discount, l.qty); }
+function setSellAbove(l, price) {
+    // like the discount, one price for every size of the same article in this bill
+    cart.value.forEach((other) => { if (other === l || other.product_id === l.product_id) other.sell_price = price; });
+}
+function stepSold(l, d) {
+    if (freePrice.value) { setSold(l, soldPer(l) + d); return; }
+    setPerPieceDiscount(l, mrpPer(l) - clampSold(mrpPer(l), soldPer(l) + d)); // ± buttons never go past the price, so they never need a confirmation
+}
 async function setSold(l, value, el = null) {
     const mrp = mrpPer(l);
     let sold = value === '' || value == null ? mrp : Number(value);
     if (!Number.isFinite(sold)) sold = mrp;
+    if (freePrice.value) {
+        sold = Math.min(99999999, Math.max(0, Math.round(sold * 100) / 100));
+        if (isAboveMrp(mrp, sold)) {
+            setSellAbove(l, sold);
+            setPerPieceDiscount(l, 0);
+            if (el) el.value = soldPer(l);
+            return;
+        }
+        if (l.sell_price != null) setSellAbove(l, null);
+    }
     if (isAboveMrp(mrp, sold)) {
         const ok = await confirmAsync(t('shoe.pos.aboveMrp', { mrp: money(mrp), sold: money(sold) }));
         if (ok) toast(t('shoe.pos.aboveMrpKept'));
@@ -911,7 +942,7 @@ function addBogoSuggestion(s) {
 // Split mode: cashier types how much came in via each method; whatever's
 // left of the total is shown live as due (server enforces the same math —
 // this is just so the cashier sees it before tapping checkout).
-const splitTendered = computed(() => ['cash', 'bkash', 'nagad'].reduce((s, m) => s + (Number(splitAmounts.value[m]) || 0), 0));
+const splitTendered = computed(() => payMethods.value.reduce((s, m) => s + (Number(splitAmounts.value[m]) || 0), 0));
 const splitRemainder = computed(() => Math.max(0, Math.round((total.value - splitTendered.value) * 100) / 100));
 
 // Prefill cash with the current total when entering split mode, and KEEP
@@ -926,10 +957,10 @@ const splitCashAutofilled = ref(false);
 function toggleSplitMode() {
     splitMode.value = !splitMode.value;
     if (splitMode.value) {
-        splitAmounts.value = { cash: total.value || '', bkash: '', nagad: '' };
+        splitAmounts.value = { ...emptySplit(), cash: total.value || '' };
         splitCashAutofilled.value = true;
     } else {
-        splitAmounts.value = { cash: '', bkash: '', nagad: '' };
+        splitAmounts.value = emptySplit();
         splitCashAutofilled.value = false;
     }
 }
@@ -957,7 +988,7 @@ function buildPayments() {
         return adv > 0 ? [{ method: bookingMethod.value, amount: adv }] : [];
     }
     if (splitMode.value) {
-        return ['cash', 'bkash', 'nagad']
+        return payMethods.value
             .filter((m) => Number(splitAmounts.value[m]) > 0)
             .map((m) => ({ method: m, amount: Number(splitAmounts.value[m]) }));
     }
@@ -1070,7 +1101,7 @@ function buildCheckoutPayload() {
         // session — see docs/FIX_PLAN.md's offline-sync fix).
         shop_id: shop.value?.id ?? null,
         shop_name: shop.value?.name ?? null,
-        items: cart.value.map((l) => ({ product_id: l.product_id, product_unit_id: l.product_unit_id, product_variant_id: l.product_variant_id, product_source_id: l.product_source_id || null, qty: l.qty, discount: l.discount || 0, imei: l.imei || '', allow_oversell: l.allow_oversell || false, ...lineSnapshot(l) })),
+        items: cart.value.map((l) => ({ product_id: l.product_id, product_unit_id: l.product_unit_id, product_variant_id: l.product_variant_id, product_source_id: l.product_source_id || null, qty: l.qty, discount: l.discount || 0, imei: l.imei || '', allow_oversell: l.allow_oversell || false, ...(freePrice.value && Number(l.sell_price) > 0 ? { sell_price: Number(l.sell_price) } : {}), ...lineSnapshot(l) })),
         discount: discount.value || 0,
         complimentary: payMode.value === 'complimentary',
         coupon_code: couponCode.value || '',
@@ -1108,7 +1139,7 @@ function resetCartAfterCheckout() {
     bogoSuggestions.value = [];
     showCustomerInfo.value = false;
     splitMode.value = false;
-    splitAmounts.value = { cash: '', bkash: '', nagad: '' };
+    splitAmounts.value = emptySplit();
     saleType.value = 'retail';
     prescriptionNote.value = '';
     prescriptionConfirmed.value = false;
@@ -1889,7 +1920,7 @@ useKeyboardShortcuts({
 
         <div class="lg:flex lg:gap-6 lg:items-start">
             <!-- category rail — desktop only, the mobile tabbar below covers the same job on phone -->
-            <aside class="hidden xl:block lg:order-1 lg:w-52 lg:shrink-0 lg:sticky lg:top-6">
+            <aside v-if="!cleanPos" class="hidden xl:block lg:order-1 lg:w-52 lg:shrink-0 lg:sticky lg:top-6">
                 <button class="rest-rail-btn" :class="{ on: cat === 'all' }" @click="cat = 'all'">{{ t('pos.allProducts') }}</button>
                 <button v-for="c in topCategories" :key="c.id" class="rest-rail-btn" :class="{ on: cat === c.id }" @click="cat = c.id">{{ c.emoji }} {{ c.name }}</button>
                 <template v-if="posSubChips.length">
@@ -1905,7 +1936,7 @@ useKeyboardShortcuts({
                         :placeholder="t('pos.searchPlaceholder')" style="flex:1"
                         autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
                     >
-                    <button v-if="canScan" class="btn ghost" style="width:auto;padding:0 16px" :title="t('pos.scanTitle')" @click="openScanner">📷</button>
+                    <button v-if="canScan" class="btn ghost" style="width:auto;padding:0 16px" :title="t('pos.scanTitle')" @click="openScanner"><ScanIcon /></button>
                     <button v-if="hasPerm('stock')" class="btn ghost" style="width:auto;padding:0 16px" :title="t('pos.quickItem')" @click="openQuickItem">✏️</button>
                     <button class="btn ghost lg:hidden" style="width:auto;padding:0 16px;position:relative" :title="t('pos.heldCarts')" @click="heldSheet = true">
                         📋
@@ -1922,14 +1953,14 @@ useKeyboardShortcuts({
                     🔄 {{ t('pos.catalogSyncing') }} ({{ catalog.syncProgress.value.done }}/{{ catalog.syncProgress.value.total }})
                 </div>
 
-                <div class="tabbar xl:hidden">
+                <div v-if="!cleanPos" class="tabbar xl:hidden">
                     <button :class="{ on: cat === 'all' }" @click="cat = 'all'">{{ t('pos.allProducts') }}</button>
                     <button v-for="c in topCategories" :key="c.id" :class="{ on: cat === c.id || posChildrenOf(c.id).some((s) => s.id === cat) }" @click="cat = c.id">{{ c.emoji }} {{ c.name }}</button>
                 </div>
                 <!-- SEAMAN Phase 2 — the selected category's kinds; a
                      cashier reaches any item in two taps. Renders nothing
                      for a category without children. -->
-                <div v-if="posSubChips.length" class="tabbar xl:hidden" style="margin-top:-8px">
+                <div v-if="posSubChips.length && !cleanPos" class="tabbar xl:hidden" style="margin-top:-8px">
                     <button :class="{ on: cat === posSubParentId }" @click="cat = posSubParentId">{{ t('cat.allOfParent') }}</button>
                     <button v-for="s in posSubChips" :key="s.id" :class="{ on: cat === s.id }" @click="cat = s.id">{{ s.emoji }} {{ s.name }}</button>
                 </div>
@@ -2175,7 +2206,7 @@ useKeyboardShortcuts({
                      sits on top of this sheet, not instead of it; closing it
                      again just reveals this same sheet with the new item in it) -->
                 <button v-if="canScan" type="button" class="btn ghost sm" style="width:auto;padding:5px 12px;margin-left:auto" @click="openScanner">
-                    📷 {{ t('pos.scanMore') }}
+                    <ScanIcon /> {{ t('pos.scanMore') }}
                 </button>
             </div>
 
@@ -2223,7 +2254,7 @@ useKeyboardShortcuts({
                             <div class="vm-sold-quick">
                                 <button v-for="o in quickSoldOptions(mrpPer(l))" :key="o" type="button" :class="{ on: o === soldPer(l) }" data-test="sold-quick" @click="setSold(l, o)">{{ o === mrpPer(l) ? t('shoe.pos.mrp') + ' ' + money(o) : money(o) }}</button>
                             </div>
-                            <div class="vm-sold-off" data-test="sold-off">{{ perPieceDiscount(l) > 0 ? t('shoe.pos.discountGiven') + ' ' + money(perPieceDiscount(l)) + ' × ' + l.qty + ' = ' + money(l.discount) : t('shoe.pos.noDiscount') }}</div>
+                            <div class="vm-sold-off" data-test="sold-off">{{ abovePer(l) > 0 ? t('shoe.pos.soldAbove') + ' ' + money(abovePer(l)) + ' × ' + l.qty + ' = ' + money(abovePer(l) * l.qty) : perPieceDiscount(l) > 0 ? t('shoe.pos.discountGiven') + ' ' + money(perPieceDiscount(l)) + ' × ' + l.qty + ' = ' + money(l.discount) : t('shoe.pos.noDiscount') }}</div>
                         </div>
                         <div v-if="hasSerialTracking && !l.product_variant_id && !l.product_unit_id" class="cart-line-discount" style="align-items:flex-start">
                             <span style="padding-top:10px">{{ t('pos.imei') }}</span>
@@ -2340,9 +2371,7 @@ useKeyboardShortcuts({
                         <label style="font-size:12px">{{ t('pos.bookingAdvance') }}</label>
                         <input v-model.number="bookingAdvance" type="number" inputmode="numeric" min="0" placeholder="0" data-test="pos-booking-advance">
                         <div class="seg" style="margin-top:8px">
-                            <button :class="{ on: bookingMethod === 'cash' }" @click="bookingMethod = 'cash'">{{ t('pay.cash') }}</button>
-                            <button :class="{ on: bookingMethod === 'bkash' }" @click="bookingMethod = 'bkash'">{{ t('pay.bkash') }}</button>
-                            <button :class="{ on: bookingMethod === 'nagad' }" @click="bookingMethod = 'nagad'">{{ t('pay.nagad') }}</button>
+                            <button v-for="m in payMethods" :key="m" :class="{ on: bookingMethod === m }" @click="bookingMethod = m">{{ t('pay.' + m) }}</button>
                         </div>
                         <label style="font-size:12px;margin-top:10px;display:block">{{ t('pos.bookingDate') }}</label>
                         <input v-model="bookingDate" type="date" data-test="pos-booking-date">
@@ -2362,9 +2391,7 @@ useKeyboardShortcuts({
                     </div>
 
                     <div v-if="!splitMode && payMode !== 'complimentary'" class="seg">
-                        <button :class="{ on: payMode === 'cash' }" @click="payMode = 'cash'">{{ t('pay.cash') }}</button>
-                        <button :class="{ on: payMode === 'bkash' }" @click="payMode = 'bkash'">{{ t('pay.bkash') }}</button>
-                        <button :class="{ on: payMode === 'nagad' }" @click="payMode = 'nagad'">{{ t('pay.nagad') }}</button>
+                        <button v-for="m in payMethods" :key="m" :class="{ on: payMode === m }" :data-test="'pay-' + m" @click="payMode = m">{{ t('pay.' + m) }}</button>
                         <button v-if="!noDue" :class="{ on: payMode === 'credit' }" @click="payMode = 'credit'">{{ t('pay.credit') }}</button>
                     </div>
                     <div v-if="!splitMode && isOwner && payMode !== 'complimentary'" style="margin-top:8px">
@@ -2391,18 +2418,10 @@ useKeyboardShortcuts({
                          live due/phone-needed hint) only ever appear when
                          they actually control what gets submitted. -->
                     <div v-else-if="splitMode" style="margin-top:6px">
-                        <div style="display:flex;gap:8px;margin-bottom:6px">
-                            <div style="flex:1">
-                                <label style="font-size:12px">{{ t('pay.cash') }}</label>
-                                <input v-model.number="splitAmounts.cash" type="number" inputmode="numeric" placeholder="0" min="0" @input="onSplitCashInput">
-                            </div>
-                            <div style="flex:1">
-                                <label style="font-size:12px">{{ t('pay.bkash') }}</label>
-                                <input v-model.number="splitAmounts.bkash" type="number" inputmode="numeric" placeholder="0" min="0">
-                            </div>
-                            <div style="flex:1">
-                                <label style="font-size:12px">{{ t('pay.nagad') }}</label>
-                                <input v-model.number="splitAmounts.nagad" type="number" inputmode="numeric" placeholder="0" min="0">
+                        <div :style="{ display: 'grid', gap: '8px', marginBottom: '6px', gridTemplateColumns: 'repeat(' + (payMethods.length > 3 ? 2 : 3) + ', minmax(0, 1fr))' }">
+                            <div v-for="m in payMethods" :key="m">
+                                <label style="font-size:12px">{{ t('pay.' + m) }}</label>
+                                <input v-model.number="splitAmounts[m]" type="number" inputmode="numeric" placeholder="0" min="0" :data-test="'split-' + m" @input="m === 'cash' && onSplitCashInput()">
                             </div>
                         </div>
                         <div v-if="splitRemainder > 0 && noDue" style="font-size:13px;font-weight:700;color:var(--rose)" data-test="pos-pay-in-full">

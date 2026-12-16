@@ -58,6 +58,45 @@ class ShoeProductService
             ->values()->map(fn ($c) => ['id' => $c->id, 'name' => $c->name_en ?: $c->name])->all();
     }
 
+    /** the article letter of a category, or '' when the category has none */
+    public static function articlePrefix(string $category): string
+    {
+        $n = mb_strtolower($category);
+
+        return match (true) {
+            (bool) preg_match('/ladies|women|girl|লেডিস|মহিলা/u', $n) => 'L',
+            (bool) preg_match('/gents|\bmen\b|boy|জেন্টস|পুরুষ/u', $n) => 'G',
+            (bool) preg_match('/baby|kid|child|বেবি|শিশু/u', $n) => 'B',
+            (bool) preg_match('/accessor|এক্সেসরিজ/u', $n) => 'A',
+            default => '',
+        };
+    }
+
+    /**
+     * What to put in the article box when a category is tapped: the letter and, when the shop already numbers its articles that way, the
+     * next number (L-104 after L-103). With no numbered article yet it is just "L-" and the owner types their own first number.
+     *
+     * @return array{prefix: string, name: string}
+     */
+    public static function nextArticleName(string $category): array
+    {
+        $p = self::articlePrefix($category);
+        if ($p === '') {
+            return ['prefix' => '', 'name' => ''];
+        }
+        $max = null;
+        $width = 0;
+        foreach (Product::where('name', 'like', $p.'-%')->pluck('name') as $name) {
+            if (preg_match('/^'.$p.'-(\d{1,9})$/i', trim((string) $name), $m) && ($max === null || (int) $m[1] > $max)) {
+                $max = (int) $m[1];
+                $width = strlen($m[1]);
+            }
+        }
+        $prefix = $p.'-';
+
+        return ['prefix' => $prefix, 'name' => $max === null ? $prefix : $prefix.str_pad((string) ($max + 1), $width, '0', STR_PAD_LEFT)];
+    }
+
     /**
      * A product's grid: { "Black": { "36": 3, "37": 0 } } — only the cells that exist — plus its figures. Cost only when $withCost.
      *

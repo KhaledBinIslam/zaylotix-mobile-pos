@@ -3,6 +3,7 @@ export default {
     'shoe.pos.soldTitle': { bn: 'ক্রেতা কত দিলেন (প্রতি জোড়া)', en: 'Customer paid (per pair)' },
     'shoe.pos.mrp': { bn: 'দাম', en: 'MRP' },
     'shoe.pos.discountGiven': { bn: 'ছাড়', en: 'Discount' },
+    'shoe.pos.soldAbove': { bn: 'দামের চেয়ে বেশি', en: 'Above the price' },
     'shoe.pos.noDiscount': { bn: 'কোনো ছাড় নেই', en: 'No discount' },
     'shoe.pos.minus': { bn: 'কমান', en: 'Less' },
     'shoe.pos.plus': { bn: 'বাড়ান', en: 'More' },

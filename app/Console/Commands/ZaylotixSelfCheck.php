@@ -139,7 +139,7 @@ class ZaylotixSelfCheck extends Command
         $this->info('######## DATABASE ENUMS ########');
         $required = [
             'sale_payments.method' => ['cash', 'bkash', 'nagad', 'trade_credit', 'cod', 'gateway'],
-            'sales.payment_mode' => ['cash', 'bkash', 'nagad', 'credit', 'split', 'gateway'],
+            'sales.payment_mode' => ['cash', 'bkash', 'nagad', 'credit', 'split', 'gateway', 'bank', 'card'],
         ];
         foreach ($required as $col => $values) {
             [$table, $column] = explode('.', $col);

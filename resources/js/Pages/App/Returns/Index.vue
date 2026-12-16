@@ -4,6 +4,7 @@ import { ref, computed, onMounted, nextTick } from 'vue';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import Sheet from '@/Components/Sheet.vue';
 import CameraScanner from '@/Components/CameraScanner.vue';
+import ScanIcon from '@/Components/ScanIcon.vue';
 import { useI18n } from '@/composables/useI18n';
 import { useHardwareScanner } from '@/composables/useHardwareScanner';
 import { useToast } from '@/composables/useToast';
@@ -457,7 +458,7 @@ function sendMemoWA() {
                 <label>{{ t('returns.searchPlaceholder') }}</label>
                 <div style="display:flex;gap:8px">
                     <input v-model="q" @keyup.enter="search" :placeholder="t('returns.searchPlaceholder')">
-                    <button class="btn ghost" style="width:auto;padding:0 14px" @click="openScanner">📷</button>
+                    <button class="btn ghost" style="width:auto;padding:0 14px" @click="openScanner"><ScanIcon /></button>
                     <button class="btn" style="width:auto;padding:0 18px" :disabled="searching" @click="search">{{ t('returns.search') }}</button>
                 </div>
             </div>
@@ -513,7 +514,7 @@ function sendMemoWA() {
 
                 <div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center">
                     <div style="font-weight:700">{{ t('returns.items') }}</div>
-                    <button class="btn ghost" style="width:auto;padding:4px 12px;font-size:13px" @click="openScanner">📷 স্ক্যান</button>
+                    <button class="btn ghost" style="width:auto;padding:4px 12px;font-size:13px" @click="openScanner"><ScanIcon /> স্ক্যান</button>
                 </div>
                 <div v-for="item in selectedSale.items" :key="item.id" class="row" style="width:100%;flex-wrap:wrap">
                     <div class="mid" style="flex:1 1 100%;min-width:0">
@@ -565,7 +566,7 @@ function sendMemoWA() {
                     </div>
                     <div style="display:flex;gap:8px;margin-top:8px">
                         <button class="btn ghost" style="flex:1" @click="addNewItemRow">{{ t('returns.addNewItem') }}</button>
-                        <button class="btn ghost" style="width:auto;padding:0 16px" @click="openScanner">📷 নতুন পণ্য স্ক্যান</button>
+                        <button class="btn ghost" style="width:auto;padding:0 16px" @click="openScanner"><ScanIcon /> নতুন পণ্য স্ক্যান</button>
                     </div>
 
                     <div class="field" style="margin-top:10px">
@@ -585,7 +586,7 @@ function sendMemoWA() {
                     <div v-if="netSettlement > 0" style="margin-top:10px">
                         <div style="font-weight:700">{{ t('returns.collectPayment') }}</div>
                         <div v-for="(p, idx) in payments" :key="idx" class="f2" style="margin-top:6px">
-                            <select v-model="p.method"><option value="cash">ক্যাশ</option><option value="bkash">বিকাশ</option><option value="nagad">নগদ</option></select>
+                            <select v-model="p.method"><option value="cash">ক্যাশ</option><template v-if="features.includes('pay_bank_card')"><option value="bank">ব্যাংক</option><option value="card">কার্ড</option></template><option v-else value="bkash">বিকাশ</option><option value="nagad">নগদ</option></select>
                             <input type="number" v-model="p.amount" min="0" step="any">
                         </div>
                         <button class="btn ghost" style="margin-top:6px" @click="addPaymentRow">+ পেমেন্ট যোগ করুন</button>

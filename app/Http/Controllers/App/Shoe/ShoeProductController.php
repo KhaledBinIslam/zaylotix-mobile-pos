@@ -54,6 +54,15 @@ class ShoeProductController extends Controller
         ]);
     }
 
+    /** feature shoe_article_prefix: "L-", "B-"… and the next free number for the category the owner just tapped. */
+    public function nextName(Request $request)
+    {
+        abort_unless(Tenancy::shop()?->hasFeature('shoe_article_prefix'), 404);
+        $category = ProductCategory::find($request->integer('category_id'));
+
+        return response()->json(Svc::nextArticleName($category ? (string) ($category->name_en ?: $category->name) : ''));
+    }
+
     /** type-ahead for the restock box: a name (or part of it) or a scanned barcode -> up to 8 articles. Empty -> the recent ones. */
     public function suggest(Request $request)
     {
