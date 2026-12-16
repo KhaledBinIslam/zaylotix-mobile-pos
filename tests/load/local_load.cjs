@@ -13,7 +13,7 @@ const BASES = arg('bases', 'http://127.0.0.1:8765').split(',');
 if (!BASES.every((b) => /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(b))) throw new Error('REFUSING: local servers only');
 const USERS = Number(arg('users', '10'));
 const SECONDS = Number(arg('seconds', '60'));
-const PATHS = arg('paths', '/app/home,/app/pos,/app/stock,/app/sales-history,/app/customers').split(',');
+const PATHS = arg('paths', '/app/home,/app/pos,/app/stock,/app/sales,/app/customers').split(',');
 
 let turn = 0;
 const next = () => BASES[turn++ % BASES.length];
