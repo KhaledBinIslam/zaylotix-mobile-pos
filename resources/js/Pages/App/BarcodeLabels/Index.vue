@@ -1,5 +1,5 @@
 <script setup>
-import { Head, Link, router } from '@inertiajs/vue3';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { ref, computed, nextTick, onMounted, watch } from 'vue';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import BarcodeLabelCard from '@/Components/BarcodeLabelCard.vue';
@@ -10,6 +10,7 @@ import { thermalModuleWidth, THERMAL_BAR_HEIGHT_MM, detailedBarcodeDots } from '
 import { searchProducts, productHasSupplier, variantHasSupplier } from '@/support/clientProductSearch';
 import { buildShareMetadata, canShareLabelFiles } from '@/support/bluetoothPrintShare';
 import { printedLabelKey } from '@/support/labelPrintKey';
+import { strictArticleFilter } from '@/support/strictArticleSearch';
 import { printableRowsOf } from '@/support/labelSelection';
 import { drawThermalLabel, DRAW_BUILD } from '@/support/thermalLabelCanvas';
 
@@ -34,6 +35,7 @@ const props = defineProps({
 });
 const { t } = useI18n();
 const { toast } = useToast();
+const features = computed(() => usePage().props.features || []);
 
 const money = (n) => '৳' + Math.round(n).toLocaleString('en-IN');
 const settings = computed(() => props.shop?.label_settings || {});
@@ -253,7 +255,7 @@ function generateProductBarcode(p) {
 // best matches first — the old bare includes() found none of those
 const supplierFilter = ref('');
 const filtered = computed(() => {
-    const bySearch = searchProducts(props.products, q.value);
+    const bySearch = features.value.includes('shoe_strict_search') ? strictArticleFilter(props.products, q.value) : searchProducts(props.products, q.value);
     if (!supplierFilter.value) return bySearch;
 
     return bySearch.filter((p) => productHasSupplier(p, Number(supplierFilter.value)));

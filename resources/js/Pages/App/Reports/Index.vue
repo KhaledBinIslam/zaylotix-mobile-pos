@@ -24,6 +24,8 @@ const { t } = useI18n();
 const isOwner = computed(() => usePage().props.auth?.user?.role === 'owner');
 // a shop that never sells on due: no due totals on this page
 const noDue = computed(() => (usePage().props.features || []).includes('no_due_sales'));
+// with this switch the server's net IS the sales profit, so expense and damage are listed under it instead of being subtracted
+const saleProfitOnly = computed(() => (usePage().props.features || []).includes('khata_sale_profit'));
 // counted cash is a quick, live variance check the owner does by eye at
 // shift-end — never persisted, just a convenience calc on top of what the
 // server already computed as "expected"
@@ -171,7 +173,17 @@ function heatColor(count) {
             <div class="stat mint"><div class="k">{{ t('rep.netProfit') }}</div><div class="v">{{ money(stats.net) }}</div></div>
         </div>
 
-        <div class="card" style="margin-bottom:14px">
+        <div v-if="saleProfitOnly" class="card" style="margin-bottom:14px" data-test="rep-sale-profit">
+            <div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)"><span style="color:var(--mut)">{{ t('rep.grossSales') }}</span><b style="color:var(--green)">+{{ money(stats.grossSales) }}</b></div>
+            <div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)"><span style="color:var(--mut)">{{ t('rep.returns') }}</span><b style="color:var(--rose)">−{{ money(stats.returnsTotal) }}</b></div>
+            <div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)"><span style="color:var(--mut)">{{ t('rep.netSales') }}</span><b>{{ money(stats.salesAmt) }}</b></div>
+            <div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)"><span style="color:var(--mut)">{{ t('rep.cogs') }}</span><b style="color:var(--mut)">−{{ money(stats.cogs) }}</b></div>
+            <div style="display:flex;justify-content:space-between;padding:10px 0;font-size:18px;font-weight:850"><span>{{ t('rep.netProfitLabel') }}</span><b :style="{ color: stats.net >= 0 ? 'var(--green)' : 'var(--rose)' }">{{ money(stats.net) }}</b></div>
+            <div style="border-top:1px solid var(--line);padding-top:10px;font-size:12px;color:var(--mut)">{{ t('rep.separateCosts') }}</div>
+            <div style="display:flex;justify-content:space-between;padding:7px 0"><span style="color:var(--mut)">{{ t('rep.expenses') }}</span><b>{{ money(stats.exp) }}</b></div>
+            <div style="display:flex;justify-content:space-between;padding:7px 0"><span style="color:var(--mut)">{{ t('rep.damage') }}</span><b>{{ money(stats.dmg) }}</b></div>
+        </div>
+        <div v-else class="card" style="margin-bottom:14px">
             <div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)"><span style="color:var(--mut)">{{ t('rep.grossSales') }}</span><b style="color:var(--green)">+{{ money(stats.grossSales) }}</b></div>
             <div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)"><span style="color:var(--mut)">{{ t('rep.returns') }}</span><b style="color:var(--rose)">−{{ money(stats.returnsTotal) }}</b></div>
             <div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)"><span style="color:var(--mut)">{{ t('rep.netSales') }}</span><b>{{ money(stats.salesAmt) }}</b></div>

@@ -325,8 +325,9 @@ final class Books
             ['key' => 'unstocked', 'bn' => 'ক্রয়, যা স্টকে ওঠেনি — রিপোর্টের লাভে ধরা হয় না', 'en' => 'Purchases that added no stock — not in the Reports profit', 'amount' => -$nat(Chart::UNSTOCKED)],
             ['key' => 'courier', 'bn' => 'কুরিয়ারের কম/বেশি জমা — রিপোর্টে নেই', 'en' => 'Courier shortage / overage — not in the Reports', 'amount' => $nat(Chart::OTHER_INCOME) - $nat(Chart::COURIER_SHORT)],
         ];
-        $expected = round((float) $reports['net'] + array_sum(array_column($items, 'amount')), 2);
+        $reportsNet = (float) $reports['grossProfit'] - (float) $reports['exp'] - (float) $reports['dmg'];
+        $expected = round($reportsNet + array_sum(array_column($items, 'amount')), 2);
 
-        return ['reports_net' => round((float) $reports['net'], 2), 'items' => $items, 'expected' => $expected, 'ledger_net' => $ledgerNet, 'unexplained' => round($ledgerNet - $expected, 2), 'trial' => $trial];
+        return ['reports_net' => round($reportsNet, 2), 'items' => $items, 'expected' => $expected, 'ledger_net' => $ledgerNet, 'unexplained' => round($ledgerNet - $expected, 2), 'trial' => $trial];
     }
 }

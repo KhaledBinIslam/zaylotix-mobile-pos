@@ -139,11 +139,29 @@ class Reports
         // matching what was actually charged on those invoices.
         $vat = (float) (clone $countedSalesQuery)->sum('vat');
 
-        $net = $grossProfit - $exp - $dmg;
+        $net = self::saleProfitOnly(null) ? $grossProfit : $grossProfit - $exp - $dmg;
 
         return compact('grossSales', 'returnsTotal', 'salesAmt', 'cogs', 'grossProfit', 'exp', 'payroll', 'dmg', 'wasteIngredients', 'vat', 'net') + [
             'count' => (clone $countedSalesQuery)->count(),
         ];
+    }
+
+    /**
+     * Feature `khata_sale_profit`: this owner reads "net profit" as what the sales earned, so expense and damage are shown on their own and never
+     * taken off it. Decided here, once, so the Reports page, the Daily Khata, the tables, the exports and the nightly summary cannot disagree.
+     * For several shops it applies only when every one of them has the switch.
+     *
+     * @param  array<int>|null  $shopIds  null = the current shop
+     */
+    public static function saleProfitOnly(?array $shopIds): bool
+    {
+        $current = \App\Support\Tenancy::shop();
+        if ($shopIds === null || ($current && array_map('intval', array_values($shopIds)) === [(int) $current->id])) {
+            return (bool) $current?->hasFeature('khata_sale_profit');
+        }
+        $shops = Shop::withoutGlobalScopes()->whereIn('id', $shopIds)->get();
+
+        return $shops->isNotEmpty() && $shops->every(fn ($s) => $s->hasFeature('khata_sale_profit'));
     }
 
     /**
@@ -190,6 +208,7 @@ class Reports
             ->whereDate('paid_date', '>=', $from)->whereDate('paid_date', '<=', $to)
             ->selectRaw('DATE(paid_date) as d, SUM(net_paid + advance_deduction) as amt')->groupBy('d')->pluck('amt', 'd');
 
+        $saleProfitOnly = self::saleProfitOnly($shopIds);
         $rows = [];
         $totals = ['count' => 0, 'gross_sales' => 0.0, 'returns' => 0.0, 'sales' => 0.0, 'gross_profit' => 0.0, 'expense' => 0.0, 'damage' => 0.0, 'net' => 0.0];
         $end = \Carbon\Carbon::parse($from)->startOfDay();
@@ -207,7 +226,7 @@ class Reports
             $row = [
                 'date' => $k, 'count' => (int) ($s->cnt ?? 0), 'gross_sales' => round($gross, 2), 'returns' => round($ret, 2),
                 'sales' => round($netSales, 2), 'gross_profit' => round($gp, 2), 'expense' => round($exp, 2),
-                'damage' => round($dmg, 2), 'net' => round($gp - $exp - $dmg, 2),
+                'damage' => round($dmg, 2), 'net' => round($saleProfitOnly ? $gp : $gp - $exp - $dmg, 2),
             ];
             $rows[] = $row;
             foreach ($totals as $key => $_) {
@@ -254,7 +273,7 @@ class Reports
         $wasteIngredients = (float) $inRange(IngredientWaste::query())->sum('loss');
         $dmg = (float) $inRange(Damage::query())->sum('loss') + $wasteIngredients;
         $vat = (float) (clone $countedSalesQuery)->sum('vat');
-        $net = $grossProfit - $exp - $dmg;
+        $net = self::saleProfitOnly($shopIds) ? $grossProfit : $grossProfit - $exp - $dmg;
 
         $shopNames = Shop::withoutGlobalScopes()->whereIn('id', $shopIds)->pluck('name', 'id');
         $byBranchRows = (clone $saleQuery)

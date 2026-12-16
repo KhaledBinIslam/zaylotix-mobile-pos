@@ -325,7 +325,9 @@ class PosController extends Controller
 
         // ধাপ ২ (docs/FIX_PLAN.md) — normalized match + typo/phonetic
         // "did you mean" fallback, shared with ProductController::search()
-        $products = \App\Support\ProductSearch::run($base, $q, 50);
+        $products = $q !== '' && \App\Support\ArticleSearch::on()
+            ? $base->whereIn('id', \App\Support\ArticleSearch::ids([Tenancy::id()], $q))->limit(50)->get()
+            : \App\Support\ProductSearch::run($base, $q, 50);
 
         return response()->json(['products' => self::hideCost($products)]);
     }

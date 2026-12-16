@@ -302,6 +302,21 @@ class ExportController extends Controller
     private function plRows(): array
     {
         $stats = Reports::rangeStats('1970-01-01', now()->toDateString());
+        if (Reports::saleProfitOnly(null)) {
+            return [
+                ['Item', 'Amount'],
+                ['Gross Sales', $stats['grossSales']],
+                ['Returns', $stats['returnsTotal']],
+                ['Net Sales', $stats['salesAmt']],
+                ['Cost of Goods', $stats['cogs']],
+                ['Net Profit', $stats['net']],
+                ['VAT', $stats['vat']],
+                ['Counted separately, not taken off net profit:', ''],
+                ['Expenses (including HR payroll)', $stats['exp']],
+                ['  of which HR payroll', $stats['payroll']],
+                ['Damage/Wastage', $stats['dmg']],
+            ];
+        }
 
         return [
             ['Item', 'Amount'],

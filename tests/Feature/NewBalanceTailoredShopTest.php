@@ -157,9 +157,203 @@ class NewBalanceTailoredShopTest extends TestCase
                 ->where('khata.totals.net', fn ($v) => (float) $v === 2000.0)
                 ->where('khata.rows.0.net', fn ($v) => (float) $v === 2000.0)
                 ->where('khata.totals.expense', fn ($v) => (float) $v === 5000.0));
+    }
 
-        // the shared report underneath is untouched
-        $this->assertEquals(-3000, Reports::dailyKhata([$this->shop->id], now()->toDateString(), now()->toDateString())['totals']['net']);
+    /** one sale that earned 2,000 and a 5,000 expense on the same day */
+    private function sellThenSpend(): void
+    {
+        $this->sell([['method' => 'cash', 'amount' => 6000]])->assertOk();
+        Tenancy::set($this->shop->id);
+        \App\Models\Expense::create(['category' => 'daily', 'amount' => 5000, 'date' => now()->toDateString()]);
+    }
+
+    public function test_every_net_profit_is_the_sales_profit_with_the_switch(): void
+    {
+        $this->make();
+        $this->sellThenSpend();
+        $today = now()->toDateString();
+        $ids = [$this->shop->id];
+
+        $this->assertEquals(2000, Reports::rangeStats($today, $today)['net']);
+        $this->assertEquals(5000, Reports::rangeStats($today, $today)['exp']);
+        $this->assertEquals(2000, Reports::combinedRangeStats($ids, $today, $today)['net']);
+        $this->assertEquals(2000, Reports::dailyKhata($ids, $today, $today)['totals']['net']);
+        // the nightly summary runs with no shop switched on, only ids
+        Tenancy::clear();
+        $this->assertEquals(2000, Reports::combinedRangeStats($ids, $today, $today)['net']);
+
+        $this->actingAs($this->owner)->get(route('app.reports'))->assertOk()
+            ->assertInertia(fn ($page) => $page->where('stats.net', fn ($v) => (float) $v === 2000.0));
+    }
+
+    public function test_every_net_profit_still_takes_expense_off_without_the_switch(): void
+    {
+        $this->make(false);
+        $this->sellThenSpend();
+        $today = now()->toDateString();
+        $ids = [$this->shop->id];
+
+        $this->assertEquals(-3000, Reports::rangeStats($today, $today)['net']);
+        $this->assertEquals(-3000, Reports::combinedRangeStats($ids, $today, $today)['net']);
+        $this->assertEquals(-3000, Reports::dailyKhata($ids, $today, $today)['totals']['net']);
+        Tenancy::clear();
+        $this->actingAs($this->owner)->get(route('app.reports'))->assertOk()
+            ->assertInertia(fn ($page) => $page->where('stats.net', fn ($v) => (float) $v === -3000.0));
+    }
+
+    public function test_several_shops_use_the_rule_only_when_all_of_them_have_it(): void
+    {
+        $this->make();
+        $other = $this->shop->replicate();
+        $other->phone = '01900777999';
+        $other->save();
+        Tenancy::clear();
+
+        $this->assertTrue(Reports::saleProfitOnly([$this->shop->id]));
+        $this->assertFalse(Reports::saleProfitOnly([$this->shop->id, $other->id]));
+    }
+
+    public function test_the_accounts_profit_does_not_fall_when_the_owner_takes_cash_out(): void
+    {
+        $this->make();
+        $this->sellThenSpend();
+        $this->shop->fresh()->forceFill(['cash_balance' => -40000])->save();
+        Tenancy::clear();
+
+        $this->actingAs($this->owner)->get(route('app.accounts'))->assertOk()
+            ->assertInertia(fn ($page) => $page->where('retained', fn ($v) => (float) $v === 2000.0));
+    }
+
+    public function test_the_accounts_profit_is_assets_minus_capital_without_the_switch(): void
+    {
+        $this->make(false);
+        $this->sellThenSpend();
+        $this->shop->fresh()->forceFill(['cash_balance' => -400000])->save();
+        Tenancy::clear();
+
+        $this->actingAs($this->owner)->get(route('app.accounts'))->assertOk()
+            ->assertInertia(fn ($page) => $page->where('retained', fn ($v) => (float) $v < 0));
+    }
+
+    public function test_profit_and_loss_shows_net_as_sales_profit_with_expense_listed_apart(): void
+    {
+        $this->make();
+        $this->sellThenSpend();
+        $today = now()->toDateString();
+
+        $rows = app(\App\Support\Tables\ProfitLossTable::class)
+            ->statement([$this->shop->id], ['from' => $today, 'to' => $today], request())['rows'];
+        $totals = array_values(array_filter($rows, fn ($r) => ($r['_kind'] ?? null) === 'total'));
+
+        $this->assertCount(1, $totals);
+        $this->assertEquals(2000, $totals[0]['amount']);
+        $this->assertNotSame('total', end($rows)['_kind'] ?? null);
+    }
+
+    public function test_the_books_still_reconcile_with_the_switch(): void
+    {
+        $this->make();
+        $this->sellThenSpend();
+        $today = now()->toDateString();
+
+        $check = \App\Support\Ledger\Books::check([$this->shop->id], $today, $today);
+
+        $this->assertEquals(-3000, $check['reports_net']);
+    }
+
+    private function articles(): void
+    {
+        Tenancy::set($this->shop->id);
+        foreach (['L-104', 'L-105', 'L-1045', 'L-204'] as $name) {
+            Product::create(['name' => $name, 'price' => 3000, 'cost' => 2000, 'stock' => 5]);
+        }
+        Tenancy::clear();
+    }
+
+    /** @return array<string, string[]> what each search box answers for this text, article names sorted */
+    private function searchEverywhere(string $q): array
+    {
+        $names = fn ($rows) => collect($rows)->pluck('name')->sort()->values()->all();
+        $get = function (string $route) use ($q) {
+            Tenancy::clear();
+
+            return $this->actingAs($this->owner->fresh())->getJson(route($route, ['q' => $q]))->assertOk();
+        };
+        $out = [
+            'top' => $names($get('app.products.search')->json('results')),
+            'pos' => $names($get('app.pos.search')->json('products')),
+            'add' => $names($get('app.shoe.products.suggest')->json('products')),
+        ];
+        foreach (['stock' => ['app.stock', 'products.data'], 'shoeStock' => ['app.shoe.stock', 'articles.data']] as $key => [$route, $path]) {
+            Tenancy::clear();
+            $rows = null;
+            $this->actingAs($this->owner->fresh())->get(route($route, ['q' => $q]))->assertOk()
+                ->assertInertia(function ($page) use (&$rows, $path) {
+                    $rows = data_get($page->toArray()['props'], $path);
+                });
+            $out[$key] = $names($rows);
+        }
+
+        return $out;
+    }
+
+    public function test_an_article_that_does_not_exist_shows_nothing_in_any_search_box(): void
+    {
+        $this->make();
+        $this->articles();
+
+        foreach (['L-106', 'L-999', 'L-304'] as $q) {
+            foreach ($this->searchEverywhere($q) as $where => $found) {
+                $this->assertSame([], $found, $q.' in '.$where);
+            }
+        }
+    }
+
+    public function test_an_article_that_exists_shows_only_itself_in_every_search_box(): void
+    {
+        $this->make();
+        $this->articles();
+
+        foreach ($this->searchEverywhere('L-104') as $where => $found) {
+            $this->assertSame(['L-104'], $found, $where);
+        }
+        foreach ($this->searchEverywhere('l 204') as $where => $found) {
+            if (in_array($where, ['top', 'pos', 'add', 'stock', 'shoeStock'], true)) {
+                $this->assertSame(['L-204'], $found, $where);
+            }
+        }
+    }
+
+    public function test_half_typed_article_lists_what_starts_with_it(): void
+    {
+        $this->make();
+        $this->articles();
+
+        foreach ($this->searchEverywhere('L-10') as $where => $found) {
+            $this->assertSame(['L-104', 'L-1045', 'L-105'], $found, $where);
+        }
+    }
+
+    public function test_a_variant_barcode_still_finds_its_article(): void
+    {
+        $this->make();
+        $this->articles();
+        ProductVariant::withoutGlobalScopes()->whereKey($this->variant->id)->update(['barcode' => '8801234567890']);
+
+        $this->assertSame([$this->product->id], \App\Support\ArticleSearch::ids([$this->shop->id], '8801234567890'));
+    }
+
+    public function test_search_without_the_switch_is_as_it_was(): void
+    {
+        $this->make(false);
+        $this->articles();
+        Tenancy::set($this->shop->id);
+
+        $this->assertFalse(\App\Support\ArticleSearch::on());
+        Tenancy::clear();
+        $found = $this->actingAs($this->owner)->getJson(route('app.products.search', ['q' => 'L-106']))->assertOk()->json('results');
+        $expected = \App\Support\ProductSearch::run(Product::withoutGlobalScopes()->where('shop_id', $this->shop->id), 'L-106', 8)->pluck('id')->all();
+        $this->assertSame($expected, collect($found)->pluck('id')->all());
     }
 
     public function test_daily_khata_without_the_switch_still_takes_expense_off(): void
@@ -271,7 +465,7 @@ class NewBalanceTailoredShopTest extends TestCase
         $this->make(false);
         $keys = $this->shop->features()->pluck('key')->all();
 
-        foreach (['shoe_theme_orange', 'shoe_clean_pos', 'pay_bank_card', 'shoe_free_price', 'khata_sale_profit', 'shoe_label_big', 'shoe_article_prefix', 'shoe_staff_sales'] as $key) {
+        foreach (['shoe_theme_orange', 'shoe_clean_pos', 'pay_bank_card', 'shoe_free_price', 'khata_sale_profit', 'shoe_label_big', 'shoe_article_prefix', 'shoe_staff_sales', 'shoe_strict_search'] as $key) {
             $this->assertNotContains($key, $keys);
         }
     }

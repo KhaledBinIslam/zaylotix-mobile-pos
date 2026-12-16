@@ -136,7 +136,13 @@ class BalanceSheetTable extends StatementTable
 
         $rows[] = ['_kind' => 'total', 'line' => $L('মালিকের নিট সম্পদ (সম্পদ − দায়)', 'Owner\'s equity (assets − liabilities)'), 'amount' => round($f['net'], 2)];
         $rows[] = $line($L('মালিকের দেওয়া পুঁজি', 'Capital put in'), $f['capital'], 'সেটিংসে দেওয়া পুঁজি', 'Capital recorded for the shop');
-        $rows[] = $line($L('জমানো মুনাফা ও অন্যান্য (মিলানো সংখ্যা)', 'Retained profit and other (balancing figure)'), $f['retained'], 'নিট সম্পদ − পুঁজি', 'Equity − capital');
+        if (\App\Support\Reports::saleProfitOnly([(int) $shopIds[0]])) {
+            $sales = (float) \App\Support\Reports::combinedRangeStats([(int) $shopIds[0]], '1970-01-01', now()->toDateString())['grossProfit'];
+            $rows[] = $line($L('পণ্য বিক্রি করে লাভ', 'Profit from sales'), $sales, 'বিক্রি − কেনা দাম', 'Sales − cost of goods');
+            $rows[] = $line($L('স্টক, খরচ, তোলা ও অন্যান্য (মিলানো সংখ্যা)', 'Stock, expenses, drawings and other (balancing figure)'), $f['retained'] - $sales, 'নিট সম্পদ − পুঁজি − বিক্রির লাভ', 'Equity − capital − profit from sales');
+        } else {
+            $rows[] = $line($L('জমানো মুনাফা ও অন্যান্য (মিলানো সংখ্যা)', 'Retained profit and other (balancing figure)'), $f['retained'], 'নিট সম্পদ − পুঁজি', 'Equity − capital');
+        }
 
         return ['rows' => $rows];
     }

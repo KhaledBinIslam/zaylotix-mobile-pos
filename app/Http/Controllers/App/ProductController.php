@@ -34,7 +34,10 @@ class ProductController extends Controller
             return response()->json(['results' => []]);
         }
 
-        $products = \App\Support\ProductSearch::run(Product::query(), $q, 8)
+        $found = \App\Support\ArticleSearch::on()
+            ? Product::whereIn('id', \App\Support\ArticleSearch::ids([Tenancy::id()], $q))->orderBy('name')->limit(8)->get()
+            : \App\Support\ProductSearch::run(Product::query(), $q, 8);
+        $products = $found
             ->map(fn ($p) => ['id' => $p->id, 'name' => $p->name, 'barcode' => $p->barcode, 'price' => $p->price, 'stock' => $p->stock]);
 
         return response()->json(['results' => $products]);
@@ -113,7 +116,9 @@ class ProductController extends Controller
             // cashier/stock-keeper searching wants every match visible,
             // not page 2 of a filtered list. Clearing the search returns
             // to the normal paginated browse below, byte-identical to before.
-            $matches = \App\Support\ProductSearch::run($base, $q, 200);
+            $matches = \App\Support\ArticleSearch::on()
+                ? (clone $base)->whereIn('id', \App\Support\ArticleSearch::ids([Tenancy::id()], $q))->limit(200)->get()
+                : \App\Support\ProductSearch::run($base, $q, 200);
             $products = new \Illuminate\Pagination\LengthAwarePaginator(
                 $matches, $matches->count(), max($matches->count(), 1), 1,
                 ['path' => $request->url(), 'query' => $request->query()]

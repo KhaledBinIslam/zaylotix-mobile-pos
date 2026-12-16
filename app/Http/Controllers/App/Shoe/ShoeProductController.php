@@ -84,7 +84,9 @@ class ShoeProductController extends Controller
             }
         }
 
-        if ($found->filter()->isEmpty()) {
+        if ($found->filter()->isEmpty() && \App\Support\ArticleSearch::on()) {
+            $found = Product::whereIn('id', \App\Support\ArticleSearch::ids([Tenancy::id()], $q))->orderBy('name')->limit(8)->get();
+        } elseif ($found->filter()->isEmpty()) {
             $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $q).'%';
             $found = Product::where(fn ($w) => $w->where('name', 'like', $like)->orWhere('name_en', 'like', $like)->orWhere('barcode', 'like', $like))
                 ->orderByRaw('name = ? desc', [$q])->orderBy('name')->limit(8)->get();

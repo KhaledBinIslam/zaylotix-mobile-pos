@@ -95,7 +95,9 @@ final class StockReport
         if ($f['category_id']) {
             $q->whereIn('p.category_id', self::categoryIds($rootId, $f['category_id']));
         }
-        if ($f['q'] !== '') {
+        if ($f['q'] !== '' && \App\Support\ArticleSearch::on()) {
+            $q->whereIn('p.id', \App\Support\ArticleSearch::ids([$rootId], $f['q']));
+        } elseif ($f['q'] !== '') {
             $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $f['q']).'%';
             $q->where(function ($w) use ($like) {
                 $w->where('p.name', 'like', $like)->orWhere('p.barcode', 'like', $like)

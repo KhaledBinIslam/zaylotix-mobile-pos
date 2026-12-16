@@ -63,7 +63,8 @@ class AccountsController extends Controller
             'liabilities' => $liabilities,
             'netWorth' => $netWorth,
             'capital' => (float) $shop->capital,
-            'retained' => $netWorth - (float) $shop->capital,
+            // with khata_sale_profit the profit is what the sales earned: assets minus capital would fall every time the owner takes cash out
+            'retained' => Reports::saleProfitOnly(null) ? (float) Reports::rangeStats('1970-01-01', now()->toDateString())['grossProfit'] : $netWorth - (float) $shop->capital,
             // expenses recorded + salaries paid through the HR screen (both reduce profit — owner decision 2026-12-03)
             'totalExpenses' => (float) Expense::sum('amount') + Reports::payrollCost(null, '1970-01-01', now()->toDateString()),
             'totalDamage' => (float) Damage::sum('loss') + (float) \App\Models\IngredientWaste::sum('loss'), // products damaged + ingredients thrown away

@@ -66,13 +66,6 @@ class DailyKhataController extends Controller
     private function khata(array $shopIds, string $from, string $to, bool $withCash): array
     {
         $khata = Reports::dailyKhata($shopIds, $from, $to);
-        // feature khata_sale_profit: this owner reads "net profit" as what the sales earned; expense and damage stay in their own column
-        if ($this->saleProfitOnly()) {
-            foreach ($khata['rows'] as $i => $row) {
-                $khata['rows'][$i]['net'] = $row['gross_profit'];
-            }
-            $khata['totals']['net'] = $khata['totals']['gross_profit'];
-        }
         if (! $withCash) {
             return $khata;
         }
@@ -103,11 +96,6 @@ class DailyKhataController extends Controller
             'can_expense' => $user->hasPermission('expenses') && $shop->hasFeature('expenses'),
             'entries' => array_map(fn ($e) => $e + ['branch' => $names->get($e['shop_id'])], $taken['entries']),
         ];
-    }
-
-    private function saleProfitOnly(): bool
-    {
-        return (bool) Tenancy::shop()?->hasFeature('khata_sale_profit');
     }
 
     private function day(?string $value): ?string

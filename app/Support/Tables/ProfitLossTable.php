@@ -92,6 +92,8 @@ class ProfitLossTable extends StatementTable
             ->sortByDesc('amount')->values();
 
         $L = fn (string $bn, string $en) => ['bn' => $bn, 'en' => $en];
+        $saleProfitOnly = Reports::saleProfitOnly($shopIds);
+        $netRow = ['_kind' => 'total', 'line' => $L('নিট মুনাফা (Net profit)', 'Net profit'), 'amount' => round($r['net'], 2), 'pct' => $p($r['net'])];
         $rows = [
             ['_kind' => 'head', 'line' => $L('আয়', 'Revenue')],
             ['_indent' => 1, 'line' => $L('মোট বিক্রি', 'Gross sales'), 'amount' => round($r['grossSales'], 2), 'pct' => $p($r['grossSales'])],
@@ -102,8 +104,11 @@ class ProfitLossTable extends StatementTable
             ['_indent' => 1, 'line' => $L('বাদ: খাবার ও পণ্যের খরচ (COGS)', 'Less: food & goods cost (COGS)'), 'amount' => round($r['cogs'], 2), 'pct' => $p($r['cogs'])],
             ['_kind' => 'sub', 'line' => $L('মোট মুনাফা (Gross profit)', 'Gross profit'), 'amount' => round($r['grossProfit'], 2), 'pct' => $p($r['grossProfit'])],
 
-            ['_kind' => 'head', 'line' => $L('পরিচালন খরচ', 'Operating expenses')],
         ];
+        if ($saleProfitOnly) {
+            $rows[] = $netRow;
+        }
+        $rows[] = ['_kind' => 'head', 'line' => $saleProfitOnly ? $L('খরচ — আলাদা হিসাব, নিট লাভ থেকে কাটা হয়নি', 'Expenses — counted separately, not taken off net profit') : $L('পরিচালন খরচ', 'Operating expenses')];
         foreach ($categories as $c) {
             $rows[] = ['_indent' => 1, 'line' => $c['category'], 'amount' => $c['amount'], 'pct' => $p($c['amount'])];
         }
@@ -120,7 +125,9 @@ class ProfitLossTable extends StatementTable
         $rows[] = ['_indent' => 1, 'line' => $L('নষ্ট / মেয়াদোত্তীর্ণ পণ্য', 'Damaged / expired products'), 'amount' => round($r['dmg'] - $r['wasteIngredients'], 2), 'pct' => $p($r['dmg'] - $r['wasteIngredients'])];
         $rows[] = ['_indent' => 1, 'line' => $L('নষ্ট হওয়া কাঁচামাল (উপাদান)', 'Ingredient wastage'), 'amount' => round($r['wasteIngredients'], 2), 'pct' => $p($r['wasteIngredients'])];
         $rows[] = ['_kind' => 'sub', 'line' => $L('মোট নষ্ট / ক্ষতি (Damage & wastage)', 'Damage & wastage'), 'amount' => round($r['dmg'], 2), 'pct' => $p($r['dmg'])];
-        $rows[] = ['_kind' => 'total', 'line' => $L('নিট মুনাফা (Net profit)', 'Net profit'), 'amount' => round($r['net'], 2), 'pct' => $p($r['net'])];
+        if (! $saleProfitOnly) {
+            $rows[] = $netRow;
+        }
 
         return ['rows' => $rows];
     }

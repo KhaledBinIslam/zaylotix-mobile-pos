@@ -27,6 +27,7 @@ import { buildOfflineSaleSnapshot } from '@/support/offlineSaleSnapshot';
 import { buildReceiptWhatsAppText, whatsAppUrlFor } from '@/support/receiptMessage';
 import { variantPriceBounds, variantStockTotal, colorGroups } from '@/support/productDisplay';
 import { normalizeSearch } from '@/support/searchNormalize';
+import { strictArticleFilter } from '@/support/strictArticleSearch';
 import { bestMatchTier, levenshtein } from '@/support/searchMatch';
 import { usePermissions } from '@/composables/usePermissions';
 import { scanBoxSize } from '@/support/scanBoxSize';
@@ -319,14 +320,17 @@ const normalizedCatalog = computed(() => props.products.map((p) => ({
 // defineProps above) — searchResults (kept live by the watcher above)
 // already applied this exact same normalized match server-side (or via
 // the offline fallback), so it's used as-is here.
+// feature shoe_strict_search: an article that does not exist shows nothing at all, never a look-alike
+const strictSearch = computed(() => features.value.includes('shoe_strict_search'));
 const filtered = computed(() => {
-    if (props.catalogMode === 'search') return searchResults.value;
+    if (props.catalogMode === 'search') return strictSearch.value ? strictArticleFilter(searchResults.value, q.value) : searchResults.value;
 
     // a parent category includes its sub-categories ("Shoe" = every kind
     // of shoe — SEAMAN Phase 2); a flat shop's set is just {id}, so the
     // match is the same === it always was
     const inCategory = normalizedCatalog.value.filter(({ product: p }) => cat.value === 'all' || catFamilyIds.value.has(p.category_id));
     if (!q.value) return inCategory.map(({ product }) => product);
+    if (strictSearch.value) return strictArticleFilter(inCategory.map(({ product }) => product), q.value);
 
     const normalizedQ = normalizeSearch(q.value);
 
@@ -347,7 +351,7 @@ const filtered = computed(() => {
 // tier-gated), capped so a genuinely unrelated query suggests nothing
 // instead of a random "closest" product that isn't actually close.
 const didYouMeanSuggestions = computed(() => {
-    if (props.catalogMode === 'search' || filtered.value.length || !q.value.trim()) return [];
+    if (strictSearch.value || props.catalogMode === 'search' || filtered.value.length || !q.value.trim()) return [];
 
     const normalizedQ = normalizeSearch(q.value);
     const maxDistance = Math.max(3, Math.ceil(normalizedQ.length * 0.6));
@@ -2087,7 +2091,7 @@ useKeyboardShortcuts({
                     </div>
                 </div>
                 <div v-else class="empty">
-                    <div class="big">🔍</div>{{ t('pos.notFound') }}
+                    <div class="big">🔍</div><span data-test="pos-not-found">{{ strictSearch && q.trim() ? t('pos.noArticle', { q: q.trim() }) : t('pos.notFound') }}</span>
                     <div v-if="didYouMeanSuggestions.length" style="margin-top:12px">
                         <div style="font-size:12px;color:var(--dim);margin-bottom:6px">{{ t('pos.didYouMean') }}</div>
                         <button v-for="s in didYouMeanSuggestions" :key="s.id" type="button" class="btn ghost sm" style="margin:0 4px 6px" @click="q = s.name">{{ s.emoji }} {{ s.name }}</button>

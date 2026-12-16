@@ -109,7 +109,7 @@ function saveVariantDefaults() {
 
         <div class="sechead"><h2>{{ t('acc.capital') }}</h2></div>
         <div class="row"><div class="ava">🤝</div><div class="mid"><b>{{ t('acc.ownerCapital') }}</b></div><div class="end"><b>{{ money(capital) }}</b></div></div>
-        <div class="row"><div class="ava">📊</div><div class="mid"><b>{{ t('acc.retainedProfit') }}</b></div><div class="end"><b>{{ money(retained) }}</b></div></div>
+        <div class="row"><div class="ava">📊</div><div class="mid"><b>{{ t(features.includes('khata_sale_profit') ? 'acc.saleProfit' : 'acc.retainedProfit') }}</b></div><div class="end"><b data-test="acc-profit">{{ money(retained) }}</b></div></div>
 
         <div class="sechead"><h2>{{ t('acc.damageReturn') }}</h2></div>
         <div class="row"><div class="ava">🗑</div><div class="mid"><b>{{ t('acc.damage') }}</b></div><div class="end"><b style="color:var(--rose)">{{ money(totalDamage) }}</b></div></div>
