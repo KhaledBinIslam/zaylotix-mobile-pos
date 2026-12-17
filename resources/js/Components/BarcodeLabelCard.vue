@@ -134,7 +134,7 @@ async function render() {
     // block that grew. Card padding (221) and this margin both cut too,
     // so the net footprint lands smaller than the pre-fontSize-bump
     // original, not just "compensated back to even."
-    const opts = { format: 'CODE128', height: isBig.value ? 19 : 20, fontSize: 11, fontOptions: 'bold', margin: isBig.value ? 0 : 1, displayValue, text: props.label.barcode };
+    const opts = { format: 'CODE128', height: isBig.value ? 17 : 20, fontSize: 11, fontOptions: 'bold', margin: isBig.value ? 0 : 1, displayValue, text: props.label.barcode };
 
     // Phase 41 thermal mode — a fixed whole-dot module width (2 dots =
     // 0.25mm at 203dpi, 1 dot if the value is long), NEVER the fractional
@@ -156,7 +156,7 @@ async function render() {
             // stack pushed the price off the sticker's bottom. Smaller but
             // complete beats bigger but cut; the scale:3 supersampled
             // capture keeps 8px legible on the thermal head.
-            JsBarcode(el, encoded, { ...opts, margin: 0, height: isBig.value ? 22 : mmToPx(THERMAL_BAR_HEIGHT_MM), fontSize: 8, width: mmToPx(fit.moduleMm) });
+            JsBarcode(el, encoded, { ...opts, margin: 0, height: isBig.value ? 20 : mmToPx(THERMAL_BAR_HEIGHT_MM), fontSize: 8, width: mmToPx(fit.moduleMm) });
         } catch (e) { /* invalid barcode value for CODE128 — leave blank */ }
         return;
     }
@@ -232,7 +232,10 @@ watch(() => [props.label.name, props.label.variantLabel, props.label.price, prop
         <div v-if="isDetailed && headerText" class="label-site">{{ headerText }}</div>
         <template v-if="isBig">
             <div v-if="settings.show_shop_name && headerText" class="label-big label-big-head">{{ headerText }}</div>
-            <div v-if="label.name" class="label-big label-big-article">{{ label.name }}</div>
+            <div v-if="label.name || label.variantLabel" class="label-big label-big-detail">
+                <span v-if="label.name">{{ label.name }}</span>
+                <span v-if="label.variantLabel">{{ label.variantLabel }}</span>
+            </div>
         </template>
         <div v-if="!isDetailed && !isBig && settings.show_shop_name && headerText" class="label-head">
             <div ref="headerEl" class="label-shop" :style="{ fontSize: headerFontSize + 'px' }">{{ headerText }}</div>
@@ -252,7 +255,6 @@ watch(() => [props.label.name, props.label.variantLabel, props.label.price, prop
         <div v-if="barcodeWarn === 'overflow'" class="label-warn no-print">⚠ বারকোডটি এই লেবেলের জন্য খুব লম্বা — ছাপা হয়নি</div>
         <div v-else-if="thermal && barcodeWarn === 'onedot'" class="label-warn no-print">⚠ লম্বা বারকোড — সরু বারে ছাপা হবে, স্ক্যান টেস্ট করে নিন</div>
         <svg :id="domId"></svg>
-        <div v-if="isBig && label.variantLabel" class="label-big label-big-variant">{{ label.variantLabel }}</div>
         <template v-if="isDetailed">
             <div class="label-name">{{ label.name }}</div>
             <div class="label-variant">{{ (label.brandName || 'Brand: Nil') + (label.variantLabel ? '  |  Size: ' + label.variantLabel : '') }}</div>
@@ -336,10 +338,11 @@ watch(() => [props.label.name, props.label.variantLabel, props.label.price, prop
 .label-card.big { --bk: 1; padding: 2px 3px; justify-content: safe center; }
 .label-card.big > * { flex-shrink: 0; }
 .label-big { font-weight: 900; color: #000; line-height: 1.02; max-width: 100%; }
-.label-big-head, .label-big-article { font-size: calc(21px * var(--bk)); }
+.label-big-head, .label-big-detail { font-size: calc(21px * var(--bk)); }
 .label-big-head { white-space: nowrap; overflow: hidden; width: 100%; }
-.label-big-article { overflow-wrap: anywhere; }
-.label-big-variant { font-size: calc(16px * var(--bk)); }
+/* article and size/colour share a line while they fit; otherwise size/colour moves down whole, still above the bars */
+.label-big-detail { display: flex; flex-wrap: wrap; justify-content: center; column-gap: .35em; width: 100%; }
+.label-big-detail span { max-width: 100%; overflow-wrap: anywhere; }
 .label-card.big svg { margin: 1px auto; }
 .label-card.big .label-price { margin-top: 0; line-height: 1.02; font-weight: 900; }
 .label-card.big .label-price-disc, .label-card.big .label-price-disc.tk { font-size: calc(23px * var(--bk)); }

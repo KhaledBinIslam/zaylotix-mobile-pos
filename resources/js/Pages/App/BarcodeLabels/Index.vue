@@ -671,7 +671,7 @@ function drawnThermalCanvas(label, targetW, targetH, JsBarcode) {
             // big template: the same whole-dot fit, shorter so the big text lines and the price have room
             const isBig = settings.value.template === 'big';
             const detail = isDetailed || isBig ? detailedBarcodeDots(encoded, targetW, targetH) : null;
-            if (isBig && detail) detail.heightDots = Math.round(targetH * 0.22);
+            if (isBig && detail) detail.heightDots = Math.round(targetH * 0.2);
             const fit = thermalModuleWidth(encoded, sizeMm.value.width - 5);
             if (detail ? !detail.fits : !fit.fits) return { reason: `বারকোড লেবেলে আঁটে না (${(detail || fit).modules} মডিউল)` };
 

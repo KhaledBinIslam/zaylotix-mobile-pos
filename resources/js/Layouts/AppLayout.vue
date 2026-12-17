@@ -519,7 +519,7 @@ const mobileNavSlots = computed(() => {
         <!-- desktop sidebar (web view) — hidden on phone/APK widths, where the
              bottom tab bar below is used instead -->
         <aside class="zx-side hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 lg:sticky lg:top-0 lg:h-screen">
-            <div class="p-5 border-b zx-side-sep flex items-center gap-2">
+            <Link :href="route('app.home')" :aria-label="t('nav.home')" class="p-5 border-b zx-side-sep flex items-center gap-2" style="color:inherit;text-decoration:none" data-test="home-side">
                 <!-- a shop's own uploaded logo (More → logo) takes priority here
                      over the platform's own brand mark — this header is the one
                      place a shop is "branded" in daily use, unlike receipts/
@@ -532,7 +532,7 @@ const mobileNavSlots = computed(() => {
                     <div class="font-extrabold text-base leading-tight zx-side-brand">{{ shoeQuick ? shoeBrand : 'Zaylotix POS' }}</div>
                     <div class="text-[12px] zx-side-dim leading-tight" v-if="shop && !shoeNameOnce">{{ shop.name }}</div>
                 </div>
-            </div>
+            </Link>
 
             <div v-if="branches" class="px-3 pt-3">
                 <select :value="shop?.id" style="font-size:12.5px;margin:0" @change="switchBranch">
@@ -606,13 +606,15 @@ const mobileNavSlots = computed(() => {
                     <button v-if="mobileDrawerEnabled" type="button" class="topbtn" style="margin-right:8px" data-test="drawer-open" :aria-label="t('nav.menu')" @click="drawerOpen = true">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" style="width:18px;height:18px"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
                     </button>
-                    <img v-if="shop?.logo_url" :src="shop.logo_url" style="width:32px;height:32px;object-fit:contain;border-radius:var(--radius-sm);flex:0 0 auto">
-                    <span v-else-if="shoeQuick" class="vm-monogram" aria-hidden="true">{{ (shoeBrand || '?').trim().charAt(0).toUpperCase() }}</span>
-                    <img v-else-if="platformLogoUrl" :src="platformLogoUrl" style="width:32px;height:32px;object-fit:contain;border-radius:var(--radius-sm);flex:0 0 auto">
-                    <ZaylotixMark v-else :size="32" />
+                    <Link :href="route('app.home')" :aria-label="t('nav.home')" style="display:flex;flex:0 0 auto;color:inherit;text-decoration:none" data-test="home-logo">
+                        <img v-if="shop?.logo_url" :src="shop.logo_url" style="width:32px;height:32px;object-fit:contain;border-radius:var(--radius-sm);flex:0 0 auto">
+                        <span v-else-if="shoeQuick" class="vm-monogram" aria-hidden="true">{{ (shoeBrand || '?').trim().charAt(0).toUpperCase() }}</span>
+                        <img v-else-if="platformLogoUrl" :src="platformLogoUrl" style="width:32px;height:32px;object-fit:contain;border-radius:var(--radius-sm);flex:0 0 auto">
+                        <ZaylotixMark v-else :size="32" />
+                    </Link>
                     <div class="btitle">
-                        <b style="font-size:15.5px;display:block;line-height:1.15">{{ shoeQuick ? shoeBrand : 'Zaylotix POS' }}</b>
-                        <span style="font-size:11px" class="btitle-sub" v-if="shop && !branches && !shoeNameOnce">{{ shop.name }} • {{ shop.area }}</span>
+                        <b style="font-size:15.5px;display:block;line-height:1.15"><Link :href="route('app.home')" style="color:inherit;text-decoration:none" data-test="home-name">{{ shoeQuick ? shoeBrand : 'Zaylotix POS' }}</Link></b>
+                        <span style="font-size:11px" class="btitle-sub" v-if="shop && !branches && !shoeNameOnce"><Link :href="route('app.home')" style="color:inherit;text-decoration:none">{{ shop.name }} • {{ shop.area }}</Link></span>
                         <select v-if="branches" :value="shop?.id" style="font-size:11px;margin:2px 0 0;padding:2px 6px;height:auto" @change="switchBranch">
                             <option v-for="b in branches" :key="b.id" :value="b.id">🏬 {{ b.name }}{{ b.area ? ' — ' + b.area : '' }}</option>
                         </select>
@@ -723,10 +725,12 @@ const mobileNavSlots = computed(() => {
         <div class="zx-drawer-scrim lg:hidden" data-test="drawer-scrim" @click="drawerOpen = false"></div>
         <aside class="zx-side zx-drawer lg:hidden" data-test="drawer" role="dialog" :aria-label="t('nav.menu')">
             <div class="p-4 border-b zx-side-sep flex items-center gap-2">
-                <img v-if="shop?.logo_url" :src="shop.logo_url" class="w-[34px] h-[34px] object-contain rounded-lg shrink-0">
-                <ZaylotixMark v-else :size="34" />
+                <Link :href="route('app.home')" :aria-label="t('nav.home')" style="display:flex;flex:0 0 auto;color:inherit;text-decoration:none">
+                    <img v-if="shop?.logo_url" :src="shop.logo_url" class="w-[34px] h-[34px] object-contain rounded-lg shrink-0">
+                    <ZaylotixMark v-else :size="34" />
+                </Link>
                 <div style="min-width:0;flex:1">
-                    <div class="font-extrabold text-base leading-tight zx-side-brand">{{ shoeQuick ? shoeBrand : (shop?.name || 'Zaylotix POS') }}</div>
+                    <div class="font-extrabold text-base leading-tight zx-side-brand"><Link :href="route('app.home')" style="color:inherit;text-decoration:none">{{ shoeQuick ? shoeBrand : (shop?.name || 'Zaylotix POS') }}</Link></div>
                     <div class="text-[12px] zx-side-dim leading-tight" v-if="shop && !shoeQuick">{{ [shop.area, user?.name].filter(Boolean).join(' • ') }}</div>
                 </div>
                 <button type="button" class="zx-drawer-x" data-test="drawer-close" :aria-label="t('nav.menuClose')" @click="drawerOpen = false">✕</button>

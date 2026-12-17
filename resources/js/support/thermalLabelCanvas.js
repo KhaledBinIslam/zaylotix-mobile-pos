@@ -319,9 +319,8 @@ function drawDetailedLabel(canvas, { label, settings, headerText, barcodeCanvas 
  * The 'big' sticker (feature shoe_label_big, New Balance on 50 × 30 mm). Top to bottom, centred:
  *
  *   New Balance        shop name
- *   L-104              article   — right under the name, the same size as it; a long one continues on a second line
- *   BARCODE            bars only, no ZV code under them
- *   38, Black          size + colour
+ *   L-104  38, Black   article, then size + colour, the same size as the name; when they do not fit on one line, size + colour take the next one
+ *   BARCODE            bars only, no ZV code under them; all the text except the price is ABOVE them
  *   ৳1450              price     — the biggest line
  *
  * Sizes scale off the label height; when the lines do not fit the height they all give way together (the bars never do).
@@ -353,7 +352,7 @@ export function wrapInTwo(measure, text, maxWidth) {
 }
 
 /** Font size of each kind of line, as a share of the label height. */
-const BIG_SIZES = { head: 0.185, article: 0.185, variant: 0.145, price: 0.2 };
+const BIG_SIZES = { head: 0.185, price: 0.2 };
 
 function drawBigLabel(canvas, { label, settings, headerText, barcodeCanvas }) {
     const ctx = canvas.getContext('2d');
@@ -378,26 +377,28 @@ function drawBigLabel(canvas, { label, settings, headerText, barcodeCanvas }) {
 
     const source = bigLabelLines(label, settings, headerText);
     const head = source.find((l) => l.slot === 'head');
-    const article = source.find((l) => l.slot === 'article');
+    const wrapped = source.filter((l) => l.slot === 'article' || l.slot === 'variant');
 
-    // name and article share one size; the article takes a second line before it gives up any size
-    let pair = Math.round(H * BIG_SIZES.head);
-    if (head) pair = fit(head.text, pair);
-    let articleLines = [];
-    if (article) {
-        const at = (size) => wrapInTwo((t) => widthAt(t)(size), article.text, usable);
-        articleLines = at(pair);
-        while (pair > 6 && articleLines.some((t) => widthAt(t)(pair) > usable)) {
-            pair -= 1;
-            articleLines = at(pair);
-        }
+    // name, article and size/colour share one size; article and size/colour take a second line before they give up any size
+    let shared = Math.round(H * BIG_SIZES.head);
+    if (head) shared = fit(head.text, shared);
+    const at = (size) => {
+        const oneLine = wrapped.map((l) => l.text).join('  ');
+        if (wrapped.length > 1 && widthAt(oneLine)(size) <= usable) return [{ slot: 'article', text: oneLine }];
+
+        return wrapped.flatMap((l) => wrapInTwo((t) => widthAt(t)(size), l.text, usable).map((text) => ({ slot: l.slot, text })));
+    };
+    let body = at(shared);
+    while (shared > 6 && body.some((l) => widthAt(l.text)(shared) > usable)) {
+        shared -= 1;
+        body = at(shared);
     }
 
     const lines = [];
-    if (head) lines.push({ slot: 'head', text: head.text, size: pair });
-    for (const text of articleLines) lines.push({ slot: 'article', text, size: pair });
-    for (const l of source.filter((x) => x.slot === 'variant' || x.slot === 'price')) {
-        lines.push({ ...l, size: fit(l.text, Math.round(H * BIG_SIZES[l.slot] * (l.strike ? 0.6 : 1))) });
+    if (head) lines.push({ slot: 'head', text: head.text, size: shared });
+    for (const l of body) lines.push({ ...l, size: shared });
+    for (const l of source.filter((x) => x.slot === 'price')) {
+        lines.push({ ...l, size: fit(l.text, Math.round(H * BIG_SIZES.price * (l.strike ? 0.6 : 1))) });
     }
 
     const count = lines.length + (hasBars ? 1 : 0);
@@ -423,7 +424,7 @@ function drawBigLabel(canvas, { label, settings, headerText, barcodeCanvas }) {
         }
         y += line.size + gap;
     };
-    const aboveBars = (l) => l.slot === 'head' || l.slot === 'article';
+    const aboveBars = (l) => l.slot !== 'price';
 
     lines.filter(aboveBars).forEach(drawLine);
     if (hasBars) {
