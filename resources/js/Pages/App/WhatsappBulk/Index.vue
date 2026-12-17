@@ -35,7 +35,7 @@ function clearSelection() {
     selected.value = {};
 }
 
-const form = useForm({ send_type: 'template', template_name: '', language_code: 'bn', message: '', customer_ids: [] });
+const form = useForm({ send_type: 'template', template_name: '', language_code: 'bn', template_text: '', message: '', customer_ids: [] });
 
 function send() {
     form.customer_ids = Object.keys(selected.value).filter((id) => selected.value[id]).map(Number);
@@ -146,6 +146,11 @@ function saveImport() {
                 <div class="field">
                     <label>{{ t('whatsappBulk.languageCodeLabel') }}</label>
                     <input v-model="form.language_code" placeholder="bn">
+                </div>
+                <div class="field">
+                    <label>{{ t('whatsappBulk.templateTextLabel') }} <span style="color:var(--dim);font-weight:400">{{ t('whatsappBulk.templateTextHint') }}</span></label>
+                    <textarea v-model="form.template_text" rows="3" maxlength="600" data-test="wa-template-text"></textarea>
+                    <div v-if="form.errors.template_text" style="color:var(--rose);font-size:12px;margin-top:6px">{{ form.errors.template_text }}</div>
                 </div>
             </template>
             <template v-else>

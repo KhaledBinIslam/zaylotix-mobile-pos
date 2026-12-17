@@ -16,6 +16,7 @@ import { useOfflineCatalog } from '@/composables/useOfflineCatalog';
 import { fetchWithSessionRetry } from '@/support/fetchWithSessionRetry';
 import { buildOfflineSaleSnapshot } from '@/support/offlineSaleSnapshot';
 import { buildReceiptWhatsAppText, whatsAppUrlFor } from '@/support/receiptMessage';
+import { useInvoiceWhatsapp } from '@/composables/useInvoiceWhatsapp';
 import { variantPriceBounds, variantStockTotal } from '@/support/productDisplay';
 import { normalizeSearch } from '@/support/searchNormalize';
 import { bestMatchTier, levenshtein } from '@/support/searchMatch';
@@ -827,6 +828,7 @@ watch([receiptOpen, lastSale], ([open, sale]) => { if (open && sale && showBluet
 // Mirrors ReceiptMemo.vue's printed memo field-for-field (same
 // memo_settings toggles) — see Sales/Show.vue's identical function for the
 // full reasoning.
+const invoiceWhatsapp = useInvoiceWhatsapp();
 function sendMemoWA() {
     const s = lastSale.value;
     if (!s) return;
@@ -837,6 +839,7 @@ function sendMemoWA() {
         toast(t('pos.whatsappNeedsInternet'));
         return;
     }
+    if (invoiceWhatsapp.send(s)) return;
     window.open(whatsAppUrlFor(s, buildReceiptWhatsAppText(shop.value, s, t)), '_blank');
 }
 </script>

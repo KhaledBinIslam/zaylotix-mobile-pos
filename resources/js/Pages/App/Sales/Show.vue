@@ -12,6 +12,7 @@ import { canBluetoothPrintMemo } from '@/support/bluetoothMemoPrint';
 import { useMemoBluetooth } from '@/composables/useMemoBluetooth';
 import MemoBluetoothNote from '@/Components/MemoBluetoothNote.vue';
 import { buildReceiptWhatsAppText, whatsAppUrlFor } from '@/support/receiptMessage';
+import { useInvoiceWhatsapp } from '@/composables/useInvoiceWhatsapp';
 
 const props = defineProps({ sale: Object, collectedTotal: Number, hasReturn: Boolean, returned: Object, returns: { type: Array, default: () => [] } });
 
@@ -110,7 +111,9 @@ function createInstallmentPlan() {
 // Now just calls the one shared builder, same as Pos/Index.vue and
 // Clothing/Pos.vue already do, so there's exactly one place that decides
 // what a memo's WhatsApp text looks like.
+const invoiceWhatsapp = useInvoiceWhatsapp();
 function sendMemoWA() {
+    if (invoiceWhatsapp.send(props.sale)) return;
     const text = buildReceiptWhatsAppText(shop.value, props.sale);
     window.open(whatsAppUrlFor(props.sale, text), '_blank');
 }

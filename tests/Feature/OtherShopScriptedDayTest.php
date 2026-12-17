@@ -96,6 +96,9 @@ class OtherShopScriptedDayTest extends TestCase
         });
         $norm = fn ($v) => json_decode(json_encode($v, JSON_UNESCAPED_UNICODE), true);
         unset($labelProps['csrf_token'], $labelProps['assetVersion']);
+        // shared on every page since the WhatsApp memo work; for a shop without that switch it must be off
+        $this->assertFalse($labelProps['whatsappInvoiceApi']);
+        unset($labelProps['whatsappInvoiceApi']);
 
         $snapshot = [
             'rows' => $this->rows(),

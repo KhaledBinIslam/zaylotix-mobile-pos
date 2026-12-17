@@ -60,6 +60,10 @@ class HandleInertiaRequests extends Middleware
                 ? ['adminName' => Admin::find($request->session()->get('impersonating_admin_id'))?->name]
                 : null,
             'features' => fn () => $shopUser ? Tenancy::shop()?->featureKeys()->values() : [],
+            // true only when a memo can really go out through the Cloud API right now; otherwise the memo button keeps opening wa.me
+            'whatsappInvoiceApi' => fn () => $shopUser
+                && Tenancy::shop()?->hasFeature('whatsapp_api_invoice')
+                && \App\Support\WhatsappInvoice::credentialsFor(Tenancy::id()) !== null,
             // admin-managed per-screen "how do I do this" hints -- keyed by
             // screen_key so HowToHint.vue can look its own up; a screen with
             // nothing set here just renders nothing, see ScreenGuide/admin panel

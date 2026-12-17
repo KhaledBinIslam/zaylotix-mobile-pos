@@ -318,7 +318,7 @@ function disconnectGateway(provider) {
 // there's only one WhatsApp Cloud API. ---
 const waSheet = ref(false);
 const waConfigured = ref(null);
-const waForm = useForm({ phone_number_id: '', access_token: '', waba_id: '' });
+const waForm = useForm({ phone_number_id: '', access_token: '', waba_id: '', invoice_template: '', invoice_language: 'en' });
 const waTestForm = useForm({ phone: '' });
 function openWaSheet() {
     waSheet.value = true;
@@ -929,6 +929,16 @@ onMounted(() => {
                 <label>WABA ID <span style="color:var(--dim);font-weight:400">{{ t('stock.optional') }}</span></label>
                 <input v-model="waForm.waba_id">
             </div>
+            <template v-if="features.includes('whatsapp_api_invoice')">
+                <div class="field">
+                    <label>{{ t('more.whatsappInvoiceTemplate') }}</label>
+                    <input v-model="waForm.invoice_template" placeholder="invoice_memo">
+                </div>
+                <div class="field">
+                    <label>{{ t('whatsappBulk.languageCodeLabel') }}</label>
+                    <input v-model="waForm.invoice_language" placeholder="en">
+                </div>
+            </template>
             <div style="font-size:11px;color:var(--dim);margin-bottom:12px">{{ t('more.whatsappSecretHint') }}</div>
             <button class="btn" :disabled="waForm.processing" @click="saveWa">{{ waForm.processing ? '...' : t('stock.save') }}</button>
             <button class="btn ghost" style="margin-top:10px" @click="waSheet = false">{{ t('common.cancel') }}</button>

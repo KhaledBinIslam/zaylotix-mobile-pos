@@ -35,6 +35,8 @@ class WhatsappCredentialController extends Controller
             'phone_number_id' => ['required', 'string'],
             'access_token' => ['required', 'string'],
             'waba_id' => ['nullable', 'string'],
+            'invoice_template' => ['nullable', 'string', 'max:255'],
+            'invoice_language' => ['nullable', 'string', 'max:10'],
         ]);
 
         WhatsappCredential::updateOrCreate(

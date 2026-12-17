@@ -216,6 +216,8 @@ class WhatsappBulkController extends Controller
             'send_type' => ['required', 'in:template,text'],
             'template_name' => ['required_if:send_type,template', 'nullable', 'string'],
             'language_code' => ['nullable', 'string'],
+            // fills the template's {{2}}, for a template approved as "name + the day's offer"
+            'template_text' => ['nullable', 'string', 'max:600'],
             'message' => ['required_if:send_type,text', 'nullable', 'string', 'max:1000'],
             'customer_ids' => ['required', 'array', 'min:1'],
             'customer_ids.*' => ['integer'],
@@ -246,30 +248,39 @@ class WhatsappBulkController extends Controller
             $imageUrl = Storage::disk('public')->url($path);
         }
 
-        $api = new WhatsappCloudApi;
-        $sent = 0;
-        $failed = 0;
+        // the log row exists before the first message leaves and is updated per batch, so a send that
+        // gets cut off still shows how far it got instead of looking like it never ran
+        ignore_user_abort(true);
+        @set_time_limit(300);
 
-        foreach ($customers as $customer) {
-            $result = match (true) {
-                $data['send_type'] === 'template' => $api->sendTemplate($credential->credentials, $customer->phone, $data['template_name'], $data['language_code'] ?? 'bn', [$customer->name]),
-                $imageUrl !== null => $api->sendImage($credential->credentials, $customer->phone, $imageUrl, $data['message'] ?? ''),
-                default => $api->sendText($credential->credentials, $customer->phone, $data['message']),
-            };
-
-            $result['ok'] ? $sent++ : $failed++;
-        }
-
-        WhatsappBulkLog::create([
+        $templateText = trim(preg_replace('/\s+/u', ' ', (string) ($data['template_text'] ?? '')));
+        $log = WhatsappBulkLog::create([
             'shop_id' => $shopId,
             'user_id' => Auth::guard('web')->id(),
             'send_type' => $data['send_type'],
             'template_name' => $data['template_name'] ?? null,
-            'message' => $data['message'] ?? ($data['template_name'] ?? null),
+            'message' => $data['message'] ?? ($templateText !== '' ? $templateText : ($data['template_name'] ?? null)),
             'recipients_count' => $customers->count(),
-            'sent_count' => $sent,
-            'failed_count' => $failed,
+            'sent_count' => 0,
+            'failed_count' => 0,
         ]);
+
+        $api = new WhatsappCloudApi;
+        $sent = 0;
+        $failed = 0;
+
+        foreach ($customers->chunk(20) as $batch) {
+            $payloads = $batch->values()->map(fn (Customer $customer) => match (true) {
+                $data['send_type'] === 'template' => $api->templatePayload($customer->phone, $data['template_name'], $data['language_code'] ?? 'bn', $templateText !== '' ? [$customer->name, $templateText] : [$customer->name]),
+                $imageUrl !== null => $api->imagePayload($customer->phone, $imageUrl, $data['message'] ?? ''),
+                default => $api->textPayload($customer->phone, $data['message']),
+            })->all();
+
+            $result = $api->sendMany($credential->credentials, $payloads);
+            $sent += $result['sent'];
+            $failed += $result['failed'];
+            $log->update(['sent_count' => $sent, 'failed_count' => $failed]);
+        }
 
         return back()->with('success', "{$sent} জনকে পাঠানো হয়েছে".($failed > 0 ? ", {$failed} জনকে পাঠানো যায়নি" : '').'।');
     }

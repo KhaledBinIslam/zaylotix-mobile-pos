@@ -25,6 +25,7 @@ import { fetchWithSessionRetry } from '@/support/fetchWithSessionRetry';
 import { isStaleAutoFill } from '@/support/customerAutoFill';
 import { buildOfflineSaleSnapshot } from '@/support/offlineSaleSnapshot';
 import { buildReceiptWhatsAppText, whatsAppUrlFor } from '@/support/receiptMessage';
+import { useInvoiceWhatsapp } from '@/composables/useInvoiceWhatsapp';
 import { variantPriceBounds, variantStockTotal, colorGroups } from '@/support/productDisplay';
 import { normalizeSearch } from '@/support/searchNormalize';
 import { strictArticleFilter } from '@/support/strictArticleSearch';
@@ -1474,6 +1475,7 @@ watch([receiptOpen, lastSale], ([open, sale]) => { if (open && sale && showBluet
 // memo_settings toggles) — see Sales/Show.vue's identical function for the
 // full reasoning on why this got this much longer than the old
 // shop-name/items/total-only version.
+const invoiceWhatsapp = useInvoiceWhatsapp();
 function sendMemoWA() {
     const s = lastSale.value;
     if (!s) return;
@@ -1488,6 +1490,7 @@ function sendMemoWA() {
         toast(t('pos.whatsappNeedsInternet'));
         return;
     }
+    if (invoiceWhatsapp.send(s)) return;
     window.open(whatsAppUrlFor(s, buildReceiptWhatsAppText(shop.value, s, t)), '_blank');
 }
 

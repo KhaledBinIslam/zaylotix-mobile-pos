@@ -94,6 +94,8 @@ class FeatureSeeder extends Seeder
             // this just gates whether the bulk-send screen is reachable at all
             ['key' => 'whatsapp_bulk', 'label_bn' => 'বাল্ক WhatsApp মেসেজ', 'label_en' => 'Bulk WhatsApp messaging', 'category' => 'billing', 'description' => 'Connect the shop\'s own WhatsApp Business account and send a message to many customers at once (template or free text).'],
 
+            ['key' => 'whatsapp_api_invoice', 'label_bn' => 'বিল WhatsApp Business নম্বর থেকে', 'label_en' => 'Send memo from WhatsApp Business number', 'category' => 'billing', 'description' => 'The memo\'s WhatsApp button sends from the shop\'s connected WhatsApp Business (Meta Cloud API) number using its approved invoice template, instead of opening WhatsApp on the cashier\'s phone.'],
+
             // accounts — money the shop is tracking
             ['key' => 'accounts', 'label_bn' => 'হিসাব-নিকাশ', 'label_en' => 'Accounts & balance sheet', 'category' => 'accounts', 'description' => 'Assets, liabilities, capital and net worth in one view.'],
             ['key' => 'expenses', 'label_bn' => 'খরচ ব্যবস্থাপনা', 'label_en' => 'Expense tracking', 'category' => 'accounts', 'description' => 'Record shop expenses (rent, salary, utilities) and their effect on cash/bank balance.'],

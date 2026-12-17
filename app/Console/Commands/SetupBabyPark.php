@@ -43,7 +43,7 @@ class SetupBabyPark extends Command
     private const FEATURE_KEYS = [
         'memo_whatsapp', 'memo_print', 'reports', 'expenses', 'accounts', 'quotations',
         'cashier_management', 'export', 'barcode_printing', 'purchases', 'returns', 'damages',
-        'stock_count', 'product_variants', 'whatsapp_bulk', 'activity_log', 'promotions',
+        'stock_count', 'product_variants', 'whatsapp_bulk', 'whatsapp_api_invoice', 'activity_log', 'promotions',
         'loyalty_points', 'hr_payroll', 'suppliers', 'low_stock_alerts', 'wholesale_pricing',
         'installment_sales', 'shop_backup', 'online_business',
         'shared_catalog', 'shared_stock_pool',

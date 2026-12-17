@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use Illuminate\Http\Client\Pool;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -22,16 +24,21 @@ use Illuminate\Support\Facades\Log;
  * the shop owner in the UI, not silently failing.
  *
  * NOTE: written without a live Meta Business account to test end-to-end
- * against — the field names/response shape match Meta's current (v20.0)
+ * against — the field names/response shape match Meta's (v23.0)
  * documented Cloud API, but should be re-verified against a real sandbox
  * before a shop's first live send.
  */
 class WhatsappCloudApi
 {
-    private const API_VERSION = 'v20.0';
+    private const API_VERSION = 'v23.0';
 
     /** @return array{ok: bool, message_id: ?string, error: ?string} */
     public function sendTemplate(array $credentials, string $toPhone, string $templateName, string $languageCode = 'bn', array $bodyParams = []): array
+    {
+        return $this->send($credentials, $this->templatePayload($toPhone, $templateName, $languageCode, $bodyParams));
+    }
+
+    public function templatePayload(string $toPhone, string $templateName, string $languageCode = 'bn', array $bodyParams = []): array
     {
         $components = [];
         if (! empty($bodyParams)) {
@@ -41,7 +48,7 @@ class WhatsappCloudApi
             ];
         }
 
-        return $this->send($credentials, [
+        return [
             'messaging_product' => 'whatsapp',
             'to' => $this->normalizePhone($toPhone),
             'type' => 'template',
@@ -50,18 +57,23 @@ class WhatsappCloudApi
                 'language' => ['code' => $languageCode],
                 ...($components ? ['components' => $components] : []),
             ],
-        ]);
+        ];
     }
 
     /** Only actually delivers within Meta's 24-hour customer-service window — see class docblock. */
     public function sendText(array $credentials, string $toPhone, string $body): array
     {
-        return $this->send($credentials, [
+        return $this->send($credentials, $this->textPayload($toPhone, $body));
+    }
+
+    public function textPayload(string $toPhone, string $body): array
+    {
+        return [
             'messaging_product' => 'whatsapp',
             'to' => $this->normalizePhone($toPhone),
             'type' => 'text',
             'text' => ['body' => $body],
-        ]);
+        ];
     }
 
     /**
@@ -74,12 +86,57 @@ class WhatsappCloudApi
      */
     public function sendImage(array $credentials, string $toPhone, string $imageUrl, string $caption = ''): array
     {
-        return $this->send($credentials, [
+        return $this->send($credentials, $this->imagePayload($toPhone, $imageUrl, $caption));
+    }
+
+    public function imagePayload(string $toPhone, string $imageUrl, string $caption = ''): array
+    {
+        return [
             'messaging_product' => 'whatsapp',
             'to' => $this->normalizePhone($toPhone),
             'type' => 'image',
             'image' => ['link' => $imageUrl, ...($caption !== '' ? ['caption' => $caption] : [])],
-        ]);
+        ];
+    }
+
+    /**
+     * Sends several payloads at once. One request after another would take
+     * minutes for a list of a few hundred customers and the web request
+     * would be cut off halfway.
+     *
+     * @param  list<array>  $payloads
+     * @return array{sent: int, failed: int}
+     */
+    public function sendMany(array $credentials, array $payloads): array
+    {
+        $phoneNumberId = $credentials['phone_number_id'] ?? null;
+        $accessToken = $credentials['access_token'] ?? null;
+        if (! $phoneNumberId || ! $accessToken) {
+            return ['sent' => 0, 'failed' => count($payloads)];
+        }
+
+        $responses = Http::pool(fn (Pool $pool) => array_map(
+            fn (array $payload) => $pool->withToken($accessToken)->timeout(15)->post($this->url($phoneNumberId), $payload),
+            $payloads,
+        ));
+
+        $sent = 0;
+        foreach ($responses as $response) {
+            if ($response instanceof Response && $response->successful()) {
+                $sent++;
+            } else {
+                Log::warning('WhatsApp Cloud API send failed', $response instanceof Response
+                    ? ['status' => $response->status(), 'body' => $response->json()]
+                    : ['error' => $response instanceof \Throwable ? $response->getMessage() : 'no response']);
+            }
+        }
+
+        return ['sent' => $sent, 'failed' => count($payloads) - $sent];
+    }
+
+    private function url(string $phoneNumberId): string
+    {
+        return rtrim(config('services.whatsapp.base_url'), '/').'/'.self::API_VERSION."/{$phoneNumberId}/messages";
     }
 
     private function send(array $credentials, array $payload): array
@@ -93,7 +150,7 @@ class WhatsappCloudApi
         try {
             $response = Http::withToken($accessToken)
                 ->timeout(15)
-                ->post("https://graph.facebook.com/".self::API_VERSION."/{$phoneNumberId}/messages", $payload);
+                ->post($this->url($phoneNumberId), $payload);
         } catch (\Throwable $e) {
             Log::warning('WhatsApp Cloud API request failed', ['error' => $e->getMessage()]);
 

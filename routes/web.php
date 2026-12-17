@@ -776,6 +776,10 @@ Route::middleware(['shop', 'subscription'])->prefix('app')->name('app.')->group(
         Route::delete('whatsapp-business', [WhatsappCredentialController::class, 'destroy'])->name('whatsappCredential.destroy');
     });
 
+    // a bill's memo from the shop's own WhatsApp Business number — permission (pos or sales_history) is checked in the controller
+    Route::post('sales/{sale}/whatsapp', [\App\Http\Controllers\App\WhatsappInvoiceController::class, 'send'])
+        ->middleware('feature:whatsapp_api_invoice')->name('sales.whatsapp');
+
     Route::middleware(['owner', 'feature:whatsapp_bulk'])->group(function () {
         Route::get('whatsapp-bulk', [WhatsappBulkController::class, 'index'])->name('whatsappBulk.index');
         Route::post('whatsapp-bulk/send', [WhatsappBulkController::class, 'send'])->name('whatsappBulk.send');
