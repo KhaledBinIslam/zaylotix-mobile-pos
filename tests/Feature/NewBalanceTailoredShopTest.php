@@ -465,7 +465,7 @@ class NewBalanceTailoredShopTest extends TestCase
         $this->make(false);
         $keys = $this->shop->features()->pluck('key')->all();
 
-        foreach (['shoe_theme_orange', 'shoe_clean_pos', 'pay_bank_card', 'shoe_free_price', 'khata_sale_profit', 'shoe_label_big', 'shoe_article_prefix', 'shoe_staff_sales', 'shoe_strict_search'] as $key) {
+        foreach (['shoe_theme_orange', 'shoe_clean_pos', 'pay_bank_card', 'shoe_free_price', 'khata_sale_profit', 'shoe_label_big', 'shoe_article_prefix', 'shoe_staff_sales', 'shoe_strict_search', 'shoe_free_sizes'] as $key) {
             $this->assertNotContains($key, $keys);
         }
     }

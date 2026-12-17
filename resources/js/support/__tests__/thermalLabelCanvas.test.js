@@ -75,3 +75,23 @@ describe('big sticker (New Balance 50x30)', () => {
         expect(lines.some((l) => l.text.includes('ZV'))).toBe(false);
     });
 });
+
+describe('big sticker article line break', () => {
+    const measure = (t) => t.length * 10;
+
+    it('stays on one line while it fits', async () => {
+        const { wrapInTwo } = await import('../thermalLabelCanvas');
+        expect(wrapInTwo(measure, 'L-1004', 100)).toEqual(['L-1004']);
+    });
+
+    it('goes to a second line at a space or hyphen when it does not', async () => {
+        const { wrapInTwo } = await import('../thermalLabelCanvas');
+        expect(wrapInTwo(measure, 'L-1004 Formal', 100)).toEqual(['L-1004', 'Formal']);
+        expect(wrapInTwo(measure, 'LADIES-1004567', 100)).toEqual(['LADIES-', '1004567']);
+    });
+
+    it('breaks mid-word when there is nowhere else', async () => {
+        const { wrapInTwo } = await import('../thermalLabelCanvas');
+        expect(wrapInTwo(measure, 'ABCDEFGHIJKLM', 100)).toEqual(['ABCDEFGHIJ', 'KLM']);
+    });
+});

@@ -318,13 +318,13 @@ function drawDetailedLabel(canvas, { label, settings, headerText, barcodeCanvas 
 /**
  * The 'big' sticker (feature shoe_label_big, New Balance on 50 × 30 mm). Top to bottom, centred:
  *
- *   NEW BALANCE        shop name
+ *   New Balance        shop name
+ *   L-104              article   — right under the name, the same size as it; a long one continues on a second line
  *   BARCODE            bars only, no ZV code under them
- *   L-104              article   — as big as the shop name
- *   38, Black          size + colour — as big as the shop name
- *   ৳1450              price
+ *   38, Black          size + colour
+ *   ৳1450              price     — the biggest line
  *
- * One font size for the three text lines, scaled off the label height; a line that is too long for the width shrinks on its own.
+ * Sizes scale off the label height; when the lines do not fit the height they all give way together (the bars never do).
  */
 export function bigLabelLines(label, settings, headerText) {
     const lines = [];
@@ -335,6 +335,25 @@ export function bigLabelLines(label, settings, headerText) {
 
     return lines;
 }
+
+/** One line when the text fits, otherwise two: broken after the last space or hyphen that fits, or mid-word if there is none. */
+export function wrapInTwo(measure, text, maxWidth) {
+    if (measure(text) <= maxWidth) return [text];
+
+    let cut = 0;
+    let soft = 0;
+    for (let i = 1; i < text.length; i++) {
+        if (measure(text.slice(0, i).trimEnd()) > maxWidth) break;
+        cut = i;
+        if (/[\s-]/.test(text[i - 1])) soft = i;
+    }
+    const split = soft || cut || 1;
+
+    return [text.slice(0, split).trimEnd(), text.slice(split).trimStart()].filter(Boolean);
+}
+
+/** Font size of each kind of line, as a share of the label height. */
+const BIG_SIZES = { head: 0.185, article: 0.185, variant: 0.145, price: 0.2 };
 
 function drawBigLabel(canvas, { label, settings, headerText, barcodeCanvas }) {
     const ctx = canvas.getContext('2d');
@@ -347,48 +366,72 @@ function drawBigLabel(canvas, { label, settings, headerText, barcodeCanvas }) {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
 
-    const usable = W - Math.round(W * 0.04) * 2;
+    const usable = W - Math.round(W * 0.03) * 2;
     const hasBars = !!(barcodeCanvas && barcodeCanvas.width > 0);
-    const lines = bigLabelLines(label, settings, headerText);
     const barsH = hasBars ? barcodeCanvas.height : 0;
-
-    // every text line gets the same box; with many lines on a short label they all give way together (the bars never do)
-    const gapMin = Math.max(2, Math.round(H * 0.012));
-    const slots = lines.reduce((n, l) => n + (l.strike ? 0.65 : 1), 0) || 1;
-    const room = H - barsH - gapMin * (lines.length + (hasBars ? 2 : 1));
-    const box = Math.max(8, Math.min(Math.round(H * 0.15), Math.floor(room / slots)));
-    const heightOf = (l) => Math.round(box * (l.strike ? 0.65 : 1));
-    const used = barsH + lines.reduce((sum, l) => sum + heightOf(l), 0);
-    const count = lines.length + (hasBars ? 1 : 0);
-    const gap = Math.max(1, Math.floor((H - used) / (count + 1)));
-
-    const drawLine = (line) => {
-        const h = heightOf(line);
-        const start = Math.round(h / 1.08);
-        const size = fitFontSize((s) => {
-            ctx.font = `900 ${s}px ${FONT_STACK}`;
-
-            return ctx.measureText(line.text).width;
-        }, line.text, usable, start, Math.max(6, Math.round(start * 0.55)));
+    const widthAt = (text) => (size) => {
         ctx.font = `900 ${size}px ${FONT_STACK}`;
+
+        return ctx.measureText(text).width;
+    };
+    const fit = (text, start) => fitFontSize(widthAt(text), text, usable, start, 6);
+
+    const source = bigLabelLines(label, settings, headerText);
+    const head = source.find((l) => l.slot === 'head');
+    const article = source.find((l) => l.slot === 'article');
+
+    // name and article share one size; the article takes a second line before it gives up any size
+    let pair = Math.round(H * BIG_SIZES.head);
+    if (head) pair = fit(head.text, pair);
+    let articleLines = [];
+    if (article) {
+        const at = (size) => wrapInTwo((t) => widthAt(t)(size), article.text, usable);
+        articleLines = at(pair);
+        while (pair > 6 && articleLines.some((t) => widthAt(t)(pair) > usable)) {
+            pair -= 1;
+            articleLines = at(pair);
+        }
+    }
+
+    const lines = [];
+    if (head) lines.push({ slot: 'head', text: head.text, size: pair });
+    for (const text of articleLines) lines.push({ slot: 'article', text, size: pair });
+    for (const l of source.filter((x) => x.slot === 'variant' || x.slot === 'price')) {
+        lines.push({ ...l, size: fit(l.text, Math.round(H * BIG_SIZES[l.slot] * (l.strike ? 0.6 : 1))) });
+    }
+
+    const count = lines.length + (hasBars ? 1 : 0);
+    const minGap = Math.max(1, Math.round(H * 0.008));
+    const textH = lines.reduce((sum, l) => sum + l.size, 0);
+    const room = H - barsH - minGap * (count + 1);
+    if (textH > room && textH > 0) {
+        const squeeze = Math.max(0.3, room / textH);
+        for (const l of lines) l.size = Math.max(6, Math.floor(l.size * squeeze));
+    }
+
+    const used = barsH + lines.reduce((sum, l) => sum + l.size, 0);
+    const gap = Math.max(0, Math.floor((H - used) / (count + 1)));
+
+    let y = gap;
+    const drawLine = (line) => {
+        ctx.font = `900 ${line.size}px ${FONT_STACK}`;
         const text = truncateToFit((t) => ctx.measureText(t).width, line.text, usable);
         ctx.fillText(text, W / 2, y, usable);
         if (line.strike) {
             const w = Math.min(usable, ctx.measureText(text).width);
-            ctx.fillRect(Math.round((W - w) / 2), y + Math.round(size * 0.55), Math.round(w), Math.max(1, Math.round(H * 0.006)));
+            ctx.fillRect(Math.round((W - w) / 2), y + Math.round(line.size * 0.55), Math.round(w), Math.max(1, Math.round(H * 0.006)));
         }
-        y += h + gap;
+        y += line.size + gap;
     };
+    const aboveBars = (l) => l.slot === 'head' || l.slot === 'article';
 
-    let y = gap;
-    const head = lines.filter((l) => l.slot === 'head');
-    head.forEach(drawLine);
+    lines.filter(aboveBars).forEach(drawLine);
     if (hasBars) {
         ctx.imageSmoothingEnabled = false;
         ctx.drawImage(barcodeCanvas, Math.max(0, Math.round((W - barcodeCanvas.width) / 2)), y);
         y += barsH + gap;
     }
-    lines.filter((l) => l.slot !== 'head').forEach(drawLine);
+    lines.filter((l) => !aboveBars(l)).forEach(drawLine);
 
     return canvas;
 }

@@ -49,7 +49,7 @@ class SetupShoeOutletShop extends Command
 
     /** only with --tailored (New Balance's list of 2026-12-16) */
     public const TAILORED_FEATURES = [
-        'shoe_theme_orange', 'shoe_clean_pos', 'pay_bank_card', 'shoe_free_price', 'khata_sale_profit', 'shoe_label_big', 'shoe_article_prefix', 'shoe_staff_sales', 'shoe_strict_search',
+        'shoe_theme_orange', 'shoe_clean_pos', 'pay_bank_card', 'shoe_free_price', 'khata_sale_profit', 'shoe_label_big', 'shoe_article_prefix', 'shoe_staff_sales', 'shoe_strict_search', 'shoe_free_sizes',
     ];
 
     /** what a counter login may open: sell, see bills, look up stock, take a return */

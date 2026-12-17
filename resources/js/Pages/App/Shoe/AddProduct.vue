@@ -80,8 +80,21 @@ const PRESETS = [
 const presetKey = ref('ladies');
 const preset = computed(() => PRESETS.find((p) => p.key === presetKey.value) || PRESETS[0]);
 const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => String(a + i));
+// shoe_free_sizes: no Ladies / Gents / Baby ranges of ours; every size is there to tap, and "from - to" fills a run in one press
+const freeSizes = computed(() => (usePage().props.features || []).includes('shoe_free_sizes'));
+const sizeFrom = ref('');
+const sizeTo = ref('');
+const runOk = computed(() => [sizeFrom.value, sizeTo.value].every((v) => Number.isInteger(Number(v)) && Number(v) >= 1 && Number(v) <= 60));
+function addRun() {
+    if (!runOk.value) return;
+    const [a, b] = [Number(sizeFrom.value), Number(sizeTo.value)].sort((x, y) => x - y);
+    const all = new Set([...sizesSel.value, ...range(a, b)]);
+    sizesSel.value = [...all].sort((x, y) => Number(x) - Number(y) || x.localeCompare(y));
+    sizeFrom.value = '';
+    sizeTo.value = '';
+}
 const sizeList = computed(() => {
-    const set = new Set(moreSizes.value ? range(16, 50) : range(preset.value.from, preset.value.to));
+    const set = new Set(moreSizes.value || freeSizes.value ? range(16, 50) : range(preset.value.from, preset.value.to));
     (target.value ? Object.values(target.value.grid || {}).flatMap((m) => Object.keys(m)) : []).forEach((s) => set.add(s));
     sizesSel.value.forEach((s) => set.add(s));
     return [...set].sort((a, b) => Number(a) - Number(b) || a.localeCompare(b));
@@ -422,7 +435,18 @@ if (props.pre) {
                     </div>
 
                     <label class="vm-label">{{ t('shoe.add.sizes') }}</label>
-                    <div class="vm-chips" style="margin-bottom: 8px">
+                    <template v-if="freeSizes">
+                        <div class="vm-inline" style="margin-bottom: 8px">
+                            <input v-model="sizeFrom" class="vm-field" style="min-width: 0" type="number" inputmode="numeric" min="1" max="60" :placeholder="t('shoe.add.sizeFrom')" data-test="size-from" @keyup.enter="addRun" />
+                            <input v-model="sizeTo" class="vm-field" style="min-width: 0" type="number" inputmode="numeric" min="1" max="60" :placeholder="t('shoe.add.sizeTo')" data-test="size-to" @keyup.enter="addRun" />
+                            <button type="button" data-test="size-run" :disabled="!runOk" :style="runOk ? '' : 'opacity:.5'" @click="addRun">{{ t('shoe.add.sizeRun') }}</button>
+                        </div>
+                        <div class="vm-note" style="margin-bottom: 8px">{{ t('shoe.add.sizeTapHint') }}</div>
+                        <div v-if="sizesSel.length" class="vm-chips" style="margin-bottom: 8px">
+                            <button type="button" class="vm-chip add" data-test="size-clear" @click="sizesSel = []">{{ t('shoe.add.sizeClear') }}</button>
+                        </div>
+                    </template>
+                    <div v-else class="vm-chips" style="margin-bottom: 8px">
                         <button v-for="p in PRESETS" :key="p.key" type="button" class="vm-chip" :class="{ on: presetKey === p.key && !moreSizes }" :data-test="'sizeset-' + p.key" @click="presetKey = p.key; moreSizes = false">{{ p.label }} {{ p.from }}–{{ p.to }}</button>
                         <button type="button" class="vm-chip add" data-test="size-more" @click="moreSizes = !moreSizes">{{ moreSizes ? t('shoe.add.fewerSizes') : t('shoe.add.moreSizes') }}</button>
                     </div>

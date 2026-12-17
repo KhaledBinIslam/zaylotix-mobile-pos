@@ -19,6 +19,7 @@ const emit = defineEmits(['rendered']);
 
 const headerFontSize = ref(14);
 const headerEl = ref(null);
+const cardEl = ref(null);
 
 const headerText = computed(() => props.shop?.resolved_label_header || props.shop?.name || '');
 
@@ -133,7 +134,7 @@ async function render() {
     // block that grew. Card padding (221) and this margin both cut too,
     // so the net footprint lands smaller than the pre-fontSize-bump
     // original, not just "compensated back to even."
-    const opts = { format: 'CODE128', height: 20, fontSize: 11, fontOptions: 'bold', margin: 1, displayValue, text: props.label.barcode };
+    const opts = { format: 'CODE128', height: isBig.value ? 19 : 20, fontSize: 11, fontOptions: 'bold', margin: isBig.value ? 0 : 1, displayValue, text: props.label.barcode };
 
     // Phase 41 thermal mode — a fixed whole-dot module width (2 dots =
     // 0.25mm at 203dpi, 1 dot if the value is long), NEVER the fractional
@@ -155,7 +156,7 @@ async function render() {
             // stack pushed the price off the sticker's bottom. Smaller but
             // complete beats bigger but cut; the scale:3 supersampled
             // capture keeps 8px legible on the thermal head.
-            JsBarcode(el, encoded, { ...opts, margin: 0, height: mmToPx(THERMAL_BAR_HEIGHT_MM), fontSize: 8, width: mmToPx(fit.moduleMm) });
+            JsBarcode(el, encoded, { ...opts, margin: 0, height: isBig.value ? 22 : mmToPx(THERMAL_BAR_HEIGHT_MM), fontSize: 8, width: mmToPx(fit.moduleMm) });
         } catch (e) { /* invalid barcode value for CODE128 — leave blank */ }
         return;
     }
@@ -178,6 +179,17 @@ async function render() {
     } catch (e) { /* invalid barcode value for CODE128 — leave blank */ }
 }
 
+/** 'big' template: every line is sized off --bk, which steps down only until the whole stack fits the sticker. */
+function fitBig() {
+    const el = cardEl.value;
+    if (!isBig.value || !el) return;
+    const head = el.querySelector('.label-big-head');
+    for (let k = 100; k >= 50; k -= 4) {
+        el.style.setProperty('--bk', String(k / 100));
+        if (el.scrollHeight <= el.clientHeight + 1 && (!head || head.scrollWidth <= head.clientWidth + 1)) break;
+    }
+}
+
 onMounted(async () => {
     // 'rendered' MUST fire even if drawing this one card fails. The print
     // path waits for one per label before it rasterizes anything, so a
@@ -189,6 +201,7 @@ onMounted(async () => {
         await render();
         await nextTick();
         await fitHeaderText();
+        fitBig();
     } catch (e) {
         /* leave this card as it is — never block the rest of the batch */
     } finally {
@@ -206,16 +219,22 @@ watch(() => [props.label.barcode, props.settings.show_barcode_number, props.sett
 watch(() => [props.shop?.resolved_label_header, props.shop?.name, props.settings.show_shop_name], async () => {
     await nextTick();
     fitHeaderText();
+    fitBig();
 }, { flush: 'post' });
+watch(() => [props.label.name, props.label.variantLabel, props.label.price, props.label.discount_price, props.settings], () => fitBig(), { flush: 'post', deep: true });
 </script>
 
 <template>
-    <div class="label-card" :class="{ thermal }" :style="{ width: cardSizeMm.width + 'mm', height: cardSizeMm.height + 'mm', margin: '0 auto' }">
+    <div ref="cardEl" class="label-card" :class="{ thermal, big: isBig }" :style="{ width: cardSizeMm.width + 'mm', height: cardSizeMm.height + 'mm', margin: '0 auto' }">
         <!-- SEAMAN Phase 7 — 'detailed' template: website on top, the
              name/brand/size lines BELOW the bars; every other shop's card
              renders exactly as before -->
         <div v-if="isDetailed && headerText" class="label-site">{{ headerText }}</div>
-        <div v-if="!isDetailed && settings.show_shop_name && headerText" class="label-head">
+        <template v-if="isBig">
+            <div v-if="settings.show_shop_name && headerText" class="label-big label-big-head">{{ headerText }}</div>
+            <div v-if="label.name" class="label-big label-big-article">{{ label.name }}</div>
+        </template>
+        <div v-if="!isDetailed && !isBig && settings.show_shop_name && headerText" class="label-head">
             <div ref="headerEl" class="label-shop" :style="{ fontSize: headerFontSize + 'px' }">{{ headerText }}</div>
         </div>
         <!-- name + variant on one line, not two -- frees vertical room for
@@ -233,10 +252,7 @@ watch(() => [props.shop?.resolved_label_header, props.shop?.name, props.settings
         <div v-if="barcodeWarn === 'overflow'" class="label-warn no-print">⚠ বারকোডটি এই লেবেলের জন্য খুব লম্বা — ছাপা হয়নি</div>
         <div v-else-if="thermal && barcodeWarn === 'onedot'" class="label-warn no-print">⚠ লম্বা বারকোড — সরু বারে ছাপা হবে, স্ক্যান টেস্ট করে নিন</div>
         <svg :id="domId"></svg>
-        <template v-if="isBig">
-            <div v-if="label.name" class="label-big">{{ label.name }}</div>
-            <div v-if="label.variantLabel" class="label-big">{{ label.variantLabel }}</div>
-        </template>
+        <div v-if="isBig && label.variantLabel" class="label-big label-big-variant">{{ label.variantLabel }}</div>
         <template v-if="isDetailed">
             <div class="label-name">{{ label.name }}</div>
             <div class="label-variant">{{ (label.brandName || 'Brand: Nil') + (label.variantLabel ? '  |  Size: ' + label.variantLabel : '') }}</div>
@@ -265,8 +281,6 @@ watch(() => [props.shop?.resolved_label_header, props.shop?.name, props.settings
    (clamped, not unbounded — a 3rd+ line would push the price off the
    sticker) reads the WHOLE line instead of guessing from a fragment. */
 .label-name { font-size: 11px; font-weight: 800; margin-bottom: 1px; color: #000; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.15; max-width: 100%; }
-.label-big { font-size: 14px; font-weight: 900; color: #000; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-.label-card.thermal .label-big { font-size: 11px; line-height: 1.2; }
 .label-site { font-size: 7px; font-weight: 900; color: #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .label-variant { font-size: 9px; font-weight: 800; color: #000; margin-bottom: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .label-price { font-size: 12px; color: #000; margin-top: 1px; display: flex; flex-direction: column; align-items: center; gap: 0; line-height: 1.15; }
@@ -318,6 +332,18 @@ watch(() => [props.shop?.resolved_label_header, props.shop?.name, props.settings
    name. Containing the glyphs in the box is what actually fixes it; the
    margin above is then real, visible breathing room. */
 .label-card.thermal .label-shop { line-height: 1.25; }
+/* 'big' template (New Balance, 50 x 30 mm). After the thermal rules so it wins over them; other templates never carry .big */
+.label-card.big { --bk: 1; padding: 2px 3px; justify-content: safe center; }
+.label-card.big > * { flex-shrink: 0; }
+.label-big { font-weight: 900; color: #000; line-height: 1.02; max-width: 100%; }
+.label-big-head, .label-big-article { font-size: calc(21px * var(--bk)); }
+.label-big-head { white-space: nowrap; overflow: hidden; width: 100%; }
+.label-big-article { overflow-wrap: anywhere; }
+.label-big-variant { font-size: calc(16px * var(--bk)); }
+.label-card.big svg { margin: 1px auto; }
+.label-card.big .label-price { margin-top: 0; line-height: 1.02; font-weight: 900; }
+.label-card.big .label-price-disc, .label-card.big .label-price-disc.tk { font-size: calc(23px * var(--bk)); }
+.label-card.big .label-price-reg { font-size: calc(12px * var(--bk)); }
 .label-warn { font-size: 8px; font-weight: 700; color: #c0392b; }
 /* The dashed border is an on-screen boundary guide only -- BarcodeLabels/
    Index.vue already sets border:none under @media print, but that rule
