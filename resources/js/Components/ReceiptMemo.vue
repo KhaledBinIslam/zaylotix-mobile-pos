@@ -176,4 +176,21 @@ watch(() => [props.sale.id, props.sale.invoice_no, settings.value.show_shop_qr, 
    above via `border: none !important`) and the Bluetooth capture — hence
    its own class with !important of its own, only when the toggle is on. */
 .receipt-memo.rm-framed { border: 2px solid #000 !important; border-radius: 0; padding: 12px 10px !important; }
+
+/* Thermal rolls (58/80mm) are one-colour: the printer turns every grey into a
+   scatter of dots, so the memo's grey text (#555/#666/#999, 9-10px) printed
+   faint and "jhapsha" (Liberty Bali: "receipt print hole valo kore dhorteche
+   na"). On a thermal roll only, print every line solid black, one weight
+   heavier, and give the shop logo hard black-and-white contrast instead of a
+   dithered grey. Screen, the Bluetooth capture and A4 prints are untouched.
+   The paper-* class sits on #printable-memo itself or on a wrapper, so the
+   selector takes either. */
+@media print {
+    .paper-58 .receipt-memo, .paper-80 .receipt-memo, .receipt-memo.paper-58, .receipt-memo.paper-80 { font-weight: 600; }
+    .paper-58 .receipt-memo *, .paper-80 .receipt-memo * { color: #000 !important; opacity: 1 !important; text-shadow: none !important; }
+    .paper-58 .receipt-memo h3, .paper-80 .receipt-memo h3, .paper-58 .receipt-memo .rc-t, .paper-80 .receipt-memo .rc-t, .paper-58 .receipt-memo .rm-due, .paper-80 .receipt-memo .rm-due { font-weight: 800; }
+    .paper-58 .receipt-memo .rm-logo, .paper-80 .receipt-memo .rm-logo { filter: grayscale(1) contrast(4) brightness(1.05); }
+    .paper-58 .receipt-memo .rc-brand img, .paper-80 .receipt-memo .rc-brand img { filter: grayscale(1) contrast(4); }
+    .paper-58 .receipt-memo .rm-item-discount, .paper-80 .receipt-memo .rm-item-discount { font-weight: 700; }
+}
 </style>
