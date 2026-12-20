@@ -7,9 +7,21 @@
 // while giving BLE HID's extra latency room to still register as a scan.
 export const DEFAULT_MAX_GAP_MS = 60;
 export const DEFAULT_MIN_LENGTH = 4;
+// A long code (Liberty Bali's printed text codes run 22-35 characters) gives a
+// wireless scanner many chances to stall once mid-burst -- the next batch of
+// keystrokes arrives 90-200ms late -- and a single stall used to wipe the
+// buffer, so the till answered "product not found: -NNXXZ-COFFE-31" for a
+// code that was scanned correctly. Once a run is clearly a scanner (4+
+// characters typed, every gap fast so far) a stall of up to this long is let
+// through, at most MAX_STALLS times per scan; the Enter that ends a scan is
+// still what completes it. A person typing never gets 4 sub-60ms gaps in a
+// row, so a hand-typed code is still never taken for a scan.
+export const STALL_MAX_GAP_MS = 300;
+export const STALLS_PER_SCAN = 3;
+const ESTABLISHED_AFTER_FAST_GAPS = 3; // i.e. from the 5th character on
 
 export function createScannerState() {
-    return { buffer: '', lastTime: 0, fastCount: 0 };
+    return { buffer: '', lastTime: 0, fastCount: 0, stalls: 0 };
 }
 
 /**
@@ -65,14 +77,20 @@ export function reduceScannerKey(state, { key, timestamp }, opts = {}) {
         return { next: createScannerState(), scanned: null };
     }
 
-    let { buffer, fastCount } = state;
+    let { buffer, fastCount, stalls = 0 } = state;
     if (gap > maxGapMs) {
-        buffer = '';
-        fastCount = 0;
+        const burstSoFar = fastCount >= ESTABLISHED_AFTER_FAST_GAPS;
+        if (burstSoFar && gap <= (opts.stallMaxGapMs ?? STALL_MAX_GAP_MS) && stalls < STALLS_PER_SCAN) {
+            stalls++; // a wireless hiccup inside a scan: keep what was read so far
+        } else {
+            buffer = '';
+            fastCount = 0;
+            stalls = 0;
+        }
     } else if (buffer.length > 0) {
         fastCount++;
     }
     buffer += key;
 
-    return { next: { buffer, lastTime: timestamp, fastCount }, scanned: null };
+    return { next: { buffer, lastTime: timestamp, fastCount, stalls }, scanned: null };
 }

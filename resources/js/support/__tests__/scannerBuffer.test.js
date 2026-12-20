@@ -103,6 +103,55 @@ describe('reduceScannerKey', () => {
         expect(scanned).toBeNull();
     });
 
+    /**
+     * Liberty Bali: long printed text codes scanned with a wireless scanner. One late batch of keystrokes
+     * mid-code used to wipe the buffer and the till answered "not found: <the tail>".
+     */
+    describe('a wireless stall in the middle of a long code', () => {
+        const LONG = 'CITY-BABY-50108-NNXXZ-COFFE-31';
+        function feedWithStall(code, { at, stallMs, gapMs = 20, stalls = 1 }) {
+            let state = createScannerState();
+            let t = 1000;
+            for (let i = 0; i < code.length; i++) {
+                ({ next: state } = reduceScannerKey(state, { key: code[i], timestamp: t }));
+                t += stalls > 0 && i >= at && i < at + stalls ? stallMs : gapMs;
+            }
+            return reduceScannerKey(state, { key: 'Enter', timestamp: t });
+        }
+
+        it('still reads the whole code after one 90ms stall', () => {
+            expect(feedWithStall(LONG, { at: 14, stallMs: 90 }).scanned).toBe(LONG);
+        });
+
+        it('still reads the whole code after a 200ms stall', () => {
+            expect(feedWithStall(LONG, { at: 14, stallMs: 200 }).scanned).toBe(LONG);
+        });
+
+        it('reads it across two or three separate stalls', () => {
+            expect(feedWithStall(LONG, { at: 8, stallMs: 120, stalls: 3 }).scanned).toBe(LONG);
+        });
+
+        it('a pause over 300ms still splits the code exactly as it always did (the tail is what gets scanned)', () => {
+            expect(feedWithStall(LONG, { at: 14, stallMs: 400 }).scanned).toBe('-NNXXZ-COFFE-31');
+        });
+
+        it('gives up after more stalls than a scan plausibly has', () => {
+            expect(feedWithStall(LONG, { at: 6, stallMs: 100, stalls: 5 }).scanned).not.toBe(LONG);
+        });
+
+        it('a stall before the run is clearly a scanner (third character) still splits it, as before', () => {
+            expect(feedWithStall('12345678', { at: 2, stallMs: 150 }).scanned).toBe('45678');
+        });
+
+        it('a stall right after the fourth character is already forgiven', () => {
+            expect(feedWithStall('12345678', { at: 3, stallMs: 150 }).scanned).toBe('12345678');
+        });
+
+        it('a hand-typed code with a short rhythm is still not a scan', () => {
+            expect(feedWithStall(LONG, { at: 0, stallMs: 80, gapMs: 80, stalls: 0 }).scanned).toBeNull();
+        });
+    });
+
     it('an empty Enter press (no buffer at all) never scans', () => {
         const state = createScannerState();
         const { scanned } = reduceScannerKey(state, { key: 'Enter', timestamp: 0 });
