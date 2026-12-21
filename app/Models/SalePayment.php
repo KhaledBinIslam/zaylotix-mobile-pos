@@ -10,7 +10,7 @@ class SalePayment extends Model
 {
     use BelongsToTenant;
 
-    protected $fillable = ['shop_id', 'sale_id', 'method', 'amount'];
+    protected $fillable = ['shop_id', 'sale_id', 'method', 'payment_account_id', 'amount'];
 
     protected function casts(): array
     {

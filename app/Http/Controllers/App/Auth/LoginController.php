@@ -37,8 +37,15 @@ class LoginController extends Controller
 
         // New Valance (shoe_quick) only: the login page quietly pre-loads the POS screen (app.js prefetchSellPage), which leaves "/app/pos" as the session's
         // intended URL — so a login always jumped past the shop's button dashboard. That automatic one is dropped for this shop; a real deep link still works.
-        if ($user->shop->hasFeature('shoe_quick') && rtrim((string) parse_url((string) $request->session()->get('url.intended'), PHP_URL_PATH), '/') === '/app/pos') {
+        // DOLCE (dolce_theme): the same for its head office and warehouse logins, which never sell.
+        $homeFirst = $user->shop->hasFeature('shoe_quick') || ($user->shop->hasFeature('dolce_theme') && ($user->shop->is_head_office || $user->shop->is_warehouse));
+        if ($homeFirst && rtrim((string) parse_url((string) $request->session()->get('url.intended'), PHP_URL_PATH), '/') === '/app/pos') {
             $request->session()->forget('url.intended');
+        }
+
+        // DOLCE's owner opens on the Business Dashboard: all branches side by side, the view a head office exists for.
+        if ($user->role === 'owner' && $user->shop->is_head_office && $user->shop->hasFeature('dolce_theme')) {
+            return redirect()->intended(route('app.companyDashboard'));
         }
 
         return redirect()->intended(route(DefaultLandingRoute::for($user)));

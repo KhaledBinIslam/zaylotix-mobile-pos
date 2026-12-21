@@ -24,6 +24,7 @@ use App\Http\Controllers\App\GatewayWebhookController;
 use App\Http\Controllers\App\AttendanceController;
 use App\Http\Controllers\App\CampaignController;
 use App\Http\Controllers\App\CashTransactionController;
+use App\Http\Controllers\App\PaymentAccountController;
 use App\Http\Controllers\App\EmployeeController;
 use App\Http\Controllers\App\HeldCartController;
 use App\Http\Controllers\App\HelpController;
@@ -647,6 +648,17 @@ Route::middleware(['shop', 'subscription'])->prefix('app')->name('app.')->group(
             Route::post('accounts/partners', [PartnerController::class, 'store'])->name('partners.store');
             Route::post('accounts/partners/{partner}/transactions', [PartnerTransactionController::class, 'store'])->name('partners.transactions.store');
         });
+    });
+
+    // payment accounts per branch — owner only (feature payment_accounts)
+    Route::middleware(['owner', 'feature:payment_accounts'])->prefix('payment-accounts')->name('paymentAccounts.')->group(function () {
+        Route::get('/', [PaymentAccountController::class, 'index'])->name('index');
+        Route::get('/{account}', [PaymentAccountController::class, 'show'])->whereNumber('account')->name('show');
+        Route::post('/', [PaymentAccountController::class, 'storeAccount'])->name('store');
+        Route::post('/standard', [PaymentAccountController::class, 'seedStandard'])->name('standard');
+        Route::post('/transfer', [PaymentAccountController::class, 'transfer'])->name('transfer');
+        Route::put('/{account}', [PaymentAccountController::class, 'updateAccount'])->whereNumber('account')->name('update');
+        Route::post('/{account}/entry', [PaymentAccountController::class, 'entry'])->whereNumber('account')->name('entry');
     });
 
     // salary details are owner-only — a cashier never needs to see what

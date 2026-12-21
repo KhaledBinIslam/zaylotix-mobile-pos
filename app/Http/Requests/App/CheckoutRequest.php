@@ -135,6 +135,8 @@ class CheckoutRequest extends FormRequest
             // the per-unit price the cashier charged when it is ABOVE the price (feature shoe_free_price; ignored for every other shop)
             'items.*.sell_price' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
             'payments.*.amount' => ['required_with:payments', 'numeric', 'min:0.01'],
+            // feature payment_accounts: which account the cashier picked for this tender line (the server checks it is this branch's, and falls back to the default)
+            'payments.*.payment_account_id' => ['nullable', 'integer'],
             'customer_phone' => ['nullable', 'string', 'max:20'],
             'customer_name' => ['nullable', 'string', 'max:255'],
             // SEAMAN: selling to a Party (feature: parties — see

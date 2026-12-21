@@ -1,0 +1,35 @@
+/*
+ * DOLCE brand colours (switch `dolce_theme`, DOLCE demo account only).
+ *
+ * <html> gets the class `theme-dolce` only for a shop with the switch (AppLayout.vue), so every rule below is inert for all other shops. Only colour tokens
+ * change: the app's accent (--gold, which paints the main buttons, active tabs and the POS checkout) becomes the red of the DOLCE logo, in light mode and in dark
+ * mode (a lighter red so white text keeps its contrast). Money stays green, inventory blue: those tokens are not touched.
+ */
+html.theme-dolce:root {
+    --gold: #D6202B;
+    --gold2: #B3161F;
+    --goldSoft: #FDE7E8;
+    --purple: #D6202B;
+    --purpleSoft: #FDE7E8;
+    --admin-primary: #D6202B;
+    --admin-primary2: #B3161F;
+    --admin-primary-soft: #FDE7E8;
+    --zxp: #D6202B;
+    --zxp2: #B3161F;
+}
+@media (prefers-color-scheme: dark) {
+    html.theme-dolce:root:not([data-theme="light"]) {
+        --gold: #FF5A63;
+        --gold2: #E8434C;
+        --goldSoft: #3A1619;
+        --purple: #FF5A63;
+        --purpleSoft: #3A1619;
+    }
+}
+html.theme-dolce:root[data-theme="dark"] {
+    --gold: #FF5A63;
+    --gold2: #E8434C;
+    --goldSoft: #3A1619;
+    --purple: #FF5A63;
+    --purpleSoft: #3A1619;
+}

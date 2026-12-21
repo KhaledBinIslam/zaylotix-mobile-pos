@@ -300,7 +300,8 @@
                 "method": "cash",
                 "amount": 3950,
                 "created_at": "set",
-                "updated_at": "set"
+                "updated_at": "set",
+                "payment_account_id": null
             },
             {
                 "id": 2,
@@ -309,7 +310,8 @@
                 "method": "cash",
                 "amount": 1475,
                 "created_at": "set",
-                "updated_at": "set"
+                "updated_at": "set",
+                "payment_account_id": null
             }
         ],
         "sales_returns": [

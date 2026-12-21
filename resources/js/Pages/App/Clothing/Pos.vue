@@ -48,6 +48,10 @@ const props = defineProps({
     productCount: { type: Number, default: 0 },
     salesMode: String,
     activeGatewayProviders: { type: Array, default: () => [] },
+    // feature discount_limit: this login's cap in percent; null = owner (no cap); undefined = switch off
+    discountLimit: { type: Number, default: undefined },
+    // feature payment_accounts: this branch's accounts (absent = switch off)
+    paymentAccounts: { type: Array, default: () => [] },
 });
 
 const page = usePage();
@@ -368,6 +372,14 @@ const effectiveDiscount = computed(() => (payMode.value === 'complimentary' ? su
 // per-line discounts were used made it look like nothing was discounted.
 const grossSubtotal = computed(() => cart.value.reduce((s, l) => s + lineUnitPrice(l) * l.qty, 0));
 const totalDiscount = computed(() => (grossSubtotal.value - subtotal.value) + effectiveDiscount.value);
+// feature discount_limit — a hint only; the server is what really refuses an over-limit bill
+const discountPercentNow = computed(() => (grossSubtotal.value > 0 ? (((grossSubtotal.value - subtotal.value) + (discount.value || 0)) / grossSubtotal.value) * 100 : 0));
+const discountOver = computed(() => props.discountLimit !== undefined && props.discountLimit !== null && discountPercentNow.value > props.discountLimit + 0.005);
+const discountLimitNote = computed(() => {
+    if (props.discountLimit === undefined || props.discountLimit === null) return '';
+    const used = (Math.round(discountPercentNow.value * 10) / 10).toLocaleString('en');
+    return props.discountLimit <= 0 ? 'আপনি ছাড় দিতে পারবেন না — মালিককে বলুন।' : `আপনার সর্বোচ্চ ছাড়: ${props.discountLimit}% · এই বিলে: ${used}%`;
+});
 const serviceCharge = computed(() => {
     const rate = shop.value?.service_charge_rate;
     if (rate === null || rate === undefined) return 0;
@@ -378,6 +390,10 @@ const total = computed(() => Math.max(0, subtotal.value - effectiveDiscount.valu
 /* ---------------- checkout ---------------- */
 const discount = ref(0);
 const payMode = ref('cash');
+// feature payment_accounts: which account a single-method payment went into (only asked when the branch has 2+ accounts of that method)
+const payAccountId = ref(null);
+const accountsOfPayMode = computed(() => (props.paymentAccounts || []).filter((a) => a.method === payMode.value));
+watch(payMode, () => { payAccountId.value = accountsOfPayMode.value[0]?.id ?? null; }, { immediate: true });
 const splitMode = ref(false);
 const splitAmounts = ref({ cash: '', bkash: '', nagad: '' });
 const customerPhone = ref('');
@@ -459,7 +475,9 @@ function buildPayments() {
     // total — see Pos/Index.vue's buildPayments() for why this must not
     // send a {amount: 0} payment line (server rejects it, min:0.01)
     if (total.value <= 0) return [];
-    return [{ method: payMode.value, amount: total.value }];
+    const line = { method: payMode.value, amount: total.value };
+    if (accountsOfPayMode.value.length > 1 && payAccountId.value) line.payment_account_id = payAccountId.value;
+    return [line];
 }
 
 // Same rule PosController::performCheckout() enforces server-side — see
@@ -1049,6 +1067,10 @@ function sendMemoWA() {
                         <button :class="{ on: payMode === 'nagad' }" @click="payMode = 'nagad'">{{ t('pay.nagad') }}</button>
                         <button :class="{ on: payMode === 'credit' }" @click="payMode = 'credit'">{{ t('pay.credit') }}</button>
                     </div>
+                    <div v-if="!splitMode && accountsOfPayMode.length > 1" class="field" style="margin-top:10px">
+                        <label>কোন অ্যাকাউন্টে টাকা গেল?</label>
+                        <select v-model="payAccountId"><option v-for="a in accountsOfPayMode" :key="a.id" :value="a.id">{{ a.name }}<template v-if="a.number"> — {{ a.number }}</template></option></select>
+                    </div>
                     <div v-if="!splitMode && isOwner && payMode !== 'complimentary'" style="margin-top:8px">
                         <button type="button" class="btn sm ghost" style="color:var(--gold2);border-color:var(--gold2)" @click="payMode = 'complimentary'">🎁 {{ t('pay.complimentary') }}</button>
                     </div>
@@ -1090,6 +1112,7 @@ function sendMemoWA() {
                 <div class="field">
                     <label>{{ t('pos.overallDiscount') }}</label>
                     <input v-model.number="discount" type="number" inputmode="numeric" placeholder="0" min="0">
+                    <div v-if="discountLimitNote" :style="{ fontSize: '12px', marginTop: '6px', fontWeight: 600, color: discountOver ? 'var(--rose)' : 'var(--dim)' }">{{ discountLimitNote }}</div>
                 </div>
             </div>
 

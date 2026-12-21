@@ -32,6 +32,12 @@ class DefaultLandingRoute
             return 'app.home';
         }
 
+        // DOLCE (dolce_theme) only: the head office and the warehouse never sell, so a login there lands on the home screen instead of an empty sales page.
+        $shop = $user->shop;
+        if ($shop && ($shop->is_head_office || $shop->is_warehouse) && $shop->hasFeature('dolce_theme')) {
+            return 'app.home';
+        }
+
         return $user->hasPermission('pos') ? 'app.pos' : 'app.home';
     }
 }

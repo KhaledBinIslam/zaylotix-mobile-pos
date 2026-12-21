@@ -614,6 +614,9 @@ onMounted(() => {
             <Link v-if="hasPerm('accounts') && features.includes('accounts')" :href="route('app.cashLedger.index')" class="row">
                 <div class="ava">💵</div><div class="mid"><b>{{ t('nav.cashLedger') }}</b><span>{{ t('more.cashLedgerSub') }}</span></div><div class="end">›</div>
             </Link>
+            <Link v-if="isOwner && features.includes('payment_accounts')" :href="route('app.paymentAccounts.index')" class="row">
+                <div class="ava">🏦</div><div class="mid"><b>পেমেন্ট অ্যাকাউন্ট</b><span>কোন শাখায় কোন অ্যাকাউন্টে কত টাকা জমা</span></div><div class="end">›</div>
+            </Link>
             <Link v-if="hasPerm('accounts') && features.includes('accounts')" :href="route('app.loans.index')" class="row">
                 <div class="ava">🤲</div><div class="mid"><b>{{ t('nav.loans') }}</b><span>{{ t('more.loansSub') }}</span></div><div class="end">›</div>
             </Link>

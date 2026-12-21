@@ -22,6 +22,7 @@ class User extends Authenticatable
         'password',
         'role',
         'permissions',
+        'max_discount_percent',
         'lang',
     ];
 

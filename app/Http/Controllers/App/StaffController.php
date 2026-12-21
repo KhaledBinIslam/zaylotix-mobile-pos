@@ -60,6 +60,7 @@ class StaffController extends Controller
             'staffPermissions' => config('staff_permissions'),
             'cashierCount' => $count,
             'cashierLimit' => $shop->staff_limit ?? self::DEFAULT_STAFF_CAP,
+            'discountLimitOn' => $shop->hasFeature('discount_limit'),
         ]);
     }
 
@@ -80,6 +81,7 @@ class StaffController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'phone' => ['required', 'string', 'max:20', Rule::unique('users', 'phone')],
             'password' => ['required', 'string', 'min:4'],
+            'max_discount_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'permissions' => ['array'],
             'permissions.*' => ['string', Rule::in(array_keys(config('staff_permissions')))],
         ]);
@@ -91,6 +93,7 @@ class StaffController extends Controller
             'password' => $data['password'],
             'role' => 'staff',
             'permissions' => $data['permissions'] ?? [],
+            ...($shop->hasFeature('discount_limit') ? ['max_discount_percent' => $data['max_discount_percent'] ?? 0] : []),
             'lang' => $shop->lang,
         ]);
         \App\Support\Activity::log('staff.create', "স্টাফ যোগ: {$created->name}", $created, ['permissions' => $created->permissions]);
@@ -107,6 +110,7 @@ class StaffController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'phone' => ['required', 'string', 'max:20', Rule::unique('users', 'phone')->ignore($staff->id)],
             'password' => ['nullable', 'string', 'min:4'],
+            'max_discount_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'permissions' => ['sometimes', 'array'],
             'permissions.*' => ['string', Rule::in(array_keys(config('staff_permissions')))],
         ]);
@@ -120,6 +124,8 @@ class StaffController extends Controller
             // edit was silently wiping the stored list to [] (2026-11-23).
             ...(array_key_exists('permissions', $data) ? ['permissions' => $data['permissions']] : []),
             ...(! empty($data['password']) ? ['password' => $data['password']] : []),
+            // feature discount_limit: only a form that actually sent the field changes it (a name/phone-only save keeps the limit)
+            ...($request->exists('max_discount_percent') && Shop::whereKey(Tenancy::id())->first()?->hasFeature('discount_limit') ? ['max_discount_percent' => $data['max_discount_percent'] ?? 0] : []),
         ]);
         \App\Support\Activity::log('staff.update', "স্টাফ আপডেট: {$staff->name}", $staff, ['permissions' => $staff->permissions, 'password_changed' => ! empty($data['password'])]);
 

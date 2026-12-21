@@ -24,6 +24,7 @@ use App\Models\Shop;
 use App\Support\Activity;
 use App\Support\BillingPreview;
 use App\Support\PromotionEngine;
+use App\Support\PaymentAccounts;
 use App\Support\Tenancy;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -142,6 +143,10 @@ class PosController extends Controller
             // themselves, so this is safe to expose to a cashier session
             // too (they're the ones actually running checkout)
             'activeGatewayProviders' => PaymentGatewayCredential::where('shop_id', $shop->id)->where('is_active', true)->pluck('provider'),
+            // feature discount_limit: this login's own cap (null = owner, no cap). The key is absent for every other shop.
+            // feature payment_accounts: this branch's accounts, so the cashier can pick which bKash/bank account a payment went to (absent for every other shop)
+            ...($shop->hasFeature('payment_accounts') ? ['paymentAccounts' => \App\Models\PaymentAccount::where('is_active', true)->orderBy('sort_order')->orderBy('id')->get(['id', 'method', 'name', 'number'])] : []),
+            ...($shop->hasFeature('discount_limit') ? ['discountLimit' => $request->user()?->role === 'owner' ? null : (float) ($request->user()?->max_discount_percent ?? 0)] : []),
         ]);
     }
 
@@ -814,6 +819,8 @@ class PosController extends Controller
                 ->mapWithKeys(fn ($s) => [$s->id => (float) $s->stock]);
 
             $subtotal = 0;
+            $limitGross = 0.0;      // feature discount_limit: price total before any discount
+            $limitLineManual = 0.0; // ...and the discount a person typed on lines
             $profit = 0;
             $lines = [];
 
@@ -1023,6 +1030,8 @@ class PosController extends Controller
                 // reward line) stacks on top of whatever the cashier typed.
                 $lineDiscount = min((float) ($item['discount'] ?? 0) + ($autoDiscounts[$index] ?? 0), $rawLineTotal);
                 $lineTotal = $rawLineTotal - $lineDiscount;
+                $limitGross += $rawLineTotal;
+                $limitLineManual += min((float) ($item['discount'] ?? 0), $rawLineTotal);
                 $lineProfit = ($unitPrice - $unitCost) * $item['qty'] - $lineDiscount;
 
                 $subtotal += $lineTotal;
@@ -1119,6 +1128,9 @@ class PosController extends Controller
             $isComplimentary = (bool) ($data['complimentary'] ?? false);
             $manualDiscount = (float) ($data['discount'] ?? 0);
             $discount = $isComplimentary ? $subtotal : min($manualDiscount + $couponResult['discount'] + $loyaltyDiscount, $subtotal);
+            if (! $autoCoverTotal && ! $isComplimentary) {
+                self::enforceDiscountLimit($shop, $userId, $limitGross, $limitLineManual + min($manualDiscount, $subtotal));
+            }
             $total = $subtotal - $discount;
             $profit -= $discount;
 
@@ -1167,7 +1179,7 @@ class PosController extends Controller
                 // customer's due. Never trust a client-computed remainder —
                 // it's always $total minus the server-validated tender sum.
                 $payments = collect($forcedPayments ?? $data['payments'] ?? [])
-                    ->map(fn ($p) => ['method' => $p['method'], 'amount' => round((float) $p['amount'], 2)])
+                    ->map(fn ($p) => ['method' => $p['method'], 'amount' => round((float) $p['amount'], 2), 'payment_account_id' => $p['payment_account_id'] ?? null])
                     ->values();
                 $tendered = round((float) $payments->sum('amount'), 2);
 
@@ -1361,12 +1373,15 @@ class PosController extends Controller
                 ]);
             }
 
+            $accountsOn = $shop->hasFeature('payment_accounts');
             foreach ($payments as $payment) {
                 SalePayment::create([
                     'shop_id' => $shopId,
                     'sale_id' => $sale->id,
                     'method' => $payment['method'],
                     'amount' => $payment['amount'],
+                    // feature payment_accounts: which of the branch's accounts this money lands in (null for every other shop)
+                    'payment_account_id' => $accountsOn ? PaymentAccounts::resolve($shopId, $payment['method'], $payment['payment_account_id'] ?? null) : null,
                 ]);
 
                 if ($payment['method'] === 'cash') {
@@ -1445,6 +1460,34 @@ class PosController extends Controller
             // the cashier. Safe to retry: everything in here is rolled back
             // together, and the client_uuid idempotency check re-runs first.
         }, 3);
+    }
+
+    /**
+     * feature discount_limit — the owner decides how much of a bill each staff
+     * login may discount. Only what a person typed counts (line discounts and
+     * the overall discount); automatic offers, coupons and loyalty points are
+     * the shop's own rules, not the salesman's choice. Owner and the
+     * login-less gateway are never limited, and a shop without the switch is
+     * not touched at all.
+     */
+    private static function enforceDiscountLimit(Shop $shop, ?int $userId, float $gross, float $typedDiscount): void
+    {
+        if (! $userId || $gross <= 0 || $typedDiscount <= 0.009 || ! $shop->hasFeature('discount_limit')) {
+            return;
+        }
+        $user = \App\Models\User::withoutGlobalScopes()->find($userId);
+        if (! $user || $user->role === 'owner') {
+            return;
+        }
+        $limit = (float) ($user->max_discount_percent ?? 0);
+        $percent = $typedDiscount / $gross * 100;
+        if ($percent > $limit + 0.005) {
+            $allowed = number_format($limit, $limit == floor($limit) ? 0 : 2);
+            $given = number_format($percent, 1);
+            abort(422, $limit <= 0
+                ? 'আপনাকে ছাড় দেওয়ার অনুমতি দেওয়া হয়নি। ছাড় লাগলে মালিককে বলুন।'
+                : "আপনার সর্বোচ্চ ছাড়ের সীমা {$allowed}% — এই বিলে {$given}% ছাড় দেওয়া হয়েছে। কমান, অথবা মালিককে বলুন।");
+        }
     }
 
     /**

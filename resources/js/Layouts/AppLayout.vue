@@ -22,12 +22,19 @@ import { ICONS } from '@/support/navIcons';
 import '../../css/newvalance.css';
 import '../../css/newvalance-yellow.css'; // light yellow and white instead of maroon, only with the shoe_theme_yellow switch
 import '../../css/newvalance-orange.css'; // light orange and white, only with the shoe_theme_orange switch
+import '../../css/dolce.css'; // DOLCE brand red: every rule is scoped to html.theme-dolce, which only a shop with the dolce_theme switch gets
 import { useShoeQuick } from '@/composables/useShoeQuick';
 
 const props = defineProps({ active: { type: String, default: 'home' } });
 
 const page = usePage();
 const { shoeQuick, singleShop: shoeSingleShop, mode: shoeMode, toggleMode: toggleShoeMode } = useShoeQuick();
+// DOLCE brand red: a class on <html> only while the shop has the dolce_theme switch (everything it changes is scoped to that class in css/dolce.css)
+const dolceTheme = computed(() => (page.props.features || []).includes('dolce_theme'));
+watch(dolceTheme, (on) => { if (typeof document !== 'undefined') document.documentElement.classList.toggle('theme-dolce', on); }, { immediate: true });
+onBeforeUnmount(() => { if (typeof document !== 'undefined') document.documentElement.classList.remove('theme-dolce'); });
+// the header title: the shoe shop's own name, DOLCE's own brand, or the platform's name for everyone else
+const brandTitle = computed(() => (shoeQuick.value ? shoeBrand.value : (dolceTheme.value ? 'DOLCE' : 'Zaylotix POS')));
 // a one-outlet shoe shop: its own name is already the header, so the line under it would only repeat it
 const shoeNameOnce = computed(() => shoeQuick.value && shoeSingleShop.value);
 const offlineSync = useOfflineSync();
@@ -529,7 +536,7 @@ const mobileNavSlots = computed(() => {
                 <img v-else-if="platformLogoUrl" :src="platformLogoUrl" class="w-[34px] h-[34px] object-contain rounded-lg shrink-0">
                 <ZaylotixMark v-else :size="34" />
                 <div>
-                    <div class="font-extrabold text-base leading-tight zx-side-brand">{{ shoeQuick ? shoeBrand : 'Zaylotix POS' }}</div>
+                    <div class="font-extrabold text-base leading-tight zx-side-brand">{{ brandTitle }}</div>
                     <div class="text-[12px] zx-side-dim leading-tight" v-if="shop && !shoeNameOnce">{{ shop.name }}</div>
                 </div>
             </Link>
@@ -591,7 +598,7 @@ const mobileNavSlots = computed(() => {
              alongside the sidebar on desktop -->
         <div class="lg:flex-1 lg:flex lg:justify-center lg:py-6">
             <div id="phone">
-                <div v-if="!shoeQuick" class="brandbar lg:hidden">
+                <div v-if="!shoeQuick && !dolceTheme" class="brandbar lg:hidden">
                     A <a href="https://zaylotix.com/" target="_blank" rel="noopener">Zaylotix →</a> product
                     <template v-if="shop?.support_contact_name">&nbsp;•&nbsp; {{ shop.support_contact_name }}</template>
                     <template v-if="shop?.support_contact_phone">&nbsp;•&nbsp; <a :href="'tel:' + shop.support_contact_phone">{{ shop.support_contact_phone }}</a></template>
@@ -613,7 +620,7 @@ const mobileNavSlots = computed(() => {
                         <ZaylotixMark v-else :size="32" />
                     </Link>
                     <div class="btitle">
-                        <b style="font-size:15.5px;display:block;line-height:1.15"><Link :href="route('app.home')" style="color:inherit;text-decoration:none" data-test="home-name">{{ shoeQuick ? shoeBrand : 'Zaylotix POS' }}</Link></b>
+                        <b style="font-size:15.5px;display:block;line-height:1.15"><Link :href="route('app.home')" style="color:inherit;text-decoration:none" data-test="home-name">{{ brandTitle }}</Link></b>
                         <span style="font-size:11px" class="btitle-sub" v-if="shop && !branches && !shoeNameOnce"><Link :href="route('app.home')" style="color:inherit;text-decoration:none">{{ shop.name }} • {{ shop.area }}</Link></span>
                         <select v-if="branches" :value="shop?.id" style="font-size:11px;margin:2px 0 0;padding:2px 6px;height:auto" @change="switchBranch">
                             <option v-for="b in branches" :key="b.id" :value="b.id">🏬 {{ b.name }}{{ b.area ? ' — ' + b.area : '' }}</option>

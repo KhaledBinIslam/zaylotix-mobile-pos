@@ -51,6 +51,8 @@ class StockTransferController extends Controller
         $siblings = Shop::withoutGlobalScopes()
             ->where(fn ($q) => $q->where('id', $rootId)->orWhere('parent_shop_id', $rootId))
             ->where('id', '!=', $shopId)
+            // DOLCE (dolce_theme) only: the head office never holds or sells goods, so it is not offered as a place to send stock to
+            ->when(Shop::withoutGlobalScopes()->find($rootId)?->hasFeature('dolce_theme'), fn ($q) => $q->where(fn ($w) => $w->where('is_head_office', false)->orWhereNull('is_head_office')))
             ->orderBy('id')
             ->get(['id', 'name', 'area', 'is_warehouse']);
 

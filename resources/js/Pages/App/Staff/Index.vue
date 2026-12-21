@@ -5,14 +5,14 @@ import AppLayout from '@/Layouts/AppLayout.vue';
 import Sheet from '@/Components/Sheet.vue';
 import { useI18n } from '@/composables/useI18n';
 
-const props = defineProps({ cashiers: Array, staffPermissions: Object, cashierCount: Number, cashierLimit: Number });
+const props = defineProps({ cashiers: Array, staffPermissions: Object, cashierCount: Number, cashierLimit: Number, discountLimitOn: { type: Boolean, default: false } });
 const { t, lang } = useI18n();
 
 const atCap = computed(() => props.cashierCount >= props.cashierLimit);
 
 const sheet = ref(false);
 const editing = ref(null);
-const form = useForm({ name: '', phone: '', password: '', permissions: [] });
+const form = useForm({ name: '', phone: '', password: '', permissions: [], max_discount_percent: null });
 
 function openNew() {
     if (atCap.value) return;
@@ -28,6 +28,7 @@ function openEdit(c) {
     form.phone = c.phone;
     form.password = '';
     form.permissions = [...(c.permissions || [])];
+    form.max_discount_percent = c.max_discount_percent ?? 0;
     sheet.value = true;
 }
 function save() {
@@ -63,7 +64,7 @@ const staffPermsByCategory = computed(() => {
 
         <div v-for="c in cashiers" :key="c.id" class="row" @click="openEdit(c)">
             <div class="ava">👤</div>
-            <div class="mid"><b>{{ c.name }}</b><span>📞 {{ c.phone }} • {{ (c.permissions || []).length }} {{ t('cashier.accessCount') }}</span></div>
+            <div class="mid"><b>{{ c.name }}</b><span>📞 {{ c.phone }} • {{ (c.permissions || []).length }} {{ t('cashier.accessCount') }}<template v-if="discountLimitOn"> • ছাড় সর্বোচ্চ {{ Number(c.max_discount_percent || 0) }}%</template></span></div>
             <div class="end">›</div>
         </div>
         <div v-if="!cashiers.length" class="empty"><div class="big">👤</div>{{ t('cashier.noCashiers') }}</div>
@@ -83,6 +84,13 @@ const staffPermsByCategory = computed(() => {
                 <label>{{ t('cashier.password') }} {{ editing ? t('cashier.passwordHint') : '' }}</label>
                 <input v-model="form.password" type="password">
                 <div v-if="form.errors.password" style="color:var(--rose);font-size:12px;margin-top:6px">{{ form.errors.password }}</div>
+            </div>
+
+            <div v-if="discountLimitOn" class="field">
+                <label>সর্বোচ্চ ছাড় (প্রতি বিলে, %)</label>
+                <input v-model.number="form.max_discount_percent" type="number" inputmode="decimal" min="0" max="100" step="0.5" placeholder="0">
+                <div style="font-size:12px;color:var(--dim);margin-top:6px">এর বেশি ছাড় এই স্টাফ দিতে পারবে না। ০ = কোনো ছাড় নয়। মালিকের কোনো সীমা নেই।</div>
+                <div v-if="form.errors.max_discount_percent" style="color:var(--rose);font-size:12px;margin-top:6px">{{ form.errors.max_discount_percent }}</div>
             </div>
 
             <div class="field">

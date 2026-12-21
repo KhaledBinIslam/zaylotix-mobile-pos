@@ -81,7 +81,9 @@ class CompanyDashboardController extends Controller
         return inertia('App/CompanyDashboard/Index', [
             'businessName' => $root->name,
             'range' => $preset,
-            'branches' => $breakdown,
+            // this page prop REPLACES the shared `branches` list the header's branch switcher reads (it needs id + name), so the rows carry those two keys too —
+            // without them the switcher in the header showed an empty box on this page
+            'branches' => collect($breakdown)->map(fn ($r) => $r + ['id' => $r['shop_id'], 'name' => $r['shop_name']])->all(),
             'totals' => [
                 'sales_total' => round(collect($breakdown)->sum('sales_total'), 2),
                 'profit' => round(collect($breakdown)->sum('profit'), 2),
