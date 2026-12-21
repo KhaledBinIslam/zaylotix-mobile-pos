@@ -9,9 +9,12 @@ use App\Http\Controllers\App\PaymentController;
 use App\Http\Controllers\App\PosController;
 use App\Http\Controllers\App\ProductVariantController;
 use App\Http\Controllers\App\ReturnController;
+use App\Http\Controllers\App\SalaryPaymentController;
 use App\Http\Controllers\App\StockTransferController;
 use App\Http\Controllers\App\SupplierPaymentController;
+use App\Models\Attendance;
 use App\Models\Customer;
+use App\Models\Employee;
 use App\Models\ExpenseCategory;
 use App\Models\Product;
 use App\Models\ProductCategory;
@@ -93,6 +96,17 @@ class SeedDolceDemo extends Command
     private array $customers = [];
 
     private array $openDues = [];
+
+    /** the people on the payroll: [place => [name, designation, monthly salary]] — place is head | warehouse | ladies | men */
+    private const STAFF = [
+        'head' => [['Mr. Farhan Chowdhury', 'General Manager', 65000], ['Shirin Akter', 'Accountant', 38000], ['Tanvir Hasan', 'Merchandiser', 30000]],
+        'warehouse' => [['Abdul Karim', 'Store keeper', 20000], ['Jalal Uddin', 'Packer', 13000], ['Rubel Mia', 'Helper', 12000]],
+        'ladies' => [['Nusrat Jahan', 'Outlet manager', 32000], ['Sumaiya Akter', 'Sales executive', 19000], ['Tania Rahman', 'Sales executive', 18000], ['Rima Begum', 'Sales executive', 17000], ['Mitu Das', 'Cashier', 20000]],
+        'men' => [['Rafiqul Islam', 'Outlet manager', 30000], ['Sajib Hossain', 'Sales executive', 18000], ['Imran Khan', 'Sales executive', 17000], ['Ashik Ahmed', 'Cashier', 19000]],
+    ];
+
+    /** @var array<int, array<int, Employee>> shop id => its employees */
+    private array $staff = [];
 
     private array $openPayables = [];
 
@@ -359,6 +373,8 @@ class SeedDolceDemo extends Command
             }
         }
 
+        $this->hireStaff($start);
+
         // opening: the owner puts the starting capital into each place
         $this->cash($this->warehouseId, 'deposit', 3500000, 'শুরুর মূলধন');
         $this->cash($this->warehouseId, 'cash_to_bank', 1500000, 'ব্যাংকে রাখা');
@@ -383,6 +399,7 @@ class SeedDolceDemo extends Command
             // the morning after a delivery, the outlet checks it against the paper and accepts
             Carbon::setTestNow($day->copy()->setTime(10, mt_rand(0, 25)));
             $this->acceptAll();
+            $this->markAttendance($day);
 
             if ($day->dayOfWeek === Carbon::MONDAY && $d > 1) {
                 Carbon::setTestNow($day->copy()->setTime(10, mt_rand(30, 50)));
@@ -832,12 +849,63 @@ class SeedDolceDemo extends Command
         $this->expense($w, 'Shop rent', 38000, 'bank', 'গুদাম ভাড়া');
         if (! $first) {
             Carbon::setTestNow($day->copy()->setTime(10, 40));
-            $this->expense($l, 'Salary', 54000, 'cash', 'সেলস স্টাফের বেতন (৩ জন)');
-            $this->expense($m, 'Salary', 38000, 'cash', 'সেলস স্টাফের বেতন (২ জন)');
-            $this->expense($w, 'Salary', 24000, 'cash', 'গুদাম স্টাফের বেতন');
+            $this->payroll($day); // last month's salaries, paid through the HR screen's own controller (attendance deductions included)
             $this->expense($l, 'Marketing', mt_rand(5000, 9000), 'bank', 'ফেসবুক ও ইনস্টাগ্রাম বুস্ট');
             $this->expense($m, 'Marketing', mt_rand(3000, 6000), 'bank', 'ফেসবুক বুস্ট');
             $this->expense($w, 'Transport', mt_rand(3500, 7500), 'cash', 'মাল আনা-নেওয়ার ভাড়া');
+        }
+    }
+
+    /** the staff of each place, hired a couple of months before the history starts */
+    private function hireStaff(Carbon $start): void
+    {
+        $places = ['head' => $this->mainId, 'warehouse' => $this->warehouseId] + $this->outlets;
+        foreach (self::STAFF as $place => $people) {
+            $sid = $places[$place] ?? null;
+            if (! $sid) {
+                continue;
+            }
+            foreach ($people as $i => [$name, $designation, $salary]) {
+                $this->staff[$sid][] = Employee::withoutGlobalScopes()->create([
+                    'shop_id' => $sid, 'name' => $name, 'phone' => '019'.str_pad((string) (10000000 + crc32($name) % 89999999), 8, '0', STR_PAD_LEFT), 'designation' => $designation,
+                    'salary_type' => 'monthly', 'basic_salary' => $salary, 'joining_date' => $start->copy()->subDays(60 + $i * 17)->toDateString(), 'status' => 'active',
+                ]);
+            }
+        }
+    }
+
+    /** one mark per person per working day (Friday is the weekly off); a fixed hash, not the random stream, so the sales story stays what it was */
+    private function markAttendance(Carbon $day): void
+    {
+        if ($day->dayOfWeek === Carbon::FRIDAY) {
+            return;
+        }
+        foreach ($this->staff as $sid => $people) {
+            foreach ($people as $e) {
+                $r = crc32($e->id.'|'.$day->toDateString()) % 100;
+                $status = $r < 90 ? 'present' : ($r < 94 ? 'half_day' : ($r < 97 ? 'leave' : 'absent'));
+                Attendance::withoutGlobalScopes()->create(['shop_id' => $sid, 'employee_id' => $e->id, 'date' => $day->toDateString(), 'status' => $status]);
+            }
+        }
+    }
+
+    /** pay every employee for the month before $day, exactly as the Payroll screen suggests (basic minus the attendance deduction) */
+    private function payroll(Carbon $day): void
+    {
+        $month = $day->copy()->subMonthNoOverflow()->format('Y-m');
+        foreach ($this->staff as $sid => $people) {
+            $this->at($sid);
+            foreach ($people as $e) {
+                try {
+                    $net = \App\Support\Payroll::preview($e->fresh(), $month)['suggested_net'];
+                    $this->fund($sid, 'cash', $net);
+                    $this->at($sid);
+                    app(SalaryPaymentController::class)->store($this->req('POST', ['month' => $month, 'net_paid' => $net, 'method' => 'cash']), $e);
+                    $this->stats['expenses']++;
+                } catch (\Throwable $ex) {
+                    $this->oops('salary '.$e->name, $ex);
+                }
+            }
         }
     }
 

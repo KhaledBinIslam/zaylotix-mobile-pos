@@ -1,7 +1,6 @@
 <script setup>
-import { Head } from '@inertiajs/vue3';
-import { router } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { Head, usePage, router } from '@inertiajs/vue3';
+import { ref, computed } from 'vue';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import { useI18n } from '@/composables/useI18n';
 
@@ -14,7 +13,12 @@ const props = defineProps({
     totals: Object,
     revenueTrend: Array,
     recentInvoices: Array,
+    hrOn: { type: Boolean, default: false },
 });
+
+// a business that never sells on credit has no due figure to show
+const noDue = computed(() => (usePage().props.features || []).includes('no_due_sales'));
+const days = (n) => (Math.round((Number(n) || 0) * 2) / 2).toLocaleString('en');
 
 const money = (n) => '৳' + Math.round(n || 0).toLocaleString('en-IN');
 
@@ -76,7 +80,7 @@ function exportBreakdown(format) {
                     <div class="v">{{ money(totals.profit) }}</div>
                     <div class="h">খরচ বাদে না</div>
                 </div>
-                <div class="stat rose">
+                <div v-if="!noDue" class="stat rose">
                     <div class="k">কাস্টমার বাকি</div>
                     <div class="v">{{ money(totals.customer_due) }}</div>
                     <div class="h">Receivables</div>
@@ -108,6 +112,14 @@ function exportBreakdown(format) {
                 </div>
             </div>
 
+            <div class="sechead" style="margin-top:18px"><h2>গ্রস থেকে নিট বিক্রি</h2></div>
+            <div class="grid2">
+                <div class="stat gold"><div class="k">গ্রস বিক্রি</div><div class="v">{{ money(totals.gross_sales) }}</div><div class="h">লিস্ট দামে, ছাড়ের আগে</div></div>
+                <div class="stat rose"><div class="k">ছাড়</div><div class="v">− {{ money(totals.discount_total) }}</div><div class="h">লাইন ও বিলের ছাড়</div></div>
+                <div class="stat sky"><div class="k">ফেরত</div><div class="v">− {{ money(totals.returns_total) }}</div><div class="h">মাল ফেরতের টাকা</div></div>
+                <div class="stat mint"><div class="k">নিট বিক্রি</div><div class="v">{{ money(totals.net_sales) }}</div><div class="h">গ্রস − ছাড় − ফেরত</div></div>
+            </div>
+
             <div class="sechead" style="margin-top:18px"><h2>শাখাভিত্তিক বিক্রি</h2></div>
             <div v-if="!branches.length" class="empty">কোনো শাখা নেই</div>
             <div v-for="b in branches" :key="b.shop_id" class="card" style="margin-bottom:8px">
@@ -117,9 +129,13 @@ function exportBreakdown(format) {
                 </div>
                 <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--mut);margin-top:4px">
                     <span>{{ b.sales_count }} বিল</span>
+                    <span>গ্রস: {{ money(b.gross_sales) }}</span>
+                    <span>ছাড়: {{ money(b.discount_total) }}</span>
+                    <span v-if="b.returns_total">ফেরত: {{ money(b.returns_total) }}</span>
+                    <span style="color:var(--green);font-weight:700">নিট: {{ money(b.net_sales) }}</span>
                     <span>প্রফিট: {{ money(b.profit) }}</span>
                     <span>স্টক: {{ money(b.stock_value) }}</span>
-                    <span>বাকি: {{ money(b.customer_due) }}</span>
+                    <span v-if="!noDue">বাকি: {{ money(b.customer_due) }}</span>
                     <span v-if="b.supplier_payable > 0">পাওনা: {{ money(b.supplier_payable) }}</span>
                     <span v-if="b.employee_count">👥 {{ b.employee_count }}</span>
                     <span v-if="b.low_stock_count" style="color:var(--rose)">⚠ লো স্টক {{ b.low_stock_count }}</span>
@@ -133,6 +149,26 @@ function exportBreakdown(format) {
                     <div style="height:100%;background:var(--gold2)" :style="{ width: (branches[0]?.sales_total ? (b.sales_total / branches[0].sales_total * 100) : 0) + '%' }" />
                 </div>
             </div>
+
+            <template v-if="hrOn">
+                <div class="sechead" style="margin-top:18px"><h2>কর্মচারী উপস্থিতি</h2></div>
+                <div class="grid2">
+                    <div class="stat mint"><div class="k">আজ উপস্থিত</div><div class="v">{{ totals.att_today_present }}</div><div class="h">সব শাখা মিলিয়ে</div></div>
+                    <div class="stat rose"><div class="k">আজ অনুপস্থিত / ছুটি</div><div class="v">{{ totals.att_today_absent }} / {{ totals.att_today_leave }}</div><div class="h">মোট কর্মচারী {{ totals.employee_count }}</div></div>
+                </div>
+                <div v-for="b in branches.filter((x) => x.employee_count)" :key="'att' + b.shop_id" class="card" style="margin-bottom:8px">
+                    <div style="display:flex;justify-content:space-between;align-items:center">
+                        <b>{{ b.shop_name }}</b><span style="font-size:13px;color:var(--mut)">👥 {{ b.employee_count }} জন</span>
+                    </div>
+                    <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;margin-top:6px">
+                        <span style="color:var(--green);font-weight:700">আজ উপস্থিত {{ b.att_today_present }}</span>
+                        <span style="color:var(--rose)">অনুপস্থিত {{ b.att_today_absent }}</span>
+                        <span style="color:var(--mut)">ছুটি {{ b.att_today_leave }}</span>
+                        <span style="color:var(--mut)">• এই সময়ে: উপস্থিত {{ days(b.att_range_present) }} দিন · অনুপস্থিত {{ days(b.att_range_absent) }} · ছুটি {{ days(b.att_range_leave) }}</span>
+                    </div>
+                </div>
+                <div v-if="!branches.some((x) => x.employee_count)" class="empty">কোনো শাখায় এখনো কর্মচারী যোগ করা হয়নি</div>
+            </template>
 
             <div class="sechead" style="margin-top:18px"><h2>রেভিনিউ ট্রেন্ড (গত ৬ মাস)</h2></div>
             <div class="card" style="display:flex;align-items:flex-end;gap:8px;height:140px;padding:14px">

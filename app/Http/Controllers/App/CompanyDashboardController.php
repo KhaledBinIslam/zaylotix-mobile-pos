@@ -42,6 +42,10 @@ class CompanyDashboardController extends Controller
         };
 
         $breakdown = Reports::companyBranchBreakdown($shopIds, $from, $to);
+        // gross / discount / returns / net and attendance per branch — extra columns only, the rows above are untouched
+        $extras = Reports::companyBranchExtras($shopIds, $from, $to);
+        $breakdown = collect($breakdown)->map(fn ($r) => $r + ($extras[$r['shop_id']] ?? []))->all();
+        $hrOn = $shop->hasFeature('hr_payroll');
 
         // last 6 months' company-wide revenue, for the trend chart — one
         // cheap grouped query rather than 6 separate rangeStats() calls
@@ -93,7 +97,15 @@ class CompanyDashboardController extends Controller
                 'supplier_payable' => round(collect($breakdown)->sum('supplier_payable'), 2),
                 'employee_count' => (int) collect($breakdown)->sum('employee_count'),
                 'low_stock_count' => (int) collect($breakdown)->sum('low_stock_count'),
+                'gross_sales' => round(collect($breakdown)->sum('gross_sales'), 2),
+                'discount_total' => round(collect($breakdown)->sum('discount_total'), 2),
+                'returns_total' => round(collect($breakdown)->sum('returns_total'), 2),
+                'net_sales' => round(collect($breakdown)->sum('net_sales'), 2),
+                'att_today_present' => (int) collect($breakdown)->sum('att_today_present'),
+                'att_today_absent' => (int) collect($breakdown)->sum('att_today_absent'),
+                'att_today_leave' => (int) collect($breakdown)->sum('att_today_leave'),
             ],
+            'hrOn' => $hrOn,
             'revenueTrend' => $revenueTrend,
             'recentInvoices' => $recentInvoices,
         ]);

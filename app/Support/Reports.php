@@ -361,6 +361,63 @@ class Reports
     }
 
     /**
+     * The head-office view's extra columns per branch (kept apart from companyBranchBreakdown so that list and its export stay exactly as they were):
+     * gross = what the items sold would have fetched at their list price, discount = every line discount plus the bill's own discount, returns = money
+     * refunded for goods brought back in the range, net = gross - discount - returns. Attendance: today's marks per branch, plus the range's present/absent/leave days.
+     * Exchange bills are left out, like everywhere else on that dashboard.
+     *
+     * @return array<int, array<string, float|int>> keyed by shop id
+     */
+    public static function companyBranchExtras(array $shopIds, string $from, string $to): array
+    {
+        $items = SaleItem::withoutGlobalScopes()
+            ->join('sales', 'sales.id', '=', 'sale_items.sale_id')
+            ->whereIn('sales.shop_id', $shopIds)->whereNull('sales.voided_at')->where('sales.counted_in_reports', true)->where('sales.sale_type', '!=', 'exchange')
+            ->whereDate('sales.date', '>=', $from)->whereDate('sales.date', '<=', $to)
+            ->selectRaw('sales.shop_id as shop_id, SUM(sale_items.price * sale_items.qty) as gross, SUM(sale_items.discount) as line_discount')
+            ->groupBy('sales.shop_id')->get()->keyBy('shop_id');
+
+        $billDiscount = Sale::withoutGlobalScopes()->live()->whereIn('shop_id', $shopIds)->where('sale_type', '!=', 'exchange')
+            ->whereDate('date', '>=', $from)->whereDate('date', '<=', $to)
+            ->selectRaw('shop_id, SUM(discount) as d')->groupBy('shop_id')->pluck('d', 'shop_id');
+
+        $returns = SalesReturn::withoutGlobalScopes()->onLiveBills()->whereIn('shop_id', $shopIds)
+            ->whereDate('date', '>=', $from)->whereDate('date', '<=', $to)
+            ->selectRaw('shop_id, SUM(refund) as r')->groupBy('shop_id')->pluck('r', 'shop_id');
+
+        $staff = Employee::withoutGlobalScopes()->whereIn('shop_id', $shopIds)->where('status', 'active')->pluck('id', 'id');
+        $empShop = Employee::withoutGlobalScopes()->whereIn('shop_id', $shopIds)->where('status', 'active')->pluck('shop_id', 'id');
+        $today = now()->toDateString();
+        $marks = \App\Models\Attendance::withoutGlobalScopes()->whereIn('shop_id', $shopIds)->whereIn('employee_id', $staff->all())
+            ->whereDate('date', '>=', $from)->whereDate('date', '<=', $to)->get(['shop_id', 'employee_id', 'date', 'status']);
+
+        $out = [];
+        foreach ($shopIds as $id) {
+            $gross = (float) ($items->get($id)->gross ?? 0);
+            $discount = (float) ($items->get($id)->line_discount ?? 0) + (float) ($billDiscount[$id] ?? 0);
+            $ret = (float) ($returns[$id] ?? 0);
+            $mine = $marks->where('shop_id', $id);
+            $todayMarks = $mine->filter(fn ($m) => $m->date->toDateString() === $today);
+            $employees = $empShop->filter(fn ($s) => (int) $s === (int) $id)->count();
+            $out[$id] = [
+                'gross_sales' => round($gross, 2),
+                'discount_total' => round($discount, 2),
+                'returns_total' => round($ret, 2),
+                'net_sales' => round($gross - $discount - $ret, 2),
+                'att_employees' => $employees,
+                'att_today_present' => $todayMarks->whereIn('status', ['present', 'half_day'])->count(),
+                'att_today_absent' => $todayMarks->where('status', 'absent')->count(),
+                'att_today_leave' => $todayMarks->where('status', 'leave')->count(),
+                'att_range_present' => $mine->where('status', 'present')->count() + 0.5 * $mine->where('status', 'half_day')->count(),
+                'att_range_absent' => $mine->where('status', 'absent')->count(),
+                'att_range_leave' => $mine->where('status', 'leave')->count(),
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
      * Per-product performance for the range — qty sold, revenue, and profit
      * — grouped by the sale_items.product_name *snapshot*, not the live
      * product_id, so a since-renamed or since-deleted product still shows
