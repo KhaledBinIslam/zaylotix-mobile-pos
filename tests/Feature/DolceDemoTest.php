@@ -41,6 +41,8 @@ class DolceDemoTest extends TestCase
         foreach ([$main, ...$kids] as $s) {
             $this->assertNotNull($s->logo_path, "logo of #{$s->id}");
             $this->assertTrue($s->hasFeature('dolce_theme'));
+            $this->assertTrue($s->hasFeature('no_due_sales'));
+            $this->assertSame(['stock', 'reports'], $s->fresh()->mobile_nav_items);
         }
         // the delivery-confirmation switch is read on the head office only, like shared_catalog
         $this->assertTrue($main->hasFeature('transfer_confirmation'));

@@ -659,9 +659,7 @@ class SeedDolceDemo extends Command
         $due = 0.0;
         if (mt_rand(1, 100) <= 28) {
             $customer = $this->customers[$oid][array_rand($this->customers[$oid])];
-            if ($total >= 3000 && mt_rand(1, 100) <= 22) {
-                $due = min(round($total * (0.3 + mt_rand(0, 40) / 100) / 50) * 50, $total - 200);
-            }
+            // DOLCE does not sell on credit (switch no_due_sales): every bill is paid in full, $due stays 0
         }
         $paid = $total - $due;
         $pm = mt_rand(1, 100);

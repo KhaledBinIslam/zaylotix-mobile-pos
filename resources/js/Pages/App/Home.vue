@@ -1,14 +1,17 @@
 <script setup>
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import FeatureSearch from '@/Components/FeatureSearch.vue';
 import RestaurantDashboard from '@/Components/RestaurantDashboard.vue';
 import { useI18n } from '@/composables/useI18n';
+
 import { useNavItems } from '@/composables/useNavItems';
 import { ICONS } from '@/support/navIcons';
 
 const { t } = useI18n();
+// DOLCE (dolce_theme + no_due_sales): a shop that never sells on credit has no due card on its home screen; every other shop keeps all four cards
+const hideDueCard = computed(() => { const f = usePage().props.features || []; return f.includes('dolce_theme') && f.includes('no_due_sales'); });
 
 const props = defineProps({
     shop: Object,
@@ -100,7 +103,7 @@ const QUICK_ACTION_GROUPS = computed(() => {
                     <div class="v">{{ money(todaySale) }}</div>
                     <div class="h">{{ billsToday }} {{ t('home.bills') }}</div>
                 </div>
-                <div class="stat rose">
+                <div v-if="!hideDueCard" class="stat rose">
                     <div class="k">{{ t('home.totalDue') }}</div>
                     <div class="v">{{ money(totalDue) }}</div>
                     <div class="h">{{ dueCustomerCount }} {{ t('home.customers') }}</div>
@@ -122,7 +125,7 @@ const QUICK_ACTION_GROUPS = computed(() => {
                      shown anywhere — an immediately-actionable count fits this
                      screen's "what needs attention right now" purpose better
                      than a look-back profit number ever did. -->
-                <Link :href="route('app.stock', { stock_status: 'out' })" class="stat mint">
+                <Link :href="route('app.stock', { stock_status: 'out' })" class="stat mint" :style="hideDueCard ? 'grid-column: 1 / -1' : ''">
                     <div class="k">{{ t('home.outOfStock') }}</div>
                     <div class="v">{{ outOfStockCount }}</div>
                     <div class="h">{{ t('home.products') }}</div>

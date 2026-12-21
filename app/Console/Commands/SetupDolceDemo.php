@@ -61,7 +61,11 @@ class SetupDolceDemo extends Command
         'product_variants', 'sub_categories', 'promotions', 'loyalty_points', 'season_campaigns', 'dead_stock_clearance', 'daily_owner_summary', 'credit_limit',
         'accounts', 'expenses', 'reports', 'export', 'cashier_management', 'activity_log', 'hr_payroll', 'whatsapp_bulk', 'shop_backup', 'wholesale_pricing',
         'transfer_confirmation', 'dolce_theme', 'discount_limit', 'payment_accounts',
+        'no_due_sales', // DOLCE does not sell on credit: no বাকি button, tab or due totals anywhere
     ];
+
+    /** the phone's bottom bar: Stock and Reports (instead of the default Stock and Due) */
+    public const MOBILE_NAV = ['stock', 'reports'];
 
     /** the most a login may discount on one bill, in percent (feature discount_limit) — the owner is never limited */
     public const CASHIER_DISCOUNT_MAX = 10;
@@ -233,7 +237,7 @@ class SetupDolceDemo extends Command
                 // the head office never sells or stocks goods: the starter clothing categories the provisioner adds would only clutter its screens
                 ProductCategory::withoutGlobalScopes()->where('shop_id', $main->id)->delete();
             }
-            $main->update(['is_head_office' => true]);
+            $main->update(['is_head_office' => true, 'mobile_nav_items' => self::MOBILE_NAV]);
             $this->applyLogo($main, 'dolce.png');
 
             $branchFeatureIds = Feature::whereIn('key', array_values(array_diff(self::FEATURE_KEYS, self::MAIN_ONLY_FEATURES)))->pluck('id');
@@ -294,6 +298,7 @@ class SetupDolceDemo extends Command
             ]);
         }
         $branch->features()->sync($featureIds);
+        $branch->update(['mobile_nav_items' => self::MOBILE_NAV]);
         $this->applyLogo($branch, $logo);
 
         return $branch;
