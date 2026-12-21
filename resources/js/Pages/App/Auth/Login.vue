@@ -43,7 +43,7 @@ function submit() {
                 <form @submit.prevent="submit">
                     <div class="field">
                         <label>{{ t('login.idLabel') }}</label>
-                        <input v-model="form.login" autocomplete="username">
+                        <input v-model="form.login" autocomplete="username" inputmode="text" autocapitalize="none" spellcheck="false" :placeholder="t('login.idPlaceholder')">
                     </div>
                     <div class="field">
                         <label>{{ t('login.passwordLabel') }}</label>
@@ -54,17 +54,16 @@ function submit() {
                         <div style="position:relative">
                             <input
                                 v-model="form.password" :type="showPassword ? 'text' : 'password'"
-                                autocomplete="current-password" style="padding-right:46px"
+                                autocomplete="current-password" style="padding-right:50px" :placeholder="t('login.passwordPlaceholder')"
                             >
                             <button
-                                type="button"
+                                type="button" class="pw-eye"
                                 :aria-label="t(showPassword ? 'login.hidePassword' : 'login.showPassword')"
-                                style="position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:none;font-size:18px;line-height:1;padding:6px;cursor:pointer"
                                 @click="showPassword = !showPassword"
                             >{{ showPassword ? '🙈' : '👁' }}</button>
                         </div>
                     </div>
-                    <div v-if="form.errors.login" style="color:var(--rose);font-size:12.5px;margin-bottom:10px">{{ form.errors.login }}</div>
+                    <div v-if="form.errors.login" class="lc-err" role="alert">{{ form.errors.login }}</div>
 
                     <label class="remember">
                         <input v-model="form.remember" type="checkbox">

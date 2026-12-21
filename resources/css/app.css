@@ -796,6 +796,24 @@ body {
 @media (prefers-reduced-motion: reduce) { #zx-auth .login-card { animation: none; } }
 #zx-auth .btn:not(.ghost):not(.wa) { background: var(--zxp); box-shadow: 0 10px 24px rgba(113, 56, 232, .28); }
 #zx-auth .btn:not(.ghost):not(.wa):hover { background: var(--zxp2); }
+/* the form itself: roomy touch targets (16px text so iOS never zooms in on focus), a soft tinted well, a purple focus ring, readable placeholders */
+#zx-auth .login-card { padding: 28px 22px 24px; }
+#zx-auth .lc-h { font-size: 22px; color: #17152D; }
+#zx-auth .lc-s { color: #6B6A82; margin-bottom: 20px; }
+#zx-auth .field { margin-bottom: 14px; }
+#zx-auth .field label { font-size: 12.5px; color: #3B3956; letter-spacing: .01em; margin-bottom: 6px; }
+#zx-auth .field input:not([type="checkbox"]):not([type="radio"]) { height: 50px; padding: 0 15px; font-size: 16px; color: #17152D; background: #F6F5FC; border: 1.5px solid #E2DFF1; border-radius: 13px; transition: border-color .15s, box-shadow .15s, background-color .15s; }
+#zx-auth .field input:not([type="checkbox"]):not([type="radio"]):focus { outline: none; background: #fff; border-color: var(--zxp); box-shadow: 0 0 0 4px rgba(113, 56, 232, .14); }
+#zx-auth input::placeholder { color: #9A98B3; opacity: 1; font-weight: 400; }
+#zx-auth .pw-eye { position: absolute; right: 5px; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; background: none; border: none; font-size: 18px; line-height: 1; border-radius: 10px; cursor: pointer; opacity: .75; }
+#zx-auth .pw-eye:hover, #zx-auth .pw-eye:focus-visible { opacity: 1; background: rgba(113, 56, 232, .08); outline: none; }
+#zx-auth .remember { color: #55536E; font-size: 13.5px; margin: 4px 0 18px; }
+#zx-auth .remember input[type="checkbox"] { accent-color: #7138E8; }
+#zx-auth .lc-err { color: #C8264B; background: #FDECEF; border: 1px solid #F6C5CF; border-radius: 11px; padding: 9px 12px; font-size: 13px; margin: -2px 0 12px; }
+#zx-auth .btn[type="submit"] { height: 52px; font-size: 16px; border-radius: 14px; }
+#zx-auth .lc-hint { color: #6B6A82; font-size: 13px; }
+/* a short phone (landscape / small screens): tighten so the button is never pushed below the fold */
+@media (max-height: 640px) { #zx-auth .login-brand { margin-bottom: 12px; } #zx-auth .login-card { padding: 20px 18px 18px; } #zx-auth .lc-s { margin-bottom: 12px; } #zx-auth .field { margin-bottom: 10px; } }
 #zx-auth .login-foot { color: rgba(255, 255, 255, .55); }
 #zx-auth .lc-hint a { color: var(--zxp); }
 /* the footer sits on the navy itself — the dark brand purple would sink

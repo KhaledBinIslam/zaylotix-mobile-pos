@@ -1138,6 +1138,8 @@ export const translations = {
     'login.subtitle': { bn: 'লগইন করে আপনার দোকান চালু করুন', en: 'Log in to open your shop' },
     'login.subscriptionExpired': { bn: 'সাবস্ক্রিপশন মেয়াদোত্তীর্ণ হয়েছে। এডমিনের সাথে যোগাযোগ করুন।', en: 'Your subscription has expired. Please contact the admin.' },
     'login.idLabel': { bn: 'দোকান আইডি / মোবাইল', en: 'Shop ID / Mobile number' },
+    'login.idPlaceholder': { bn: 'যেমন: 01XXXXXXXXX', en: 'e.g. 01XXXXXXXXX' },
+    'login.passwordPlaceholder': { bn: 'আপনার পাসওয়ার্ড লিখুন', en: 'Enter your password' },
     'login.passwordLabel': { bn: 'পাসওয়ার্ড', en: 'Password' },
     'login.showPassword': { bn: 'পাসওয়ার্ড দেখান', en: 'Show password' },
     'login.hidePassword': { bn: 'পাসওয়ার্ড লুকান', en: 'Hide password' },

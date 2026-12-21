@@ -34,7 +34,7 @@ class LoginRequest extends FormRequest
             RateLimiter::hit($this->throttleKey());
 
             throw ValidationException::withMessages([
-                'login' => __('auth.failed'),
+                'login' => 'আইডি/মোবাইল বা পাসওয়ার্ড ঠিক নয় — আবার দেখে লিখুন। (Wrong ID or password)',
             ]);
         }
 
