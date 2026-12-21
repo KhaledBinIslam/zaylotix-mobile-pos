@@ -61,6 +61,7 @@ class SetupDolceDemo extends Command
         'product_variants', 'sub_categories', 'promotions', 'loyalty_points', 'season_campaigns', 'dead_stock_clearance', 'daily_owner_summary', 'credit_limit',
         'accounts', 'expenses', 'reports', 'export', 'cashier_management', 'activity_log', 'hr_payroll', 'whatsapp_bulk', 'shop_backup', 'wholesale_pricing',
         'transfer_confirmation', 'dolce_theme', 'discount_limit', 'payment_accounts',
+        'mobile_drawer', // phone: a menu button in the header slides every option in from the side
         'no_due_sales', // DOLCE does not sell on credit: no বাকি button, tab or due totals anywhere
     ];
 

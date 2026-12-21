@@ -17,7 +17,9 @@ const props = defineProps({
 });
 
 // a business that never sells on credit has no due figure to show
-const noDue = computed(() => (usePage().props.features || []).includes('no_due_sales'));
+const noDue = computed(() => { const f = usePage().props.features || []; return f.includes('dolce_theme') && f.includes('no_due_sales'); });
+// the gross -> net block and attendance are DOLCE's (dolce_theme); the server sends those numbers only then
+const extrasOn = computed(() => props.totals.gross_sales !== undefined);
 const days = (n) => (Math.round((Number(n) || 0) * 2) / 2).toLocaleString('en');
 
 const money = (n) => '৳' + Math.round(n || 0).toLocaleString('en-IN');
@@ -112,8 +114,8 @@ function exportBreakdown(format) {
                 </div>
             </div>
 
-            <div class="sechead" style="margin-top:18px"><h2>গ্রস থেকে নিট বিক্রি</h2></div>
-            <div class="grid2">
+            <div v-if="extrasOn" class="sechead" style="margin-top:18px"><h2>গ্রস থেকে নিট বিক্রি</h2></div>
+            <div v-if="extrasOn" class="grid2">
                 <div class="stat gold"><div class="k">গ্রস বিক্রি</div><div class="v">{{ money(totals.gross_sales) }}</div><div class="h">লিস্ট দামে, ছাড়ের আগে</div></div>
                 <div class="stat rose"><div class="k">ছাড়</div><div class="v">− {{ money(totals.discount_total) }}</div><div class="h">লাইন ও বিলের ছাড়</div></div>
                 <div class="stat sky"><div class="k">ফেরত</div><div class="v">− {{ money(totals.returns_total) }}</div><div class="h">মাল ফেরতের টাকা</div></div>
@@ -129,10 +131,12 @@ function exportBreakdown(format) {
                 </div>
                 <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--mut);margin-top:4px">
                     <span>{{ b.sales_count }} বিল</span>
-                    <span>গ্রস: {{ money(b.gross_sales) }}</span>
-                    <span>ছাড়: {{ money(b.discount_total) }}</span>
-                    <span v-if="b.returns_total">ফেরত: {{ money(b.returns_total) }}</span>
-                    <span style="color:var(--green);font-weight:700">নিট: {{ money(b.net_sales) }}</span>
+                    <template v-if="extrasOn">
+                        <span>গ্রস: {{ money(b.gross_sales) }}</span>
+                        <span>ছাড়: {{ money(b.discount_total) }}</span>
+                        <span v-if="b.returns_total">ফেরত: {{ money(b.returns_total) }}</span>
+                        <span style="color:var(--green);font-weight:700">নিট: {{ money(b.net_sales) }}</span>
+                    </template>
                     <span>প্রফিট: {{ money(b.profit) }}</span>
                     <span>স্টক: {{ money(b.stock_value) }}</span>
                     <span v-if="!noDue">বাকি: {{ money(b.customer_due) }}</span>
@@ -150,7 +154,7 @@ function exportBreakdown(format) {
                 </div>
             </div>
 
-            <template v-if="hrOn">
+            <template v-if="hrOn && extrasOn">
                 <div class="sechead" style="margin-top:18px"><h2>কর্মচারী উপস্থিতি</h2></div>
                 <div class="grid2">
                     <div class="stat mint"><div class="k">আজ উপস্থিত</div><div class="v">{{ totals.att_today_present }}</div><div class="h">সব শাখা মিলিয়ে</div></div>
