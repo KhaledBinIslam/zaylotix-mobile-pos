@@ -2503,7 +2503,17 @@ useKeyboardShortcuts({
                     <button class="btn" :disabled="submitting || (cartNeedsPrescription && !prescriptionConfirmed) || (splitMode && splitRemainder > 0 && (noDue || !customerPhone.trim())) || (bookingMode && !bookingReady)" @click="submitCheckout">
                         {{ submitting ? t('pos.processing') : (bookingMode ? t('pos.bookingSave') : `${t('pos.checkoutButton')} ${money(total)}`) }}
                     </button>
-                    <button class="btn ghost" style="margin-top:10px" :disabled="submitting" @click="holdCart">
+                    <!-- Baby Park (quick_hold shops): "Scan more" lives at the very top of this sheet, out of thumb
+                         reach once the cart grows — the cashier asked for the scanner at the bottom, next to Checkout -->
+                    <div v-if="quickHold && canScan" style="display:flex;gap:10px;margin-top:10px">
+                        <button class="btn ghost" style="flex:1" :disabled="submitting" data-test="pos-hold-bottom" @click="holdCart">
+                            ⏸ {{ t('pos.holdCart') }}
+                        </button>
+                        <button class="btn ghost" style="flex:1" :disabled="submitting" data-test="pos-scan-bottom" @click="openScanner">
+                            <ScanIcon /> {{ t('pos.scanMore') }}
+                        </button>
+                    </div>
+                    <button v-else class="btn ghost" style="margin-top:10px" :disabled="submitting" @click="holdCart">
                         ⏸ {{ t('pos.holdCart') }}
                     </button>
                 </div>
